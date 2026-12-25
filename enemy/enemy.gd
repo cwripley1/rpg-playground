@@ -11,17 +11,23 @@ var walk_time := 0.0
 @onready var sprite: Sprite2D = $Sprite
 
 
+func _ready() -> void:
+	add_to_group(Coop.FOLLOW_GROUP)    # in co-op, the joiner's guards follow the host's
+
+
 func _physics_process(delta: float) -> void:
-	position = position.move_toward(target, speed * delta)
-	if position == target:
-		# Turn around: swap between the two ends of the patrol.
-		target = start if target != start else start + patrol
+	var before := position
+	if not Coop.follows_host():
+		position = position.move_toward(target, speed * delta)
+		if position == target:
+			# Turn around: swap between the two ends of the patrol.
+			target = start if target != start else start + patrol
 
 	# Only the player is on the physics layer that this area looks at.
 	for body in get_overlapping_bodies():
 		body.hurt()
 
-	animate(position.direction_to(target), delta)
+	animate(position.direction_to(target) if not Coop.follows_host() else before.direction_to(position), delta)
 
 
 func animate(direction: Vector2, delta: float) -> void:

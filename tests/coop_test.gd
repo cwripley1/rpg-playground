@@ -50,6 +50,7 @@ func play_host() -> void:
 		await walk("move_right", 20)
 		check(await until(func(): return friend() != null and friend().position.x < start_x - 10, 10.0),
 				"the joiner's hero walks on the host's screen")
+		await host_shared_world()
 	check(await until(func(): return not coop.in_session(), 20.0), "the host notices the friend leave")
 	await frames(2)
 	check(friend() == null, "the friend's hero goes away when they leave")
@@ -86,10 +87,71 @@ func play_join() -> void:
 		check(friend().get_node("Sprite").frame_coords.y == 3, "the host's hero faces the way it walked")
 	await walk("move_left", 20)
 	await seconds(2.0)          # let the host see it
+	await join_shared_world()
 	var left := [false]
 	coop.friend_left.connect(func(): left[0] = true)
 	coop.leave()
 	check(left[0] and coop.state == coop.State.SOLO, "the joiner leaves and plays alone")
+
+
+## The host's part of the shared-world checks (T13). The joiner does its part at the same time.
+func host_shared_world() -> void:
+	var guard: Node2D = current_scene.get_node("Enemies/Enemy1")
+	var before := guard.position
+	await seconds(0.5)
+	check(guard.position != before, "the host's guards walk their patrols")
+	# The joiner picks up Book1; the host decides, and it's gone here too.
+	check(await until(func(): return not current_scene.has_node("Books/Book1"), 15.0),
+			"a book the joiner picked up is gone on the host's screen")
+	check(current_scene.found == 1, "and it counts once on the host")
+	await touch_book("Books/Book2")
+	check(not current_scene.has_node("Books/Book2") and current_scene.found == 2, "the host picks up a book")
+	check(await until(func(): return current_scene.get_node("HUD/Message").visible, 15.0), "the game ends on the host when the joiner is caught")
+	check(current_scene.get_node("HUD/Message/Box/Label").text == "The guards caught your friend!", "the host is told the friend was caught")
+	await seconds(1.0)          # as a player would, read the message first
+	var before_starts := starts
+	current_scene.get_node("HUD")._on_play_again_pressed()
+	check(await until(func(): return starts > before_starts, 5.0), "Play again starts the level again for the host")
+	await frames(5)
+	check(not current_scene.get_node("HUD/Message").visible and current_scene.found == 0, "the new game starts clean")
+	check(await until(func(): return friend() != null, 10.0), "the friend's hero is back after Play again")
+
+
+## The joiner's part of the shared-world checks (T13).
+func join_shared_world() -> void:
+	var guard: Node2D = current_scene.get_node("Enemies/Enemy1")
+	var level = current_scene.get_node("CoopLevel")
+	check(await until(func(): return level._followed.has("Enemies/Enemy1"), 5.0), "the joiner hears where the host's guards are")
+	await seconds(0.3)
+	check(guard.position.distance_to(level._followed["Enemies/Enemy1"]) < 6, "the joiner's guards follow the host's")
+	await touch_book("Books/Book1")
+	check(await until(func(): return not current_scene.has_node("Books/Book1"), 5.0), "a book the joiner touches is picked up once the host agrees")
+	check(current_scene.found == 1, "and it counts once on the joiner")
+	check(await until(func(): return not current_scene.has_node("Books/Book2"), 15.0), "a book the host picked up is gone on the joiner's screen")
+	check(current_scene.found == 2, "both phones count the same books")
+	var hud = current_scene.get_node("HUD")
+	hud.open_wheel()
+	check(hud.wheel.visible and not paused, "in co-op the item wheel doesn't pause the game")
+	hud.close_wheel()
+	var player = current_scene.get_node("Player")
+	var before_starts := starts
+	player.health = 1
+	player.hurt()
+	await frames(2)
+	check(paused and hud.get_node("Message/Box/Label").text == "The guards caught you!", "the joiner is caught")
+	check(await until(func(): return starts > before_starts, 15.0), "the host's Play again starts the level again for the joiner")
+	await frames(5)
+	check(not paused and current_scene.found == 0, "the joiner's new game starts clean")
+	check(await until(func(): return friend() != null, 10.0), "the host's hero is back after Play again")
+	await seconds(1.5)          # stay a moment, so the host sees this hero come back too
+
+
+## Puts this phone's hero on a book, as if it walked there.
+func touch_book(path: String) -> void:
+	var book: Node2D = current_scene.get_node_or_null(path)
+	if book:
+		current_scene.get_node("Player").position = book.position
+	await frames(4)
 
 
 func play_bad_join() -> void:

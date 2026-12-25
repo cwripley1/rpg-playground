@@ -45,9 +45,12 @@ func _on_book_collected() -> void:
 func _on_player_health_changed(health: int) -> void:
 	$HUD.show_health(health)
 	if health <= 0:
-		end_game("The guards caught you!")
+		end_game("The guards caught you!", "The guards caught your friend!")
 
 
-func end_game(text: String) -> void:
+## Ends the game. In co-op it ends on both phones; the other one shows friend_text.
+func end_game(text: String, friend_text := "") -> void:
+	if not Coop.end_game(friend_text if friend_text != "" else text):
+		return                  # it already ended on both phones
 	get_tree().paused = true
 	$HUD.show_message(text)
