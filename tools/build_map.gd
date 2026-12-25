@@ -10,7 +10,7 @@ extends SceneTree
 ##   #  trees (solid)    o  boulder (solid)
 ##   P  where the hero starts                 A  the gem stands in the inner shrine
 ##   S G T E  chest spots: Stone Grove, Gale Cliffs, Tide Lake, Ember Caves
-##   1 2 3 4  blocker spots: shrub, hole, deep water, cracked rock (shrine wall)
+##   1 2 3 4  blockers: shrub, hole, deep water, cracked rock (the shrine wall)
 ##   k  a book           x  a guard walking sideways     y  a guard walking up and down
 
 const LAYOUT := "res://world/map_layout.txt"
@@ -23,7 +23,8 @@ const GROUND := {
 const BOULDER := Vector2i(7, 4)
 const TREE := Vector2i(4, 6)        # top-left quarter of the 2x2 tree
 const CHESTS := {"S": "StoneGrove", "G": "GaleCliffs", "T": "TideLake", "E": "EmberCaves"}
-const BLOCKERS := {"1": "Shrub", "2": "Hole", "3": "DeepWater", "4": "ShrineWall"}
+## Blocker spot -> [its name, its kind in blockers/blocker.gd]
+const BLOCKERS := {"1": ["Shrub", 0], "2": ["Hole", 1], "3": ["DeepWater", 2], "4": ["ShrineWall", 3]}
 ## Each area as a rectangle of tiles: [left, top, right, bottom].
 const AREAS := {
 	"Shrine": [20, 13, 39, 28], "StoneGrove": [3, 10, 16, 30], "GaleCliffs": [18, 2, 41, 8],
@@ -72,7 +73,12 @@ func _initialize() -> void:
 			if ch in CHESTS:
 				add_marker(chests, CHESTS[ch], center)
 			if ch in BLOCKERS:
-				add_marker(blockers, BLOCKERS[ch], center)
+				var blocker: Node2D = load("res://blockers/blocker.tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
+				blocker.name = BLOCKERS[ch][0]
+				blocker.kind = BLOCKERS[ch][1]
+				blocker.position = center
+				blockers.add_child(blocker)
+				blocker.owner = scene
 
 	place(scene.get_node("Books"), books)
 	var enemies := scene.get_node("Enemies")

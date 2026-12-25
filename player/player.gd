@@ -47,6 +47,9 @@ func _physics_process(delta: float) -> void:
 	if is_swinging():
 		direction = Vector2.ZERO    # stand still while the sword swings
 	velocity = direction * speed
+	# Holes only stop us on the ground, and deep water only until we have the flippers.
+	set_collision_mask_value(3, not is_jumping())
+	set_collision_mask_value(4, not has_item(&"flippers"))
 	move_and_slide()            # moves us, and slides along walls
 	animate(direction, delta)
 	# The keyboard and the on-screen buttons both press these actions too.
@@ -111,12 +114,23 @@ func update_jump(delta: float) -> void:
 		return
 	jump_time += delta
 	const LENGTH := 0.4         # seconds in the air
-	if jump_time >= LENGTH:
+	if jump_time >= LENGTH and over_hole():
+		jump_time = LENGTH          # still over a hole, so keep going until we're past it
+	elif jump_time >= LENGTH:
 		jump_time = -1.0
 		sprite.position.y = sprite_y
 	else:
 		sprite.position.y = sprite_y - sin(jump_time / LENGTH * PI) * 10
 	slash.position.y = sprite.position.y
+
+
+## True while any part of us is above a hole.
+func over_hole() -> bool:
+	for hole in get_tree().get_nodes_in_group("holes"):
+		var gap: Vector2 = (hole.global_position - global_position).abs()
+		if gap.x < 8 + 5 and gap.y < 8 + 5:     # half a tile, plus our radius
+			return true
+	return false
 
 
 func update_swing(delta: float) -> void:
