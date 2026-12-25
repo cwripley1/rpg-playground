@@ -44,9 +44,15 @@ the Wi-Fi about once a second on port 24681, and the other phone lists what it h
 and joins. Typing the host's address also works, for Wi-Fi that hides phones from each
 other. Both phones must run the same version of the game.
 
+When a friend joins, both phones start the level fresh. `net/coop_level.gd` then sends
+this phone's hero (place, facing and look) about 20 times a second, and shows the
+friend's hero, with their phone's name over it, gliding between updates. The friend's
+hero has no collision: guards and pickups on each phone only see that phone's own hero.
+
 `tools/coop_test.sh` (run by `tools/test.sh`) starts two copies of the game on one
-computer and checks that they find each other, connect, refuse a different version and
-notice leaving.
+computer and checks that they find each other, connect, refuse a different version,
+see each other's heroes walk, and notice leaving. `tests/coop_screenshots.gd` records
+the co-op screenshots (run it under `xvfb-run`, like the settings ones).
 
 ## Shipping
 
