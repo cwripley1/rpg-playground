@@ -218,6 +218,14 @@ func test_settings_and_updates() -> void:
 	check(hud.get_node("Settings/Panel/Box/GetUpdate").visible and hud.get_node("Cog/UpdateDot").visible
 		and updates.release_page.ends_with("/v1.0.7"), "a newer release shows Get the update")
 
+	DisplayServer.clipboard_set("")
+	await tap(screen_center(hud.get_node("Settings/Panel/Box/Share")))
+	await frames(2)
+	# The headless test machine has no clipboard, so read what was sent to it there.
+	var copied: String = DisplayServer.clipboard_get() if DisplayServer.get_name() != "headless" else hud.last_shared
+	check(copied.contains("RPG Playground") and copied.contains("https://github.com/cwripley1/rpg-playground/releases/latest")
+		and hud.get_node("Settings/Panel/Box/Share").text.begins_with("Copied"), "Share with friends copies an invite with the download link")
+
 	updates.handle_release("not json")
 	await frames(2)
 	check(updates.state == updates.State.FAILED, "a bad answer counts as a failed check")
