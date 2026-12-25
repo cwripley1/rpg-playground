@@ -30,6 +30,12 @@ func _initialize() -> void:
 		player.position = spots[spot]
 		for i in 45: await process_frame
 		await shot(spot)
+	# All four gems home: the shrine lights up.
+	player.position = start + Vector2(0, -40)
+	for i in 30: await process_frame
+	main.get_node("GemStands").light()
+	for i in 50: await process_frame
+	await shot("shrine_win")
 	# The hero mid-swing, and walking, back at the shrine.
 	player.position = start
 	for i in 30: await process_frame

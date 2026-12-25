@@ -35,6 +35,13 @@ const WOOD := Color(0.50, 0.33, 0.20)
 const BARK := Color(0.40, 0.27, 0.17)
 const LEAVES := [Color(0.25, 0.52, 0.22), Color(0.31, 0.58, 0.24), Color(0.20, 0.45, 0.25), Color(0.38, 0.60, 0.22)]
 const GEM_COLORS := [Color(1.0, 0.62, 0.25), Color(0.55, 1.0, 0.62), Color(0.35, 0.70, 1.0), Color(1.0, 0.32, 0.25)]
+## Each area as a rectangle of tiles [left, top, right, bottom], as in tools/build_map.gd.
+const AREAS := {
+	"Shrine": [20, 13, 39, 28], "StoneGrove": [3, 10, 16, 30], "GaleCliffs": [18, 2, 41, 8],
+	"TideLake": [44, 10, 57, 30], "EmberCaves": [18, 31, 41, 37],
+}
+const CLIFF := Color(0.66, 0.53, 0.40)
+const CAVE_WALL := Color(0.30, 0.27, 0.29)
 ## Map letters that stand on a floor taken from their neighbours (chests, books, guards, blockers...).
 const ON_FLOOR := "PASGTEQRUVkxy12345678p"
 ## Map letters that are holes in the ground: the blockers the boots jump, and the pits.
@@ -50,6 +57,11 @@ var grass_material: ShaderMaterial
 var foliage_material: ShaderMaterial
 var mirror: Node
 var crystal: Node3D
+var sun: DirectionalLight3D
+var env: Environment
+var shrine_light: OmniLight3D
+var shrine_center := Vector3.ZERO
+var was_lit := false
 var gem_lights: Array[StandardMaterial3D] = []
 var _cull_mask_before := 0
 
@@ -61,6 +73,9 @@ static func enabled() -> bool:
 
 func _ready() -> void:
 	name = "View3D"
+	# Keeps drawing while the game is paused (the wheel, the map, the win), so the shrine
+	# can still light up behind the end message.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	level = get_parent()
 	rng.seed = 2525                     # the same trees and grass every time
 	rows = FileAccess.get_file_as_string(LAYOUT).strip_edges().split("\n")
@@ -84,6 +99,7 @@ func _ready() -> void:
 	build_water()
 	build_shrine()
 	build_props()
+	build_area_looks()
 	build_particles()
 
 	mirror = preload("res://view3d/sprite_mirror.gd").new()
@@ -139,6 +155,15 @@ func _process(delta: float) -> void:
 	var lit: bool = stands != null and stands.get("is_lit") == true
 	for m in gem_lights:
 		m.emission_energy_multiplier = lerpf(m.emission_energy_multiplier, 2.5 if lit else 0.25, clampf(delta * 3.0, 0.0, 1.0))
+	if lit and not was_lit:
+		light_up_shrine()
+	was_lit = lit
+	# Inside Ember Caves the sun fades, so the cave's own warm lights carry the scene.
+	if h:
+		var in_cave := area_of(floori(h.global_position.x / 16.0), floori(h.global_position.y / 16.0)) == "EmberCaves"
+		var k := clampf(delta * 2.0, 0.0, 1.0)
+		sun.light_energy = lerpf(sun.light_energy, 0.35 if in_cave else 1.3, k)
+		env.ambient_light_energy = lerpf(env.ambient_light_energy, 0.16 if in_cave else 0.38, k)
 
 
 ## The camera floats behind and above the hero and catches up smoothly.
@@ -194,6 +219,25 @@ func floor_of(x: int, y: int) -> String:
 	return "grass"
 
 
+## The area a tile is in, or near (within `margin` tiles of its edge), or "".
+func area_of(x: int, y: int, margin := 0) -> String:
+	for area in AREAS:
+		var r: Array = AREAS[area]
+		if x >= r[0] - margin and x <= r[2] + margin and y >= r[1] - margin and y <= r[3] + margin:
+			return area
+	return ""
+
+
+## The trees around Gale Cliffs and Ember Caves are rock instead: cliffs and cave walls.
+func rock_wall_kind(x: int, y: int) -> String:
+	if char_at(x, y) != "#":
+		return ""
+	var near := area_of(x, y, 2)
+	if near == "GaleCliffs" or near == "EmberCaves":
+		return near
+	return ""
+
+
 func chunk_of(p: Vector3) -> Vector2i:
 	return Vector2i(floori(p.x / CHUNK), floori(p.z / CHUNK))
 
@@ -201,7 +245,7 @@ func chunk_of(p: Vector3) -> Vector2i:
 # --- Building -------------------------------------------------------------------------
 
 func build_light() -> void:
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.light_color = Color(1.0, 0.90, 0.74)
 	sun.light_energy = 1.3
@@ -215,7 +259,7 @@ func build_light() -> void:
 	sun.rotation_degrees = Vector3(-50.0, -70.0, 0.0)
 	add_child(sun)
 
-	var env := Environment.new()
+	env = Environment.new()
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = Color(0.38, 0.58, 0.86)
@@ -373,7 +417,7 @@ func build_trees() -> void:
 		for x in range(-RING, width + RING):
 			if char_at(x, y) != "#":
 				continue
-			if is_prop_spot(x, y) or rng.randf() < 0.18:
+			if is_prop_spot(x, y) or rock_wall_kind(x, y) != "" or rng.randf() < 0.18:
 				continue
 			var base := Vector3(x + 0.5 + rng.randf_range(-0.25, 0.25), 0, y + 0.5 + rng.randf_range(-0.25, 0.25))
 			var size := rng.randf_range(0.85, 1.35)
@@ -623,6 +667,8 @@ func build_shrine() -> void:
 	glow.omni_range = 4.5
 	glow.position = center + Vector3(0, 1.2, 0)
 	add_child(glow)
+	shrine_light = glow
+	shrine_center = center
 	var sparkles := sparkle_particles(Color(1.0, 0.85, 0.45), 28)
 	sparkles.position = center + Vector3(0, 0.5, 0)
 	sparkles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
@@ -829,3 +875,189 @@ func build_particles() -> void:
 		flies.initial_velocity_max = 0.25
 		flies.gravity = Vector3.ZERO
 		add_child(flies)
+
+
+# --- Each area's own look ----------------------------------------------------------------
+
+func build_area_looks() -> void:
+	build_rock_walls()
+	build_flowers()
+	build_reeds()
+	build_standing_stones()
+	build_cave_lights()
+
+
+## Tall lumps of rock in place of the trees around Gale Cliffs (sandy cliffs) and Ember
+## Caves (dark cave walls). They fade in front of the hero like the trees.
+func build_rock_walls() -> void:
+	var rocks := []
+	var tints := []
+	for y in range(-RING, height + RING):
+		for x in range(-RING, width + RING):
+			var kind := rock_wall_kind(x, y)
+			if kind == "":
+				continue
+			var tall := rng.randf_range(1.2, 2.3) if kind == "GaleCliffs" else rng.randf_range(1.5, 2.6)
+			var wide := rng.randf_range(0.95, 1.25)
+			var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(wide, tall, wide))
+			rocks.append(Transform3D(b, Vector3(x + 0.5 + rng.randf_range(-0.15, 0.15), tall * 0.38, y + 0.5 + rng.randf_range(-0.15, 0.15))))
+			tints.append(jitter(CLIFF if kind == "GaleCliffs" else CAVE_WALL, 0.05))
+	var lump := SphereMesh.new()
+	lump.radius = 0.62
+	lump.height = 1.0
+	lump.radial_segments = 6
+	lump.rings = 3
+	multimesh(faceted(lump), rocks, tints, foliage_material)
+
+
+## Little flowers in the meadow of Stone Grove and the grass around the shrine. They are
+## low, so walking through them is fine.
+func build_flowers() -> void:
+	var heads := []
+	var tints := []
+	var colors := [Color(1.0, 0.92, 0.45), Color(1.0, 0.55, 0.62), Color(0.75, 0.6, 1.0), Color(1.0, 1.0, 0.95)]
+	for y in height:
+		for x in width:
+			if char_at(x, y) != "." or rng.randf() > 0.35:
+				continue
+			for i in rng.randi_range(1, 3):
+				heads.append(Transform3D(Basis().scaled(Vector3.ONE * rng.randf_range(0.7, 1.2)), Vector3(x + rng.randf(), rng.randf_range(0.12, 0.22), y + rng.randf())))
+				tints.append(colors[rng.randi() % colors.size()])
+	var head := SphereMesh.new()
+	head.radius = 0.045
+	head.height = 0.07
+	head.radial_segments = 5
+	head.rings = 2
+	multimesh(head, heads, tints, colored(0.7), false)
+
+
+## Reeds along the water of Tide Lake.
+func build_reeds() -> void:
+	var reeds := []
+	var tints := []
+	for y in height:
+		for x in width:
+			if floor_of(x, y) == "water" or char_at(x, y) == "#":
+				continue
+			var by_water := false
+			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if floor_of(x + d.x, y + d.y) == "water":
+					by_water = true
+			if not by_water:
+				continue
+			for i in 3:
+				var h := rng.randf_range(0.5, 0.9)
+				var tilt := Basis(Vector3.RIGHT, rng.randf_range(-0.15, 0.15)) * Basis(Vector3.FORWARD, rng.randf_range(-0.15, 0.15))
+				reeds.append(Transform3D(tilt.scaled(Vector3(1, h, 1)), Vector3(x + rng.randf(), h * 0.3, y + rng.randf())))
+				tints.append(jitter(Color(0.42, 0.55, 0.25), 0.05))
+	var reed := CylinderMesh.new()
+	reed.top_radius = 0.008
+	reed.bottom_radius = 0.025
+	reed.height = 0.6
+	reed.radial_segments = 4
+	reed.rings = 1
+	multimesh(reed, reeds, tints, colored(), false)
+
+
+## A ring of old standing stones in the forest beside Stone Grove's meadow.
+func build_standing_stones() -> void:
+	var stones := []
+	var tints := []
+	var r: Array = AREAS["StoneGrove"]
+	for y in range(r[1] - 2, r[3] + 3):
+		for x in range(r[0] - 2, r[2] + 3):
+			if char_at(x, y) != "#" or not near_open(x, y) or rng.randf() > 0.22:
+				continue
+			var h := rng.randf_range(0.9, 1.5)
+			var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(0.38, h, 0.28))
+			stones.append(Transform3D(b, Vector3(x + 0.5, h * 0.5, y + 0.5)))
+			tints.append(jitter(Color(0.58, 0.58, 0.55), 0.04))
+	multimesh(faceted(box(Vector3(1, 1, 1))), stones, tints, foliage_material)
+
+
+## Ember Caves glows: warm crystals in the walls, a few lights, and embers in the air.
+func build_cave_lights() -> void:
+	var r: Array = AREAS["EmberCaves"]
+	var spots := []
+	for y in range(r[1] - 1, r[3] + 2):
+		for x in range(r[0] - 1, r[2] + 2):
+			if rock_wall_kind(x, y) == "EmberCaves" and near_open(x, y):
+				spots.append(Vector2i(x, y))
+	spots.shuffle()
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color(1.0, 0.45, 0.15)
+	glow.emission_enabled = true
+	glow.emission = Color(1.0, 0.42, 0.12)
+	glow.emission_energy_multiplier = 3.0
+	var shard := SphereMesh.new()
+	shard.radius = 0.2
+	shard.height = 0.6
+	shard.radial_segments = 4
+	shard.rings = 2
+	var mesh := faceted(shard)
+	for i in mini(spots.size(), 14):
+		var c: Vector2i = spots[i]
+		var m := MeshInstance3D.new()
+		m.mesh = mesh
+		m.material_override = glow
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.position = Vector3(c.x + 0.5, rng.randf_range(0.5, 1.1), c.y + 0.5)
+		m.rotation = Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5))
+		add_child(m)
+		if i < 5:                       # only a few real lights, so phones stay smooth
+			var light := OmniLight3D.new()
+			light.light_color = Color(1.0, 0.5, 0.2)
+			light.light_energy = 1.6
+			light.omni_range = 4.0
+			light.position = m.position + Vector3(0, 0.3, 0)
+			add_child(light)
+	var embers := sparkle_particles(Color(1.0, 0.5, 0.2), 30)
+	embers.lifetime = 4.0
+	embers.position = Vector3((r[0] + r[2]) / 2.0 + 0.5, 0.3, (r[1] + r[3]) / 2.0 + 0.5)
+	embers.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	embers.emission_box_extents = Vector3((r[2] - r[0]) / 2.0, 0.2, (r[3] - r[1]) / 2.0)
+	embers.direction = Vector3.UP
+	embers.spread = 25.0
+	embers.initial_velocity_min = 0.2
+	embers.initial_velocity_max = 0.5
+	embers.gravity = Vector3.ZERO
+	add_child(embers)
+
+
+## All four gems are home: the shrine lights up with a column of light and a shower of sparks.
+func light_up_shrine() -> void:
+	if crystal == null:
+		return
+	var m: StandardMaterial3D = crystal.material_override
+	var t := create_tween().set_parallel()
+	t.tween_property(m, "emission_energy_multiplier", 5.0, 1.0)
+	t.tween_property(shrine_light, "light_energy", 4.0, 1.0)
+	t.tween_property(shrine_light, "omni_range", 9.0, 1.0)
+	var beam := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.5
+	c.bottom_radius = 0.9
+	c.height = 12.0
+	beam.mesh = c
+	var bm := StandardMaterial3D.new()
+	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bm.albedo_color = Color(1.0, 0.85, 0.5, 0.0)
+	bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	beam.material_override = bm
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam.position = shrine_center + Vector3(0, 6.0, 0)
+	add_child(beam)
+	t.tween_property(bm, "albedo_color:a", 0.35, 1.2)
+	var shower := sparkle_particles(Color(1.0, 0.85, 0.45), 90)
+	shower.position = shrine_center + Vector3(0, 1.0, 0)
+	shower.lifetime = 2.0
+	shower.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	shower.emission_sphere_radius = 1.2
+	shower.direction = Vector3.UP
+	shower.spread = 50.0
+	shower.initial_velocity_min = 1.5
+	shower.initial_velocity_max = 3.5
+	shower.gravity = Vector3(0, -1.0, 0)
+	add_child(shower)
+
