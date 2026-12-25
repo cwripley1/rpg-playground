@@ -21,7 +21,7 @@ func _initialize() -> void:
 	progress.give_gem(&"stone")
 	progress.give_gem(&"gale")
 	progress.clear_blocker(&"Shrub")
-	current_scene.get_node("Player").position = current_scene.get_node("Chests/TideLake").position + Vector2(-24, 0)
+	current_scene.get_node("Player").position = current_scene.get_node("Chests/TideLakeItem").position + Vector2(-24, 0)
 	for i in 6: await process_frame
 	hud.open_map()
 	await shot("map_screen_later")

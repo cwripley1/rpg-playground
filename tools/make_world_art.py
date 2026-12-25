@@ -3,7 +3,7 @@
 changing a drawing:
     python3 tools/make_world_art.py
 The cracked rock is the boulder from art/tileset_village_abandoned.png (CC0) with
-cracks drawn on; the hole and the bush are drawn here. Neither needs a credit line."""
+cracks drawn on; the hole, the bush and the chests are drawn here. Neither needs a credit line."""
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -49,7 +49,26 @@ def bush():
     img.save(OUT / "bush.png")
 
 
+def chest(opened):
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    wood, wood_dark, gold = (170, 104, 52, 255), (112, 64, 34, 255), (232, 184, 72, 255)
+    if opened:
+        d.rectangle((1, 2, 14, 6), fill=wood_dark, outline=INK)        # lid, tipped back
+        d.rectangle((1, 7, 14, 14), fill=wood, outline=INK)
+        d.rectangle((3, 8, 12, 10), fill=(30, 20, 16, 255))            # empty inside
+        d.line((1, 11, 14, 11), fill=wood_dark)
+    else:
+        d.rectangle((1, 3, 14, 14), fill=wood, outline=INK)
+        d.line((1, 8, 14, 8), fill=INK)                                # where the lid meets the box
+        d.line((2, 5, 13, 5), fill=(198, 132, 72, 255))
+        d.rectangle((7, 7, 8, 10), fill=gold, outline=INK)             # the lock
+    img.save(OUT / ("chest_open.png" if opened else "chest_closed.png"))
+
+
 hole()
 cracked_rock()
 bush()
+chest(False)
+chest(True)
 print("Drew", len(list(OUT.glob("*.png"))), "images in", OUT)

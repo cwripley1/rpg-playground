@@ -10,7 +10,8 @@ const SLOT_PICKED := preload("res://art/ui/slot_picked.png")
 const SLOT_EMPTY := preload("res://art/ui/slot_empty.png")
 
 var player: Node                # set by main.gd
-var slots := {}                 # item id -> its button in the wheel
+var slots := {}
+var _note_tween: Tween                 # item id -> its button in the wheel
 
 @onready var hearts := $Hearts.get_children()
 @onready var wheel: ColorRect = $ItemWheel
@@ -62,7 +63,25 @@ func show_health(health: int) -> void:
 		hearts[i].frame = FULL_HEART if i < health else EMPTY_HEART
 
 
+## A short note across the top, like "You found the sword!". It fades by itself.
+func show_note(text: String) -> void:
+	$Note.text = text
+	$Note.modulate.a = 1.0
+	$Note.show()
+	if _note_tween:
+		_note_tween.kill()
+	_note_tween = create_tween()
+	_note_tween.tween_interval(2.5)
+	_note_tween.tween_property($Note, "modulate:a", 0.0, 0.5)
+	_note_tween.tween_callback($Note.hide)
+
+
+## Shows found / total, or hides the count when total is -1 (between areas).
 func show_books(found: int, total: int) -> void:
+	$BookIcon.visible = total >= 0
+	$BookCount.visible = total >= 0
+	if total < 0:
+		return
 	$BookCount.text = "%d / %d" % [found, total]
 
 

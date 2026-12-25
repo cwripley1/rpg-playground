@@ -9,6 +9,7 @@ extends SceneTree
 var failures := 0
 var coop: Node
 var starts := 0                 # how many times a level has started
+var progress: Node              # the Progress autoload: what this phone has found
 
 
 func _initialize() -> void:
@@ -20,6 +21,10 @@ func run() -> void:
 	coop = root.get_node("Coop")
 	coop.extra_announce_targets.append("127.0.0.1")    # one computer: announce to itself too
 	var role: String = OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else ""
+	# Each copy keeps its own save file and starts from a new game.
+	progress = root.get_node("Progress")
+	progress.save_path = "user://coop_test_%s.json" % role
+	progress.reset()
 	match role:
 		"host":
 			await play_host()
@@ -113,11 +118,11 @@ func host_shared_world() -> void:
 	await seconds(0.5)
 	check(guard.position != before, "the host's guards walk their patrols")
 	# The joiner picks up Book1; the host decides, and it's gone here too.
-	check(await until(func(): return not current_scene.has_node("Books/Book1"), 15.0),
+	check(await until(func(): return not current_scene.has_node("Books/StoneGrove/Book1"), 15.0),
 			"a book the joiner picked up is gone on the host's screen")
-	check(current_scene.found == 1, "and it counts once on the host")
-	await touch_book("Books/Book2")
-	check(not current_scene.has_node("Books/Book2") and current_scene.found == 2, "the host picks up a book")
+	check(progress.books.size() == 1, "and it counts once on the host")
+	await touch_book("Books/StoneGrove/Book2")
+	check(not current_scene.has_node("Books/StoneGrove/Book2") and progress.books.size() == 2, "the host picks up a book")
 	check(await until(func(): return current_scene.get_node("HUD/Message").visible, 15.0), "the game ends on the host when the joiner is caught")
 	check(current_scene.get_node("HUD/Message/Box/Label").text == "The guards caught your friend!", "the host is told the friend was caught")
 	await seconds(1.0)          # as a player would, read the message first
@@ -125,7 +130,8 @@ func host_shared_world() -> void:
 	current_scene.get_node("HUD")._on_play_again_pressed()
 	check(await until(func(): return starts > before_starts, 5.0), "Play again starts the level again for the host")
 	await frames(5)
-	check(not current_scene.get_node("HUD/Message").visible and current_scene.found == 0, "the new game starts clean")
+	check(not current_scene.get_node("HUD/Message").visible and progress.books.size() == 2
+			and not current_scene.has_node("Books/StoneGrove/Book1"), "the new game keeps the books already found")
 	check(await until(func(): return friend() != null, 10.0), "the friend's hero is back after Play again")
 
 
@@ -136,11 +142,11 @@ func join_shared_world() -> void:
 	check(await until(func(): return level._followed.has("Enemies/Enemy1"), 5.0), "the joiner hears where the host's guards are")
 	await seconds(0.3)
 	check(guard.position.distance_to(level._followed["Enemies/Enemy1"]) < 6, "the joiner's guards follow the host's")
-	await touch_book("Books/Book1")
-	check(await until(func(): return not current_scene.has_node("Books/Book1"), 5.0), "a book the joiner touches is picked up once the host agrees")
-	check(current_scene.found == 1, "and it counts once on the joiner")
-	check(await until(func(): return not current_scene.has_node("Books/Book2"), 15.0), "a book the host picked up is gone on the joiner's screen")
-	check(current_scene.found == 2, "both phones count the same books")
+	await touch_book("Books/StoneGrove/Book1")
+	check(await until(func(): return not current_scene.has_node("Books/StoneGrove/Book1"), 5.0), "a book the joiner touches is picked up once the host agrees")
+	check(progress.books.size() == 1, "and it counts once on the joiner")
+	check(await until(func(): return not current_scene.has_node("Books/StoneGrove/Book2"), 15.0), "a book the host picked up is gone on the joiner's screen")
+	check(progress.books.size() == 2, "both phones count the same books")
 	var hud = current_scene.get_node("HUD")
 	hud.open_wheel()
 	check(hud.wheel.visible and not paused, "in co-op the item wheel doesn't pause the game")
@@ -153,7 +159,7 @@ func join_shared_world() -> void:
 	check(paused and hud.get_node("Message/Box/Label").text == "The guards caught you!", "the joiner is caught")
 	check(await until(func(): return starts > before_starts, 15.0), "the host's Play again starts the level again for the joiner")
 	await frames(5)
-	check(not paused and current_scene.found == 0, "the joiner's new game starts clean")
+	check(not paused and progress.books.size() == 2, "the joiner's new game keeps the books already found")
 	check(await until(func(): return friend() != null, 10.0), "the host's hero is back after Play again")
 	await seconds(1.5)          # stay a moment, so the host sees this hero come back too
 
