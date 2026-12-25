@@ -1,0 +1,6 @@
+All art, the font and the music in this folder (and icon.png) come from the
+Ninja Adventure asset pack by Pixel-Boy and AAA.
+https://pixel-boy.itch.io/ninja-adventure-asset-pack
+Licence: Creative Commons Zero (CC0). Credit is appreciated, not required.
+The files were copied from the author's own Godot project:
+https://github.com/pixel-boy/NinjaAdventure
