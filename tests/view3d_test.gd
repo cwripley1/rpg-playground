@@ -40,6 +40,24 @@ func run() -> void:
 	check(twin.frame == player.get_node("Sprite").frame, "it shows the same walk frame")
 	var books: int = main.get_node("Books").find_children("Sprite", "Sprite2D", true, false).size()
 	check(view.mirror.twins.size() >= books, "books, chests, guards and blockers get pictures too (%d)" % view.mirror.twins.size())
+	# Holes are dug into the 3D ground, so their flat 2D pictures get no twin.
+	var pit: Node2D = main.get_node("Blockers/Pit1")
+	var pit_cell := Vector2i(pit.position / 16.0)
+	check(view.floor_of(pit_cell.x, pit_cell.y) == "pit", "a pit is dug into the 3D ground")
+	check(not view.mirror.twins.has(pit.get_node("Sprite")), "and its flat picture isn't drawn on top")
+	# Falling into it drops the hero's picture down the hole.
+	player.position = pit.position + Vector2(-20, 0)
+	for i in 3: await physics_frame
+	var standing := twin.position.y
+	Input.action_press("move_right")
+	while not player.is_falling():
+		await physics_frame
+	Input.action_release("move_right")
+	for i in 12: await physics_frame
+	await process_frame
+	check(twin.position.y < standing - 0.2, "falling drops the hero's picture into the pit (%.2f from %.2f)" % [twin.position.y, standing])
+	while player.is_falling():
+		await physics_frame
 	# Anything added later gets a picture too, and loses it when it goes.
 	var extra := Sprite2D.new()
 	extra.texture = load("res://art/book.png")
