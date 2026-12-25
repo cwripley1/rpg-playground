@@ -15,6 +15,8 @@ func run() -> void:
 	Progress = root.get_node("Progress")
 	Progress.save_path = "user://test_save.json"
 	Progress.reset()
+	Progress.give_item(&"sword")    # as the Stone Grove and Gale Cliffs chests would
+	Progress.give_item(&"boots")
 	change_scene_to_file("res://main.tscn")
 	await frames(10)
 	await test_keyboard()
@@ -27,8 +29,9 @@ func run() -> void:
 	await test_losing_and_restarting()
 	await test_progress_is_saved()
 	await test_blockers()
+	await test_books_bring_out_chests()
 	await test_every_area_can_be_reached()
-	await test_every_book_can_be_collected()
+	await test_every_book_can_be_reached()
 	print("%d failed" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -192,7 +195,8 @@ func test_settings_and_updates() -> void:
 	updates.handle_release('{"tag_name": "v1.0.7", "html_url": "https://github.com/cwripley1/rpg-playground/releases/tag/v1.0.7"}')
 	await frames(2)
 	check(hud.get_node("Settings/Panel/Box/GetUpdate").visible and hud.get_node("Cog/UpdateDot").visible
-		and updates.release_page.ends_with("/v1.0.7"), "a newer release shows Get the update")
+		and updates.release_page.ends_with("/v1.0.7"), "a newer release shows Update now")
+	await test_update_download(updates, hud)
 
 	updates.handle_release("not json")
 	await frames(2)
@@ -273,6 +277,46 @@ func test_map() -> void:
 	player.position -= Vector2(48, 0)
 
 
+## The download itself needs the network, so this hands the updater a made-up
+## release and a file written here, and checks what it does with them.
+func test_update_download(updates: Node, hud: Node) -> void:
+	var apk := "https://github.com/cwripley1/rpg-playground/releases/download/v1.0.7/RpgPlayground.apk"
+	var fake := PackedByteArray([80, 75, 3, 4, 1, 2, 3])        # stands in for an APK
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(fake)
+	var sha := ctx.finish().hex_encode()
+	var release := {"tag_name": "v1.0.7", "html_url": "https://github.com/cwripley1/rpg-playground/releases/tag/v1.0.7",
+		"assets": [{"name": "RpgPlayground.apk", "browser_download_url": apk, "size": fake.size(), "digest": "sha256:" + sha}]}
+	updates.handle_release(JSON.stringify(release))
+	check(updates.apk_url == apk and updates.apk_sha256 == sha, "the release's APK and checksum are read")
+
+	release.assets[0].browser_download_url = "https://example.com/RpgPlayground.apk"
+	updates.handle_release(JSON.stringify(release))
+	check(updates.apk_url.is_empty(), "an APK from anywhere else is ignored")
+	release.assets[0].browser_download_url = apk
+	updates.handle_release(JSON.stringify(release))
+
+	var file := FileAccess.open(updates.APK_PATH, FileAccess.WRITE)
+	file.store_buffer(fake)
+	file = null
+	updates.install_downloaded()
+	await frames(2)
+	check(updates.state == updates.State.INSTALLING
+		and hud.get_node("Settings/Panel/Box/Status").text == "Tap Update in Android's installer.",
+		"a download that matches the checksum goes to the installer")
+
+	file = FileAccess.open(updates.APK_PATH, FileAccess.WRITE)
+	file.store_buffer(PackedByteArray([1, 2, 3, 4, 5, 6, 7]))
+	file = null
+	updates.install_downloaded()
+	await frames(2)
+	check(updates.state == updates.State.DOWNLOAD_FAILED and not FileAccess.file_exists(updates.APK_PATH),
+		"a download that doesn't match is thrown away")
+	check(hud.get_node("Settings/Panel/Box/GetUpdate").visible, "after a failed download you can try again")
+	updates.handle_release(JSON.stringify(release))
+
+
 func test_losing_and_restarting() -> void:
 	var player := current_scene.get_node("Player")
 	var guard := current_scene.get_node("Enemies").get_child(0)
@@ -333,8 +377,8 @@ func test_progress_is_saved() -> void:
 
 	# Back to how the other tests expect it: the starting items only.
 	Progress.reset()
-	for id in current_scene.get_node("Player").start_items:
-		Progress.give_item(id)
+	Progress.give_item(&"sword")
+	Progress.give_item(&"boots")
 
 
 ## Each blocker stops the hero without its item, and lets the hero through with it.
@@ -468,9 +512,74 @@ func walk_path(player: Node2D, grid: AStarGrid2D, goal: Vector2) -> bool:
 	return true
 
 
+## A new game starts with nothing. Picking up an area's five books beeps each time, and
+## brings out its two chests only after the fifth. Each chest gives what's in it once,
+## and stays open after a reload.
+func test_books_bring_out_chests() -> void:
+	Progress.reset()
+	change_scene_to_file("res://main.tscn")
+	await frames(10)
+	for guard in current_scene.get_node("Enemies").get_children():
+		guard.queue_free()
+	var player := current_scene.get_node("Player")
+	var hud := current_scene.get_node("HUD")
+	var grid := walk_grid()
+	var item_chest := current_scene.get_node("Chests/StoneGroveItem")
+	var gem_chest := current_scene.get_node("Chests/StoneGroveGem")
+	check(not player.has_item(&"sword"), "a new game starts with no items")
+	check(not item_chest.visible and not gem_chest.visible, "the Stone Grove chests start hidden")
+
+	var books := current_scene.get_node("Books/StoneGrove").get_children()
+	var beeps := 0
+	for i in books.size():
+		var book: Node2D = books[i]
+		await walk_path(player, grid, book.position)
+		await frames(2)
+		if current_scene.beep.playing:
+			beeps += 1
+		if i == books.size() - 2:
+			check(not item_chest.visible and Progress.books_found_in(&"StoneGrove") == 4,
+					"four books don't bring out the chests yet")
+			check(hud.get_node("BookCount").text == "4 / 5", "the count shows Stone Grove's books")
+	check(beeps == 5, "every book pickup plays the reward beep")
+	check(item_chest.visible and gem_chest.visible, "the fifth book brings out both chests")
+	check(hud.get_node("Note").visible and hud.get_node("Note").text == "Two chests appeared!",
+			"a note says the chests appeared")
+
+	await walk_path(player, grid, item_chest.position)
+	check(player.has_item(&"sword") and item_chest.is_open(), "the item chest gives the sword")
+	check(hud.get_node("Note").text == "You found the sword!", "a note says what was found")
+	# The gem chest waits in a nook behind a shrub, so the new sword gets used straight away.
+	var shrub: Node2D = current_scene.get_node("Blockers/StoneGroveShrub")
+	await walk_path(player, grid, shrub.position + Vector2(0, -16))
+	await hold(Vector2.DOWN, 15)
+	check(is_instance_valid(shrub) and player.position.y < shrub.position.y - 8,
+			"a shrub keeps the hero from the gem chest")
+	await press_key(KEY_J)
+	await frames(3)
+	check(not is_instance_valid(shrub), "the sword from the chest cuts that shrub")
+	await frames(20)                # the swing ends
+	await walk_path(player, grid, gem_chest.position)
+	check(Progress.has_gem(&"stone") and gem_chest.is_open(), "the gem chest gives the Stone gem")
+	check(not current_scene.get_node("Chests/GaleCliffsItem").visible, "other areas' chests stay hidden")
+
+	change_scene_to_file("res://main.tscn")
+	await frames(10)
+	item_chest = current_scene.get_node("Chests/StoneGroveItem")
+	check(item_chest.visible and item_chest.is_open() and current_scene.get_node("Books/StoneGrove").get_child_count() == 0,
+			"after a reload the books stay found and the chests stay open")
+	Progress.items.erase(&"sword")  # if the chest gave twice, the sword would come back
+	current_scene.get_node("Player").position = item_chest.position + Vector2(0, 20)
+	await hold(Vector2.UP, 30)
+	check(not Progress.has_item(&"sword"), "an opened chest gives nothing a second time")
+
+
 ## Walks from the shrine out to each area's chest spot and back. The guards are removed,
 ## so this only checks that the map has a way into every area.
 func test_every_area_can_be_reached() -> void:
+	Progress.reset()                # a new game, with the hero at the shrine and every book back
+	change_scene_to_file("res://main.tscn")
+	await frames(10)
 	for guard in current_scene.get_node("Enemies").get_children():
 		guard.queue_free()
 	# The blockers have their own test above, so take them away to check the map itself.
@@ -481,24 +590,28 @@ func test_every_area_can_be_reached() -> void:
 	var grid := walk_grid()
 	var shrine: Vector2 = player.position
 	check(current_scene.current_area() == "Shrine", "the hero starts at the shrine")
-	for spot: Marker2D in current_scene.get_node("Chests").get_children():
+	for spot: Node2D in current_scene.get_node("Chests").get_children():
+		if not spot.name.ends_with("Item"):
+			continue
 		var reached: bool = await walk_path(player, grid, spot.position)
 		check(reached and player.position.distance_to(spot.position) <= 3,
-				"the chest spot in %s can be reached" % spot.name)
-		check(current_scene.current_area() == spot.name, "the hero is in %s there" % spot.name)
+				"the chest spot in %s can be reached" % spot.area)
+		check(current_scene.current_area() == spot.area, "the hero is in %s there" % spot.area)
 		await walk_path(player, grid, shrine)
 
 
-## Finds a path to each book with real key presses.
-func test_every_book_can_be_collected() -> void:
+## Every book has a way to it from the shrine, once its area's blocker is open.
+func test_every_book_can_be_reached() -> void:
 	var player := current_scene.get_node("Player")
 	var grid := walk_grid()
-	for book in current_scene.get_node("Books").get_children():
-		var book_name := book.name
-		var reached: bool = await walk_path(player, grid, book.position)
-		check(reached, "%s can be reached" % book_name)
-	await frames(3)
-	check(current_scene.found == current_scene.total and paused, "finding every book wins")
+	var ground: TileMapLayer = current_scene.get_node("Ground")
+	for group in current_scene.get_node("Books").get_children():
+		var reachable := 0
+		for book: Node2D in group.get_children():
+			if not grid.get_id_path(ground.local_to_map(player.position), ground.local_to_map(book.position)).is_empty():
+				reachable += 1
+		check(reachable == group.get_child_count() and reachable == 5,
+				"all 5 books in %s can be reached" % group.name)
 
 
 func walk_to(player: Node2D, goal: Vector2) -> void:

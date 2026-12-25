@@ -10,7 +10,8 @@ const SLOT_PICKED := preload("res://art/ui/slot_picked.png")
 const SLOT_EMPTY := preload("res://art/ui/slot_empty.png")
 
 var player: Node                # set by main.gd
-var slots := {}                 # item id -> its button in the wheel
+var slots := {}
+var _note_tween: Tween                 # item id -> its button in the wheel
 
 @onready var hearts := $Hearts.get_children()
 @onready var wheel: ColorRect = $ItemWheel
@@ -43,6 +44,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if $Settings.visible and Updates.state == Updates.State.DOWNLOADING:
+		_show_update_state()            # moves the download's percentage along
 	if Input.is_action_just_pressed("item_wheel") and not $Settings.visible and not $MapScreen.visible:
 		if wheel.visible:
 			close_wheel()
@@ -60,7 +63,25 @@ func show_health(health: int) -> void:
 		hearts[i].frame = FULL_HEART if i < health else EMPTY_HEART
 
 
+## A short note across the top, like "You found the sword!". It fades by itself.
+func show_note(text: String) -> void:
+	$Note.text = text
+	$Note.modulate.a = 1.0
+	$Note.show()
+	if _note_tween:
+		_note_tween.kill()
+	_note_tween = create_tween()
+	_note_tween.tween_interval(2.5)
+	_note_tween.tween_property($Note, "modulate:a", 0.0, 0.5)
+	_note_tween.tween_callback($Note.hide)
+
+
+## Shows found / total, or hides the count when total is -1 (between areas).
 func show_books(found: int, total: int) -> void:
+	$BookIcon.visible = total >= 0
+	$BookCount.visible = total >= 0
+	if total < 0:
+		return
 	$BookCount.text = "%d / %d" % [found, total]
 
 
@@ -202,12 +223,13 @@ func _on_check_updates_pressed() -> void:
 
 
 func _on_get_update_pressed() -> void:
-	Updates.open_release_page()
+	Updates.update_now()
 
 
 func _on_update_checked(state: int) -> void:
 	var available: bool = state == Updates.State.UPDATE_AVAILABLE
-	$Cog/UpdateDot.visible = available
+	$Cog/UpdateDot.visible = state in [Updates.State.UPDATE_AVAILABLE, Updates.State.DOWNLOADING,
+			Updates.State.DOWNLOAD_FAILED, Updates.State.INSTALLING]
 	# Tell the player once, without stopping the game, when the launch check finds one.
 	if available and not $Settings.visible and not _told_about_update:
 		_told_about_update = true
@@ -225,6 +247,7 @@ func _show_update_state() -> void:
 	var get_update: Button = box.get_node("GetUpdate")
 	var check: Button = box.get_node("CheckUpdates")
 	get_update.visible = false
+	get_update.text = "Update now" if Updates.can_install() else "Open the release page"
 	check.disabled = false
 	match Updates.state:
 		Updates.State.NOT_CHECKED:
@@ -242,3 +265,15 @@ func _show_update_state() -> void:
 			get_update.visible = true
 		Updates.State.FAILED:
 			status.text = "Couldn't reach GitHub. Try again later."
+		Updates.State.DOWNLOADING:
+			var done := Updates.download_progress()
+			status.text = "Downloading %s... %s" % [Updates.latest_version,
+					"%d%%" % roundi(done * 100) if done >= 0 else ""]
+			check.disabled = true
+		Updates.State.DOWNLOAD_FAILED:
+			status.text = "The download didn't finish. Try again."
+			get_update.visible = true
+		Updates.State.INSTALLING:
+			status.text = "Tap Update in Android's installer."
+			get_update.visible = true
+			get_update.text = "Open the installer again"

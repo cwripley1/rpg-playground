@@ -3,7 +3,9 @@
 A small top-down game made with Godot 4.8, the Ninja Adventure art, and a hero
 made from Liberated Pixel Cup (LPC) art.
 
-Collect all 5 books. Each touch from a guard costs a heart, and you have 3.
+Each area has 5 books. Find all 5 and two chests appear there: one holds the area's Spirit Gem,
+the other the item that opens the next area (see `LORE.md`). Each touch from a guard costs a
+heart, and you have 3.
 Move with the on-screen stick, the arrow keys, or WASD.
 
 The round buttons on the right swing the sword (J or Space) and use the active item (K).
@@ -22,7 +24,8 @@ still in the way. Tap anywhere (or M, Escape) to go back.
 - `main.tscn`, `main.gd`: the level, and the win and lose rules
 - `player/`: walking, animation, hearts
 - `enemy/`: guards that walk back and forth
-- `book/`: the pickup
+- `book/`: the pickup, grouped by area under `Books/` in `main.tscn`, with a reward beep (`art/sfx/book_beep.wav`, made by `tools/make_reward_sound.py`)
+- `chests/`: the item and gem chests, two per area, hidden until the area's books are found
 - `hud/`: hearts, count, touch stick, sword and item buttons, item wheel, end message, settings cog,
   and the map screen (`map_screen.gd`, drawn from the level's own tiles each time it opens)
 - `items/`: the item list (`items.gd`) and the bomb
@@ -81,8 +84,12 @@ Release with `RpgPlayground.apk`. Obtainium installs it from there.
 
 The game checks for a newer release itself: once when it opens, and from the cog's
 **Check for updates**. `build_apk.sh` writes the version (`1.0.<run number>`, the same as
-the release tag) into `project.godot`, and **Get the update** opens the release page.
-Builds run from the editor are called `dev` and don't check by themselves.
+the release tag) into `project.godot`. **Update now** downloads the release's APK into the
+game's own storage, checks it against the SHA-256 that GitHub lists, and opens Android's
+installer with it, so it needs the `REQUEST_INSTALL_PACKAGES` permission (set in
+`export_presets.cfg`). Android asks to confirm each update, and the first time asks to allow
+this game to install apps. Builds run from the editor are called `dev`, don't check by
+themselves, and open the release page instead.
 
 To run the same test yourself on Linux: `tools/install_godot.sh`, then `tools/test.sh`.
 

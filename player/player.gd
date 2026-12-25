@@ -11,8 +11,8 @@ const SWING_FPS := 18.0
 
 @export var speed := 80.0       # pixels per second
 @export var max_health := 3
-## What the hero carries at the start. Clear this once chests hand the items out.
-@export var start_items: Array[StringName] = [&"sword", &"boots"]
+## What the hero carries at the start of a new game. The chests hand out the rest.
+@export var start_items: Array[StringName] = []
 
 var health := max_health
 var facing := 2                 # which way the sword and items go: 0 up, 1 left, 2 down, 3 right
