@@ -7,3 +7,5 @@ timeout 180 "$HOME/godot/godot" --headless --path . --script tests/play_test.gd 
 # Godot can report a script error and still exit normally, so look for those too.
 if grep -q "SCRIPT ERROR" /tmp/play_test.log; then exit 1; fi
 grep -q "^0 failed" /tmp/play_test.log
+# Two copies of the game play co-op together, like two phones on the same Wi-Fi.
+tools/coop_test.sh
