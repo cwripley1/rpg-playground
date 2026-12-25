@@ -11,6 +11,9 @@ Move with the on-screen stick, the arrow keys, or WASD.
 The round buttons on the right swing the sword (J or Space) and use the active item (K).
 The button on the left opens the item wheel (Tab or I), which pauses the game: tap an
 item to make it active. Items you haven't found yet show as empty slots.
+The map button under the settings cog (or M) pauses the game and shows the whole map, with a
+blinking red dot where the hero is, each area's gem once it's found, and a red X on each blocker
+still in the way. Tap anywhere (or M, Escape) to go back.
 
 ## Open it
 1. Get Godot 4.8 (standard version): https://godotengine.org/download
@@ -23,7 +26,8 @@ item to make it active. Items you haven't found yet show as empty slots.
 - `enemy/`: guards that walk back and forth
 - `book/`: the pickup, grouped by area under `Books/` in `main.tscn`, with a reward beep (`art/sfx/book_beep.wav`, made by `tools/make_reward_sound.py`)
 - `chests/`: the item and gem chests, two per area, hidden until the area's books are found
-- `hud/`: hearts, count, touch stick, sword and item buttons, item wheel, end message, settings cog
+- `hud/`: hearts, count, touch stick, sword and item buttons, item wheel, end message, settings cog,
+  and the map screen (`map_screen.gd`, drawn from the level's own tiles each time it opens)
 - `items/`: the item list (`items.gd`) and the bomb
 - `blockers/`: the shrub (the sword cuts it), the hole (the jump boots jump it), deep water (the flippers swim it) and cracked rock (a bomb breaks it) that close the paths, from `LORE.md`. Their art in `art/world/`, and the small bush that fills gaps too small for a whole tree, is drawn by `tools/make_world_art.py`
 - `progress/`: what the hero has found (items, Spirit Gems, opened chests, cleared blockers), saved on the phone after every change and kept through Play again

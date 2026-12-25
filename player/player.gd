@@ -161,14 +161,26 @@ func animate(direction: Vector2, delta: float) -> void:
 		walk_time = 0.0
 	else:
 		walk_time += delta
-		if absf(direction.x) > absf(direction.y):
-			facing = 1 if direction.x < 0 else 3
-		else:
-			facing = 0 if direction.y < 0 else 2
+		facing = pick_facing(direction)
 	# Each row is one direction. Column 0 is standing still, and columns 1 to 8
 	# are the walk cycle, shown at 12 frames per second.
 	var step := 0 if direction == Vector2.ZERO else 1 + int(walk_time * 12) % 8
 	sprite.frame_coords = Vector2i(step, facing)
+
+
+## The art has four directions, so a diagonal shows one of its two. Keep the one we
+## already face until the other clearly leads, so a stick held near 45 degrees
+## doesn't flicker the hero between two rows.
+func pick_facing(direction: Vector2) -> int:
+	var horizontal := 1 if direction.x < 0 else 3
+	var vertical := 0 if direction.y < 0 else 2
+	var ax := absf(direction.x)
+	var ay := absf(direction.y)
+	if facing == horizontal and ax > 0.0 and ax * 1.5 >= ay:
+		return facing
+	if facing == vertical and ay > 0.0 and ay * 1.5 >= ax:
+		return facing
+	return horizontal if ax > ay else vertical
 
 
 ## Enemies call this when they touch us.

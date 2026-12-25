@@ -76,6 +76,19 @@ def wheel_icon():
     img.save(OUT / "icon_wheel.png")
 
 
+def map_icon():
+    """A folded paper map with a path and a red spot, for the button that opens the map."""
+    img, d = new(16)
+    paper, fold = (232, 216, 168, 255), (200, 180, 128, 255)
+    d.polygon([(1, 3), (5, 1), (10, 3), (15, 1), (15, 13), (10, 15), (5, 13), (1, 15)], fill=paper, outline=INK)
+    d.line((5, 2, 5, 13), fill=fold)                 # the folds
+    d.line((10, 4, 10, 14), fill=fold)
+    d.point([(3, 11), (4, 9), (6, 8), (8, 8), (9, 6)], fill=BROWN)   # a dotted path
+    d.line((11, 5, 13, 7), fill=(200, 40, 40, 255))  # the red X where you are
+    d.line((13, 5, 11, 7), fill=(200, 40, 40, 255))
+    img.save(OUT / "icon_map.png")
+
+
 def blast():
     img, d = new(32)
     d.ellipse((0, 0, 31, 31), fill=(255, 214, 90, 200))
@@ -121,5 +134,5 @@ def gem(name):
 wheel_ring()
 for gem_name in [*GEM_COLORS, "empty"]:
     gem(gem_name)
-sword(); boots(); flippers(); bomb(); wheel_icon(); blast()
+sword(); boots(); flippers(); bomb(); wheel_icon(); map_icon(); blast()
 print("Drew", len(list(OUT.glob("*.png"))), "images in", OUT)
