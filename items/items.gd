@@ -3,6 +3,9 @@ class_name Items
 ## The sword has its own button, so it is not in the wheel.
 
 const SWORD := &"sword"
+## Sword hits that defeat a guard. Guards read it from here, so any guard scene (2D or
+## 2.5D) and the tests share the one number.
+const GUARD_SWORD_HITS := 2
 const WHEEL: Array[StringName] = [&"boots", &"flippers", &"bombs"]
 
 const NAMES := {

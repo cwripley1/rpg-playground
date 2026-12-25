@@ -8,7 +8,7 @@ the other the item that opens the next area (see `LORE.md`). Bring all four gems
 shrine in the middle to light it and win. Guards are solid, so you bump into them. A guard
 with you in reach growls and strikes once a second, and each strike that lands takes a heart.
 The sword fights back: each hit flashes the guard, knocks it back and stops its strike for a
-moment, and three hits defeat it, until the level starts again. You start with 3 hearts, and each Spirit Gem adds one more and fills them all again (7 with all
+moment, and two hits defeat it, until the level starts again. You start with 3 hearts, and each Spirit Gem adds one more and fills them all again (7 with all
 four). Walking into a hole drops you in: you lose a heart and start again at its edge, on the
 side you came from, so the jump boots are still the way across. A few pits sit off the paths
 too. Losing the last heart ends the run; Play again starts back at the shrine, keeping
@@ -39,7 +39,7 @@ press Back (or Escape) for the whole map. Tap outside the areas (or M) to go bac
 - `main.tscn`, `main.gd`: the level, and the win and lose rules
 - `player/`: walking, animation, hearts
 - `enemy/`: guards that walk back and forth, growl and strike when a hero is in reach, and
-  take three sword hits to defeat
+  take two sword hits to defeat (`Items.GUARD_SWORD_HITS`)
   (`art/sfx/growl.wav`, `art/sfx/hit.wav` and the hit burst `art/fx/hit_burst.png`, made by
   `tools/make_combat_art.py`, which also makes the hero's falling sound `art/sfx/fall.wav`;
   the burst itself is `fx/hit_burst.tscn`)

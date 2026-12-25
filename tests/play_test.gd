@@ -664,26 +664,28 @@ func test_last_heart_fall() -> void:
 
 
 ## The sword fights back: each hit flashes the guard, knocks it back and stops its
-## strike for a moment, and three hits defeat it with a burst.
+## strike for a moment, and two hits defeat it with a burst.
 func test_sword_hurts_guards() -> void:
 	var player := current_scene.get_node("Player")
 	var guard := current_scene.get_node("Enemies").get_child(0)
 	guard.speed = 0.0
 	check(Progress.has_item(&"sword"), "the hero has the sword for this test")
-	for hit in 3:
+	check(guard.max_health == Items.GUARD_SWORD_HITS and Items.GUARD_SWORD_HITS == 2, "a guard takes two sword hits")
+	for hit in Items.GUARD_SWORD_HITS:
 		player.position = guard.position + Vector2(-13, 0)
 		player.facing = 3           # facing the guard, to the right
 		await frames(2)
 		var before: Vector2 = guard.position
 		await press_key(KEY_J)
 		if hit == 0:
-			check(guard.health == 2 and guard.get_node("Hurt").playing, "a sword hit hurts the guard, with a cry")
+			check(guard.health == guard.max_health - 1 and is_instance_valid(guard) and guard.get_node("Hurt").playing,
+					"a sword hit hurts the guard, with a cry")
 			check(guard.get_node("Sprite").modulate.r > 1.5, "the guard flashes white")
 			check(guard.wind_up < 0.0 and guard.stunned > 0.0, "a hit stops the guard's strike for a moment")
 			await frames(10)
 			check(guard.position.x > before.x + 8, "the hit knocks the guard back")
-		if hit == 2:
-			check(not is_instance_valid(guard) or guard.is_queued_for_deletion(), "three sword hits defeat a guard")
+		if hit == Items.GUARD_SWORD_HITS - 1:
+			check(not is_instance_valid(guard) or guard.is_queued_for_deletion(), "two sword hits defeat a guard")
 			check(root.get_tree().get_nodes_in_group(&"hit_bursts").size() > 0, "a defeated guard goes with a burst")
 		await frames(25)            # the swing ends
 	await frames(2)
