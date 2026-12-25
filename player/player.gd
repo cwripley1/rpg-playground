@@ -143,6 +143,10 @@ func swing_sword() -> void:
 	for node in get_tree().get_nodes_in_group("cuttable"):
 		if node is Node2D and node.global_position.distance_to(global_position + forward * 12) <= 14:
 			node.cut()
+	# A guard the blade reaches takes a hit (see enemy.gd).
+	for guard in get_tree().get_nodes_in_group(&"guards"):
+		if guard is Node2D and guard.global_position.distance_to(global_position + forward * 12) <= 16:
+			guard.struck_by_sword(global_position)
 
 
 func use_item() -> void:

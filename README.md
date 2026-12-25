@@ -7,7 +7,8 @@ Each area has 5 books. Find all 5 and two chests appear there: one holds the are
 the other the item that opens the next area (see `LORE.md`). Bring all four gems to the inner
 shrine in the middle to light it and win. Guards are solid, so you bump into them. A guard
 with you in reach growls and strikes once a second, and each strike that lands takes a heart.
-You start with 3 hearts, and each Spirit Gem adds one more and fills them all again (7 with all
+The sword fights back: each hit flashes the guard, knocks it back and stops its strike for a
+moment, and three hits defeat it, until the level starts again. You start with 3 hearts, and each Spirit Gem adds one more and fills them all again (7 with all
 four). Walking into a hole drops you in: you lose a heart and start again at its edge, on the
 side you came from, so the jump boots are still the way across. A few pits sit off the paths
 too. Losing the last heart ends the run; Play again starts back at the shrine, keeping
@@ -37,7 +38,8 @@ press Back (or Escape) for the whole map. Tap outside the areas (or M) to go bac
 ## Where things are
 - `main.tscn`, `main.gd`: the level, and the win and lose rules
 - `player/`: walking, animation, hearts
-- `enemy/`: guards that walk back and forth, and growl and strike when a hero is in reach
+- `enemy/`: guards that walk back and forth, growl and strike when a hero is in reach, and
+  take three sword hits to defeat
   (`art/sfx/growl.wav`, `art/sfx/hit.wav` and the hit burst `art/fx/hit_burst.png`, made by
   `tools/make_combat_art.py`, which also makes the hero's falling sound `art/sfx/fall.wav`;
   the burst itself is `fx/hit_burst.tscn`)
@@ -90,7 +92,8 @@ The host phone owns everything shared. Guards walk on the host, and the joiner's
 guards follow them (they're in the `Coop.FOLLOW_GROUP` group). The host's guards decide
 every strike, on either hero (`Coop.enemy_growl` and `Coop.enemy_hit`): the joiner hears the
 growl, sees the burst, and loses the heart when its own hero was hit. Each player keeps their
-own hearts. Winning, getting caught
+own hearts. A sword hit on a guard also goes through the host (`Coop.strike_guard`), which
+tells the joiner to flash it or burst it (`Coop.guard_hurt`). Winning, getting caught
 and Play again happen on both phones together, and in co-op the item wheel and settings
 don't pause the game. A one-time change, like picking up a book, goes through
 `Coop.shared(node, method)`: alone it just calls the method; in co-op the host decides

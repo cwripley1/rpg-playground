@@ -22,6 +22,14 @@ func _initialize() -> void:
 		await physics_frame
 	await create_timer(0.12).timeout
 	await shot("combat_guard_hit")
+	# A sword hit back: the guard flashes white and is knocked back.
+	await create_timer(1.2).timeout
+	player.position = guard.position + Vector2(-13, 0)
+	player.facing = 3
+	await physics_frame
+	player.swing_sword()
+	await create_timer(0.08).timeout
+	await shot("combat_sword_hit")
 	player.position = guard.position + Vector2(-80, 40)
 	for id in progress.GEMS:
 		progress.give_gem(id)
