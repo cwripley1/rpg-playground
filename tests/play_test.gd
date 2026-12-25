@@ -69,6 +69,23 @@ func test_touch_stick() -> void:
 	await frames(10)
 	check(player.position == before, "letting go of the stick stops the hero")
 
+	# A thumb that lands a little outside the drawn stick still catches it.
+	var stick: Control = current_scene.get_node("HUD/Joystick")
+	var reach: Control = current_scene.get_node("HUD/StickReach")
+	var miss: Vector2 = root.get_final_transform() * (stick.get_global_rect().get_center() + Vector2(44, 0))
+	touch(miss, true)
+	drag(miss, Vector2(100, 0))
+	await frames(20)
+	check(player.position.x > before.x + 10, "a touch just outside the drawn stick still walks")
+	touch(miss + Vector2(100, 0), false)
+	await frames(3)
+
+	var wheel: TouchScreenButton = current_scene.get_node("HUD/WheelButtonSpot/WheelButton")
+	var wheel_rect := Rect2(wheel.global_position, wheel.texture_normal.get_size())
+	check(reach.size.x >= stick.size.x * 1.5 and stick.size == Vector2(72, 72),
+			"the stick catches touches in an area 1.5 times as wide, and is drawn the same size")
+	check(not reach.get_global_rect().intersects(wheel_rect), "the stick's touch area stays clear of the item wheel button")
+
 
 func test_diagonal_walking() -> void:
 	var player := current_scene.get_node("Player")
