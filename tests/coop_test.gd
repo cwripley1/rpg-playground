@@ -1,0 +1,100 @@
+extends SceneTree
+## Two copies of the game talk to each other on one computer, the way two phones
+## on the same Wi-Fi would. tools/coop_test.sh starts them; each copy plays one part:
+##   host     hosts a game and waits for a friend
+##   join     finds the host by its announcement and joins, then leaves
+##   badjoin  pretends to be an older version and must be refused
+## Run one with: godot --headless --path . --script tests/coop_test.gd -- host
+
+var failures := 0
+var coop: Node
+
+
+func _initialize() -> void:
+	run()
+
+
+func run() -> void:
+	await process_frame         # let the autoloads join the tree first
+	coop = root.get_node("Coop")
+	coop.extra_announce_targets.append("127.0.0.1")    # one computer: announce to itself too
+	var role: String = OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else ""
+	match role:
+		"host":
+			await play_host()
+		"join":
+			await play_join()
+		"badjoin":
+			await play_bad_join()
+		_:
+			check(false, "a part to play: host, join or badjoin")
+	print("%s: %d failed" % [role, failures])
+	quit(1 if failures > 0 else 0)
+
+
+func play_host() -> void:
+	check(coop.host(), "the host starts a game")
+	check(coop.is_host() and not coop.in_session(), "the host waits for a friend")
+	check(await until(func(): return coop.in_session(), 20.0), "a friend joins the host")
+	check(coop.friend_name != "", "the host knows the friend's phone name")
+	check(await until(func(): return not coop.in_session(), 20.0), "the host notices the friend leave")
+	check(coop.is_host(), "the host keeps the game open after the friend leaves")
+	check(await until(func(): return coop.refused_count > 0, 20.0), "the host turns away a different version")
+	check(not coop.in_session(), "the turned-away copy never counts as a friend")
+	await seconds(1.0)          # let the refusal reach the other copy before closing
+	coop.leave()
+	check(coop.state == coop.State.SOLO, "leaving goes back to playing alone")
+
+
+func play_join() -> void:
+	coop.start_browsing()
+	check(coop.is_browsing(), "the joiner listens for games")
+	check(await until(func(): return coop.games.has("127.0.0.1"), 10.0), "the joiner hears the host's announcement")
+	if coop.games.has("127.0.0.1"):
+		check(coop.games["127.0.0.1"].version == coop.version(), "the announcement says the game's version")
+	var errors: Array[String] = []
+	coop.failed.connect(func(reason): errors.append(reason))
+	coop.join("127.0.0.1")
+	check(await until(func(): return coop.in_session(), 10.0), "the joiner connects to the host")
+	check(not coop.is_host() and coop.follows_host(), "the joiner follows the host")
+	check(errors.is_empty(), "joining gives no error")
+	check(not coop.is_browsing(), "the joiner stops listening once joined")
+	await seconds(1.0)
+	var left := [false]
+	coop.friend_left.connect(func(): left[0] = true)
+	coop.leave()
+	check(left[0] and coop.state == coop.State.SOLO, "the joiner leaves and plays alone")
+
+
+func play_bad_join() -> void:
+	coop.version_override = "0.0.1"
+	var errors: Array[String] = []
+	coop.failed.connect(func(reason): errors.append(reason))
+	coop.join("not an address")
+	check(errors.size() == 1 and "isn't an address" in errors[0], "a typed address that isn't one is caught")
+	errors.clear()
+	coop.join("127.0.0.1")
+	check(await until(func(): return not errors.is_empty(), 10.0), "a different version is refused")
+	if not errors.is_empty():
+		check("same version" in errors[0], "the refusal says both phones need the same version")
+	check(not coop.in_session() and coop.state == coop.State.SOLO, "a refused copy plays alone")
+
+
+## Waits until test() is true or the time runs out, and says which.
+func until(test: Callable, timeout: float) -> bool:
+	var end := Time.get_ticks_msec() + int(timeout * 1000)
+	while Time.get_ticks_msec() < end:
+		if test.call():
+			return true
+		await process_frame
+	return test.call()
+
+
+func seconds(time: float) -> void:
+	await create_timer(time).timeout
+
+
+func check(passed: bool, what: String) -> void:
+	print("PASS " if passed else "FAIL ", what)
+	if not passed:
+		failures += 1
