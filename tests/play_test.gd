@@ -78,11 +78,16 @@ func test_diagonal_walking() -> void:
 	press(KEY_D, true)
 	await frames(10)
 	check(player.facing == 2, "walking down and right keeps the hero facing down")
+	check(player.get_node("Sprite").frame_coords.y == 7, "walking down and right shows the down-right pose")
 	var moved: Vector2 = player.position - start
 	check(moved.x > 2 and moved.y > 2, "down and right walks diagonally")
 	press(KEY_S, false)
 	await frames(5)
 	check(player.facing == 3, "letting go of down turns the hero right")
+	check(player.get_node("Sprite").frame_coords.y == 3, "walking right shows the right pose")
+	for pose in [[Vector2(-1, -1), 4, "up-left"], [Vector2(1, -1), 5, "up-right"], [Vector2(-1, 1), 6, "down-left"]]:
+		player.animate(pose[0].normalized(), 0.016)
+		check(player.view_row == pose[1], "walking %s shows the %s pose" % [pose[2], pose[2]])
 	press(KEY_D, false)
 	await frames(3)
 	player.position = start
