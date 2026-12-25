@@ -3,7 +3,7 @@
 changing a drawing:
     python3 tools/make_world_art.py
 The cracked rock is the boulder from art/tileset_village_abandoned.png (CC0) with
-cracks drawn on; the hole, the bush and the chests are drawn here. Neither needs a credit line."""
+cracks drawn on; the hole, the bush, the chests and the gem stands are drawn here. Neither needs a credit line."""
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -66,8 +66,19 @@ def chest(opened):
     img.save(OUT / ("chest_open.png" if opened else "chest_closed.png"))
 
 
+def gem_stand():
+    """A small stone stand in the inner shrine where a Spirit Gem goes."""
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rectangle((3, 12, 12, 15), fill=(120, 116, 112, 255), outline=INK)   # base
+    d.rectangle((5, 6, 10, 12), fill=(168, 162, 154, 255), outline=INK)    # column
+    d.rectangle((3, 4, 12, 6), fill=(196, 190, 182, 255), outline=INK)     # top
+    img.save(OUT / "gem_stand.png")
+
+
 hole()
 cracked_rock()
+gem_stand()
 bush()
 chest(False)
 chest(True)

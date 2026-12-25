@@ -1,0 +1,67 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://shrine/shrine.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/world/gem_stand.png" id="2"]
+[ext_resource type="Texture2D" path="res://art/ui/gem_stone.png" id="g0"]
+[ext_resource type="Texture2D" path="res://art/ui/gem_gale.png" id="g1"]
+[ext_resource type="Texture2D" path="res://art/ui/gem_tide.png" id="g2"]
+[ext_resource type="Texture2D" path="res://art/ui/gem_ember.png" id="g3"]
+
+[sub_resource type="RectangleShape2D" id="room"]
+size = Vector2(96, 64)
+
+[node name="Shrine" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Dark" type="ColorRect" parent="."]
+offset_left = -40.0
+offset_top = -24.0
+offset_right = 56.0
+offset_bottom = 40.0
+mouse_filter = 2
+color = Color(0.05, 0.04, 0.1, 0.55)
+
+[node name="Stands" type="Node2D" parent="."]
+
+[node name="Stone" type="Sprite2D" parent="Stands"]
+position = Vector2(-16, -8)
+texture = ExtResource("2")
+
+[node name="Gem" type="Sprite2D" parent="Stands/Stone"]
+position = Vector2(0, -6)
+texture = ExtResource("g0")
+
+[node name="Gale" type="Sprite2D" parent="Stands"]
+position = Vector2(0, -8)
+texture = ExtResource("2")
+
+[node name="Gem" type="Sprite2D" parent="Stands/Gale"]
+position = Vector2(0, -6)
+texture = ExtResource("g1")
+
+[node name="Tide" type="Sprite2D" parent="Stands"]
+position = Vector2(16, -8)
+texture = ExtResource("2")
+
+[node name="Gem" type="Sprite2D" parent="Stands/Tide"]
+position = Vector2(0, -6)
+texture = ExtResource("g2")
+
+[node name="Ember" type="Sprite2D" parent="Stands"]
+position = Vector2(32, -8)
+texture = ExtResource("2")
+
+[node name="Gem" type="Sprite2D" parent="Stands/Ember"]
+position = Vector2(0, -6)
+texture = ExtResource("g3")
+
+[node name="Room" type="Area2D" parent="."]
+position = Vector2(8, 8)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="Shape" type="CollisionShape2D" parent="Room"]
+shape = SubResource("room")
+
+[connection signal="body_entered" from="Room" to="." method="_on_room_body_entered"]
