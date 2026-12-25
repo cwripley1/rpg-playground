@@ -23,3 +23,4 @@ if grep -q "SCRIPT ERROR" /tmp/route_test_3d.log; then exit 1; fi
 grep -q "^0 failed" /tmp/route_test_3d.log
 # Two copies of the game play co-op together, like two phones on the same Wi-Fi.
 tools/coop_test.sh
+VIEW3D=1 tools/coop_test.sh

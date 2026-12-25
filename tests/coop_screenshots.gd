@@ -2,7 +2,8 @@ extends SceneTree
 ## Records the co-op screenshots in tests/screenshots. Needs a screen, e.g.:
 ## xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 --script tests/coop_screenshots.gd
 ## The friend's hero is fed pretend updates, as if a second phone sent them.
-var out := ProjectSettings.globalize_path("res://tests/screenshots/")
+## With -- --view3d it records the 2.5D view into tests/screenshots/view3d.
+var out := ProjectSettings.globalize_path("res://tests/screenshots/" + ("view3d/" if "--view3d" in OS.get_cmdline_user_args() else ""))
 
 
 func _initialize() -> void:

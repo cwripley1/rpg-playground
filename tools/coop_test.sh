@@ -6,7 +6,8 @@ cd "$(dirname "$0")/.."
 godot="$HOME/godot/godot"
 log=/tmp/coop_test
 rm -f "$log".*.log
-part() { timeout 90 "$godot" --headless --path . --script tests/coop_test.gd -- "$1" >"$log.$1.log" 2>&1; }
+# VIEW3D=1 runs both copies with the 2.5D view on (view3d/).
+part() { timeout 90 "$godot" --headless --path . --script tests/coop_test.gd -- "$1" ${VIEW3D:+--view3d} >"$log.$1.log" 2>&1; }
 
 part host & host=$!
 sleep 1
@@ -20,4 +21,4 @@ for role in host join badjoin; do
     exit 1
   fi
 done
-echo "co-op: 0 failed"
+echo "co-op${VIEW3D:+ with the 2.5D view}: 0 failed"

@@ -92,15 +92,18 @@ func _ready() -> void:
 
 	hide_2d_level()
 	build_light()
-	build_ground()
-	build_trees()
-	build_rocks_and_fences()
-	build_grass()
-	build_water()
-	build_shrine()
-	build_props()
-	build_area_looks()
-	build_particles()
+	if DisplayServer.get_name() != "headless":
+		# Without a screen (the tests) nothing is drawn, so skip the world's thousands
+		# of pieces and keep the level starting as fast as in 2D.
+		build_ground()
+		build_trees()
+		build_rocks_and_fences()
+		build_grass()
+		build_water()
+		build_shrine()
+		build_props()
+		build_area_looks()
+		build_particles()
 
 	mirror = preload("res://view3d/sprite_mirror.gd").new()
 	mirror.level = level
