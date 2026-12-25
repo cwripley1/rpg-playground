@@ -6,7 +6,7 @@ extends SceneTree
 ##
 ## One character is one 16-pixel tile:
 ##   .  grass            :  dark grass        =  dirt path        s  sand
-##   c  cave floor       f  shrine floor      w  deep water (solid)
+##   c  cave floor       f  shrine floor      w  deep water (solid; drawn on the Water layer)
 ##   #  trees (solid): a whole 2x2 tree where four # fill one, a small bush elsewhere
 ##   o  boulder (solid)  F  a wooden fence (solid; its top half is drawn on the tile above)
 ##   P  where the hero starts                 A  the inner shrine with its gem stands
@@ -22,8 +22,14 @@ const TILE := 16
 
 const GROUND := {
 	".": Vector2i(0, 12), ":": Vector2i(11, 12), "=": Vector2i(1, 8), "s": Vector2i(0, 5),
-	"c": Vector2i(12, 15), "f": Vector2i(0, 19), "w": Vector2i(1, 22),
+	"c": Vector2i(12, 15), "f": Vector2i(0, 19),
 }
+## Deep water is drawn on its own Water layer, with its shore shaped by which neighbors are
+## water too (art/world/water.png, from tools/make_water_art.py and tools/build_water_tiles.gd).
+## Under it lies the nearby ground's solid copy (alternative tile SOLID), which stops the hero.
+const WATER_SOURCE := 3
+const SOLID := 1
+const WATER_SPOTS := "w37"          # deep water, and the deep water blockers the flippers swim
 const BOULDER := Vector2i(7, 4)
 const TREE := Vector2i(4, 6)        # top-left quarter of the 2x2 tree
 const BUSH_SOURCE := 2              # art/world/bush.png, one tile
@@ -49,6 +55,16 @@ func _initialize() -> void:
 	var ground: TileMapLayer = scene.get_node("Ground")
 	var obstacles: TileMapLayer = scene.get_node("Obstacles")
 	var decor: TileMapLayer = scene.get_node_or_null("Decor")
+	var water: TileMapLayer = scene.get_node_or_null("Water")
+	if water == null:
+		# Over the ground, under everything else, and never solid: the ground under it is.
+		water = TileMapLayer.new()
+		water.name = "Water"
+		water.tile_set = ground.tile_set
+		water.collision_enabled = false
+		scene.add_child(water)
+		scene.move_child(water, ground.get_index() + 1)
+		water.owner = scene
 	if decor == null:
 		# Drawn over the walls but under the hero, and never solid: the tops of fences.
 		decor = TileMapLayer.new()
@@ -59,6 +75,7 @@ func _initialize() -> void:
 		scene.move_child(decor, obstacles.get_index() + 1)
 		decor.owner = scene
 	ground.clear()
+	water.clear()
 	obstacles.clear()
 	decor.clear()
 	for group in ["Chests", "Blockers", "Areas", "GemStands"]:
@@ -78,7 +95,12 @@ func _initialize() -> void:
 			var ch := row[x]
 			var cell := Vector2i(x, y)
 			var center := Vector2(cell * TILE) + Vector2(TILE, TILE) / 2
-			ground.set_cell(cell, 0, GROUND.get(ch, ground_near(rows, x, y)))
+			if ch == "w":
+				ground.set_cell(cell, 0, ground_near(rows, x, y), SOLID)
+			else:
+				ground.set_cell(cell, 0, GROUND.get(ch, ground_near(rows, x, y)))
+			if ch in WATER_SPOTS:
+				water.set_cell(cell, WATER_SOURCE, water_tile(rows, x, y))
 			match ch:
 				"#":
 					if whole_tree(rows, x, y):
@@ -170,6 +192,44 @@ func _initialize() -> void:
 	quit()
 
 
+## The water tile for a spot: its shore shape, from which of its 8 neighbors are water too,
+## and its place in a 2x2 block, since the ripples repeat every 2 tiles. Matches the rows of
+## art/world/water.png (see tools/make_water_art.py).
+func water_tile(rows: PackedStringArray, x: int, y: int) -> Vector2i:
+	# Neighbor bits, clockwise from north: N, NE, E, SE, S, SW, W, NW.
+	var offsets := [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1),
+		Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
+	var mask := 0
+	for i in offsets.size():
+		var yy: int = y + offsets[i].y
+		var xx: int = x + offsets[i].x
+		if yy >= 0 and yy < rows.size() and xx >= 0 and xx < rows[yy].length() and rows[yy][xx] in WATER_SPOTS:
+			mask |= 1 << i
+	var shapes := water_shapes()
+	var phase := (x % 2) + 2 * (y % 2)
+	return Vector2i(0, phase * shapes.size() + shapes.find(reduce_corners(mask)))
+
+
+## A corner neighbor only changes the look when both sides next to it are water too.
+func reduce_corners(mask: int) -> int:
+	for corner in [1, 3, 5, 7]:     # NE, SE, SW, NW
+		var a: int = corner - 1
+		var b: int = (corner + 1) % 8
+		if mask & (1 << corner) and not (mask & (1 << a) and mask & (1 << b)):
+			mask &= ~(1 << corner)
+	return mask
+
+
+## The 47 shore shapes in the order of art/world/water.png's rows.
+func water_shapes() -> Array:
+	var found := {}
+	for mask in 256:
+		found[reduce_corners(mask)] = true
+	var shapes := found.keys()
+	shapes.sort()
+	return shapes
+
+
 ## Which area a tile is in, from AREAS, or "" on a path.
 func area_at(cell: Vector2i) -> String:
 	for area_name in AREAS:
@@ -212,7 +272,7 @@ func ground_near(rows: PackedStringArray, x: int, y: int) -> Vector2i:
 			if yy < 0 or yy >= rows.size() or xx < 0 or xx >= rows[yy].length():
 				continue
 			var ch := rows[yy][xx]
-			if ch in GROUND and ch != "w":
+			if ch in GROUND:
 				counts[ch] = counts.get(ch, 0) + 1
 	var best := "."
 	for ch in counts:

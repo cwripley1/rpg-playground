@@ -29,7 +29,7 @@ func _ready() -> void:
 			add_to_group("holes")
 		Kind.DEEP_WATER:
 			collision_layer = DEEP_WATER
-			sprite.texture = tile("res://art/tileset_floor.png", Vector2i(1, 22))
+			sprite.texture = null       # the level's Water layer draws it, shore and all
 		Kind.CRACKED_ROCK:
 			collision_layer = WALLS
 			sprite.texture = load("res://art/world/cracked_rock.png")

@@ -264,8 +264,9 @@ func test_map() -> void:
 		"the map is drawn from the level's own tiles, one dot per tile")
 	var image: Image = map.map_texture.get_image()
 	var water := Vector2i(-1, -1)
-	for cell in ground.get_used_cells():
-		if ground.get_cell_atlas_coords(cell) == Vector2i(1, 22):      # deep water
+	var water_layer: TileMapLayer = current_scene.get_node("Water")
+	for cell in water_layer.get_used_cells():
+		if ground.get_cell_alternative_tile(cell) == 1:                 # deep water, not a blocker
 			water = cell
 			break
 	var blue := image.get_pixelv(water - map.cells.position)
@@ -585,6 +586,7 @@ func test_blockers() -> void:
 	await stand_before(player, water)
 	await hold(blocker_direction(water), 30)
 	check(passed(player, water, blocker_direction(water)), "the flippers swim through the deep water")
+	await test_water_still_blocks(player, water)
 
 	Progress.give_item(&"bombs")
 	Progress.choose_item(&"bombs")
@@ -602,6 +604,27 @@ func test_blockers() -> void:
 	blockers = current_scene.get_node("Blockers")
 	check(not blockers.has_node("Shrub") and not blockers.has_node("ShrineWall") and blockers.has_node("Hole"),
 			"cleared blockers stay gone after a reload")
+
+
+## Deep water away from the blockers stays a wall, flippers or not, though it's now only a
+## picture on its own animated Water layer: the solid ground under it does the stopping.
+func test_water_still_blocks(player: Node2D, blocker: Node2D) -> void:
+	var ground: TileMapLayer = current_scene.get_node("Ground")
+	var water: TileMapLayer = current_scene.get_node("Water")
+	var into := blocker_direction(blocker)
+	var side := Vector2(into.y, into.x) * 16 * 2      # two tiles along the water from the blocker
+	var spot: Vector2 = blocker.position + side
+	var cell := ground.local_to_map(spot)
+	var data := ground.get_cell_tile_data(cell)
+	check(water.get_cell_source_id(cell) >= 0 and data and data.get_collision_polygons_count(0) > 0,
+		"deep water is drawn on the Water layer, over solid ground")
+	var source := water.tile_set.get_source(water.get_cell_source_id(cell)) as TileSetAtlasSource
+	check(source and source.get_tile_animation_frames_count(water.get_cell_atlas_coords(cell)) > 1,
+		"the water is animated")
+	check(not water.collision_enabled, "the Water layer itself is only a picture")
+	player.position = spot - into * 24
+	await hold(into, 50)
+	check((player.position - spot).dot(into) < -8, "deep water still stops the hero, even with the flippers")
 
 
 ## Which way the hero walks into a blocker: away from the shrine's middle.
