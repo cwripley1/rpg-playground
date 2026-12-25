@@ -1,5 +1,5 @@
 extends CharacterBody2D
-## The ninja. Reads the move actions, walks, and animates.
+## The hero. Reads the move actions, walks, and animates.
 
 signal health_changed(health: int)
 
@@ -7,7 +7,7 @@ signal health_changed(health: int)
 @export var max_health := 3
 
 var health := max_health
-var facing := 0                 # sprite sheet column: 0 down, 1 up, 2 left, 3 right
+var facing := 2                 # sprite sheet row: 0 up, 1 left, 2 down, 3 right
 var walk_time := 0.0
 
 @onready var sprite: Sprite2D = $Sprite
@@ -28,11 +28,13 @@ func animate(direction: Vector2, delta: float) -> void:
 	else:
 		walk_time += delta
 		if absf(direction.x) > absf(direction.y):
-			facing = 2 if direction.x < 0 else 3
+			facing = 1 if direction.x < 0 else 3
 		else:
-			facing = 1 if direction.y < 0 else 0
-	# Rows 0 to 3 of the sheet are the walk cycle. Show 8 frames per second.
-	sprite.frame_coords = Vector2i(facing, int(walk_time * 8) % 4)
+			facing = 0 if direction.y < 0 else 2
+	# Each row is one direction. Column 0 is standing still, and columns 1 to 8
+	# are the walk cycle, shown at 12 frames per second.
+	var step := 0 if direction == Vector2.ZERO else 1 + int(walk_time * 12) % 8
+	sprite.frame_coords = Vector2i(step, facing)
 
 
 ## Enemies call this when they touch us.
