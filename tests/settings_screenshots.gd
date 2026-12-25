@@ -8,12 +8,17 @@ func _initialize() -> void:
 	change_scene_to_file("res://main.tscn")
 	for i in 20: await process_frame
 	var u = root.get_node("Updates")
+	u.pretend_android = true
 	var hud = current_scene.get_node("HUD")
 	ProjectSettings.set_setting("application/config/version", "1.0.3")
 	u.handle_release('{"tag_name": "v1.0.5", "html_url": "https://github.com/cwripley1/rpg-playground/releases/tag/v1.0.5"}')
 	await shot("settings_launch_note")
 	hud.open_settings()
 	await shot("settings_update_ready")
+	u.state = u.State.DOWNLOADING; u.apk_size = 27199796; u.checked.emit(u.state)
+	await shot("settings_downloading")
+	u.state = u.State.INSTALLING; u.checked.emit(u.state)
+	await shot("settings_installing")
 	hud.close_settings()
 	ProjectSettings.set_setting("application/config/version", "1.0.5")
 	u.handle_release('{"tag_name": "v1.0.5", "html_url": "https://github.com/cwripley1/rpg-playground/releases/tag/v1.0.5"}')

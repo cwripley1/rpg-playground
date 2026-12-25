@@ -43,6 +43,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if $Settings.visible and Updates.state == Updates.State.DOWNLOADING:
+		_show_update_state()            # moves the download's percentage along
 	if Input.is_action_just_pressed("item_wheel") and not $Settings.visible and not $MapScreen.visible:
 		if wheel.visible:
 			close_wheel()
@@ -202,12 +204,13 @@ func _on_check_updates_pressed() -> void:
 
 
 func _on_get_update_pressed() -> void:
-	Updates.open_release_page()
+	Updates.update_now()
 
 
 func _on_update_checked(state: int) -> void:
 	var available: bool = state == Updates.State.UPDATE_AVAILABLE
-	$Cog/UpdateDot.visible = available
+	$Cog/UpdateDot.visible = state in [Updates.State.UPDATE_AVAILABLE, Updates.State.DOWNLOADING,
+			Updates.State.DOWNLOAD_FAILED, Updates.State.INSTALLING]
 	# Tell the player once, without stopping the game, when the launch check finds one.
 	if available and not $Settings.visible and not _told_about_update:
 		_told_about_update = true
@@ -225,6 +228,7 @@ func _show_update_state() -> void:
 	var get_update: Button = box.get_node("GetUpdate")
 	var check: Button = box.get_node("CheckUpdates")
 	get_update.visible = false
+	get_update.text = "Update now" if Updates.can_install() else "Open the release page"
 	check.disabled = false
 	match Updates.state:
 		Updates.State.NOT_CHECKED:
@@ -242,3 +246,15 @@ func _show_update_state() -> void:
 			get_update.visible = true
 		Updates.State.FAILED:
 			status.text = "Couldn't reach GitHub. Try again later."
+		Updates.State.DOWNLOADING:
+			var done := Updates.download_progress()
+			status.text = "Downloading %s... %s" % [Updates.latest_version,
+					"%d%%" % roundi(done * 100) if done >= 0 else ""]
+			check.disabled = true
+		Updates.State.DOWNLOAD_FAILED:
+			status.text = "The download didn't finish. Try again."
+			get_update.visible = true
+		Updates.State.INSTALLING:
+			status.text = "Tap Update in Android's installer."
+			get_update.visible = true
+			get_update.text = "Open the installer again"

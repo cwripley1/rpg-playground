@@ -187,7 +187,8 @@ func test_settings_and_updates() -> void:
 	updates.handle_release('{"tag_name": "v1.0.7", "html_url": "https://github.com/cwripley1/rpg-playground/releases/tag/v1.0.7"}')
 	await frames(2)
 	check(hud.get_node("Settings/Panel/Box/GetUpdate").visible and hud.get_node("Cog/UpdateDot").visible
-		and updates.release_page.ends_with("/v1.0.7"), "a newer release shows Get the update")
+		and updates.release_page.ends_with("/v1.0.7"), "a newer release shows Update now")
+	await test_update_download(updates, hud)
 
 	updates.handle_release("not json")
 	await frames(2)
@@ -266,6 +267,46 @@ func test_map() -> void:
 		await frames(2)
 	check(not paused and not map.visible, "Escape closes the map")
 	player.position -= Vector2(48, 0)
+
+
+## The download itself needs the network, so this hands the updater a made-up
+## release and a file written here, and checks what it does with them.
+func test_update_download(updates: Node, hud: Node) -> void:
+	var apk := "https://github.com/cwripley1/rpg-playground/releases/download/v1.0.7/RpgPlayground.apk"
+	var fake := PackedByteArray([80, 75, 3, 4, 1, 2, 3])        # stands in for an APK
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(fake)
+	var sha := ctx.finish().hex_encode()
+	var release := {"tag_name": "v1.0.7", "html_url": "https://github.com/cwripley1/rpg-playground/releases/tag/v1.0.7",
+		"assets": [{"name": "RpgPlayground.apk", "browser_download_url": apk, "size": fake.size(), "digest": "sha256:" + sha}]}
+	updates.handle_release(JSON.stringify(release))
+	check(updates.apk_url == apk and updates.apk_sha256 == sha, "the release's APK and checksum are read")
+
+	release.assets[0].browser_download_url = "https://example.com/RpgPlayground.apk"
+	updates.handle_release(JSON.stringify(release))
+	check(updates.apk_url.is_empty(), "an APK from anywhere else is ignored")
+	release.assets[0].browser_download_url = apk
+	updates.handle_release(JSON.stringify(release))
+
+	var file := FileAccess.open(updates.APK_PATH, FileAccess.WRITE)
+	file.store_buffer(fake)
+	file = null
+	updates.install_downloaded()
+	await frames(2)
+	check(updates.state == updates.State.INSTALLING
+		and hud.get_node("Settings/Panel/Box/Status").text == "Tap Update in Android's installer.",
+		"a download that matches the checksum goes to the installer")
+
+	file = FileAccess.open(updates.APK_PATH, FileAccess.WRITE)
+	file.store_buffer(PackedByteArray([1, 2, 3, 4, 5, 6, 7]))
+	file = null
+	updates.install_downloaded()
+	await frames(2)
+	check(updates.state == updates.State.DOWNLOAD_FAILED and not FileAccess.file_exists(updates.APK_PATH),
+		"a download that doesn't match is thrown away")
+	check(hud.get_node("Settings/Panel/Box/GetUpdate").visible, "after a failed download you can try again")
+	updates.handle_release(JSON.stringify(release))
 
 
 func test_losing_and_restarting() -> void:
