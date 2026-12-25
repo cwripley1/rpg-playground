@@ -367,7 +367,7 @@ text = "Check for updates"
 visible = false
 custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
-text = "Update now"
+text = "Get the update"
 
 [node name="PlayTogether" type="Button" parent="Settings/Panel/Box"]
 custom_minimum_size = Vector2(0, 16)

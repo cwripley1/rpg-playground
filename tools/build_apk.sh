@@ -29,6 +29,9 @@ mkdir -p build
 "$HOME/godot/godot" --headless --path . --import
 "$HOME/godot/godot" --headless --path . --export-release Android build/RpgPlayground.apk
 "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify build/RpgPlayground.apk
-# The game installs its own updates (updates/updates.gd), which needs this permission.
+# Play Protect blocks this game as harmful when it can install apps, so make sure it can't.
 permissions=$("$ANDROID_HOME/build-tools/36.1.0/aapt2" dump permissions build/RpgPlayground.apk)
-grep -q "android.permission.REQUEST_INSTALL_PACKAGES" <<< "$permissions"
+if grep -q "android.permission.REQUEST_INSTALL_PACKAGES" <<< "$permissions"; then
+  echo "::error::The APK asks to install apps, which Play Protect blocks."
+  exit 1
+fi

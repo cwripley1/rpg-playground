@@ -1,35 +1,24 @@
 extends Node
-## Keeps the game up to date from its GitHub releases.
+## Asks GitHub whether a newer release of the game is out.
 ## It checks once by itself when the game opens, and again whenever the settings
-## screen asks. "Update now" downloads the new APK into the game's own storage,
-## checks it against the checksum GitHub lists, and hands it to Android's
-## installer. Android then asks once to confirm (and, the first time, to allow
-## this game to install apps), installs it over this copy and offers to open it.
+## screen asks. It never downloads or installs anything: "Get the update" opens
+## the release page, and Obtainium (or Android's installer) installs the new APK.
+## The game doesn't ask to install apps, because Play Protect blocks a game that
+## can (see PR #41 and the PR that took it out).
 
 signal checked(state: State)
 
-enum State {
-	NOT_CHECKED, CHECKING, UP_TO_DATE, UPDATE_AVAILABLE, FAILED, DEV_BUILD,
-	DOWNLOADING, DOWNLOAD_FAILED, INSTALLING,
-}
+enum State { NOT_CHECKED, CHECKING, UP_TO_DATE, UPDATE_AVAILABLE, FAILED, DEV_BUILD }
 
-const REPO := "cwripley1/rpg-playground"
-const LATEST_RELEASE := "https://api.github.com/repos/" + REPO + "/releases/latest"
-const RELEASES_PAGE := "https://github.com/" + REPO + "/releases/latest"
-const DOWNLOADS := "https://github.com/" + REPO + "/releases/download/"
-const APK_NAME := "RpgPlayground.apk"
-const APK_PATH := "user://update.apk"     # the game's own files, which Android's installer may read
+const LATEST_RELEASE := "https://api.github.com/repos/cwripley1/rpg-playground/releases/latest"
+const RELEASES_PAGE := "https://github.com/cwripley1/rpg-playground/releases/latest"
+const OLD_APK := "user://update.apk"     # left by 1.0.21 to 1.0.2x, which downloaded updates
 
 var state := State.NOT_CHECKED
 var latest_version := ""        # like "1.0.5"
 var release_page := RELEASES_PAGE
-var apk_url := ""               # the newest release's APK, from GitHub's answer
-var apk_size := 0
-var apk_sha256 := ""
-var pretend_android := false    # lets screenshots show the phone's buttons
 
 var _request: HTTPRequest
-var _download: HTTPRequest
 
 
 func _ready() -> void:
@@ -38,13 +27,8 @@ func _ready() -> void:
 	_request.timeout = 15.0
 	add_child(_request)
 	_request.request_completed.connect(_on_request_completed)
-	_download = HTTPRequest.new()
-	_download.timeout = 300.0
-	_download.download_file = APK_PATH
-	add_child(_download)
-	_download.request_completed.connect(_on_download_completed)
-	# An APK left from an earlier update has been installed or given up on by now.
-	_remove_apk()
+	if FileAccess.file_exists(OLD_APK):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(OLD_APK))
 	# Builds from the editor have no version, so only real releases check by themselves.
 	if not is_dev_build():
 		check()
@@ -60,14 +44,8 @@ func is_dev_build() -> bool:
 	return parse_version(current_version()).is_empty()
 
 
-## Only the Android app can install an APK. Everywhere else "Update now" opens
-## the release page instead.
-func can_install() -> bool:
-	return OS.get_name() == "Android" or pretend_android
-
-
 func check() -> void:
-	if state in [State.CHECKING, State.DOWNLOADING]:
+	if state == State.CHECKING:
 		return
 	state = State.CHECKING
 	checked.emit(state)
@@ -76,31 +54,7 @@ func check() -> void:
 		_finish(State.FAILED)
 
 
-## Tapped "Update now".
-func update_now() -> void:
-	if state == State.DOWNLOADING:
-		return
-	if state == State.INSTALLING and apk_is_intact():
-		install_downloaded()            # the installer was closed, so open it again
-		return
-	if not can_install() or apk_url.is_empty():
-		open_release_page()
-		return
-	_remove_apk()
-	state = State.DOWNLOADING
-	checked.emit(state)
-	if _download.request(apk_url, ["Accept: application/octet-stream", "User-Agent: RpgPlayground"]) != OK:
-		_finish(State.DOWNLOAD_FAILED)
-
-
-## How far the download has got, from 0 to 1, or -1 while the size isn't known.
-func download_progress() -> float:
-	var total := _download.get_body_size()
-	if total <= 0:
-		total = apk_size
-	return clampf(float(_download.get_downloaded_bytes()) / total, 0.0, 1.0) if total > 0 else -1.0
-
-
+## Tapped "Get the update": opens the newest release in the phone's browser.
 func open_release_page() -> void:
 	OS.shell_open(release_page)
 
@@ -127,8 +81,7 @@ func handle_release(json_text: String) -> void:
 		return
 	latest_version = tag.trim_prefix("v")
 	var page := str(release.get("html_url", ""))
-	release_page = page if page.begins_with("https://github.com/" + REPO + "/") else RELEASES_PAGE
-	_read_apk(release.get("assets", []), tag)
+	release_page = page if page.begins_with("https://github.com/") else RELEASES_PAGE
 	var mine := parse_version(current_version())
 	if mine.is_empty():
 		_finish(State.DEV_BUILD)
@@ -136,65 +89,6 @@ func handle_release(json_text: String) -> void:
 		_finish(State.UPDATE_AVAILABLE)
 	else:
 		_finish(State.UP_TO_DATE)
-
-
-## Finds the release's APK. Only a file in this repository's own release counts.
-func _read_apk(assets, tag: String) -> void:
-	apk_url = ""
-	apk_size = 0
-	apk_sha256 = ""
-	if typeof(assets) != TYPE_ARRAY:
-		return
-	for asset in assets:
-		if typeof(asset) != TYPE_DICTIONARY or asset.get("name") != APK_NAME:
-			continue
-		var url := str(asset.get("browser_download_url", ""))
-		if url != DOWNLOADS + tag + "/" + APK_NAME:
-			continue
-		apk_url = url
-		apk_size = int(asset.get("size", 0))
-		var digest := str(asset.get("digest", ""))
-		if digest.begins_with("sha256:"):
-			apk_sha256 = digest.trim_prefix("sha256:").to_lower()
-
-
-func _on_download_completed(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
-	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-		_remove_apk()
-		_finish(State.DOWNLOAD_FAILED)
-		return
-	install_downloaded()
-
-
-## Checks the downloaded APK and opens Android's installer with it.
-func install_downloaded() -> void:
-	if not apk_is_intact():
-		_remove_apk()
-		_finish(State.DOWNLOAD_FAILED)
-		return
-	_finish(State.INSTALLING)
-	if OS.get_name() == "Android":
-		# Godot opens a file path through the app's file provider with the APK's type,
-		# which starts Android's package installer.
-		if OS.shell_open(ProjectSettings.globalize_path(APK_PATH)) != OK:
-			_finish(State.DOWNLOAD_FAILED)
-
-
-## The file is the size GitHub said, and matches its SHA-256 when GitHub lists one.
-func apk_is_intact() -> bool:
-	if not FileAccess.file_exists(APK_PATH):
-		return false
-	var file := FileAccess.open(APK_PATH, FileAccess.READ)
-	var size := file.get_length() if file else 0
-	file = null
-	if size == 0 or (apk_size > 0 and size != apk_size):
-		return false
-	return apk_sha256.is_empty() or FileAccess.get_sha256(APK_PATH) == apk_sha256
-
-
-func _remove_apk() -> void:
-	if FileAccess.file_exists(APK_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(APK_PATH))
 
 
 func _finish(new_state: State) -> void:
