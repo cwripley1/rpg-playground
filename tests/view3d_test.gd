@@ -40,6 +40,17 @@ func run() -> void:
 	check(twin.frame == player.get_node("Sprite").frame, "it shows the same walk frame")
 	var books: int = main.get_node("Books").find_children("Sprite", "Sprite2D", true, false).size()
 	check(view.mirror.twins.size() >= books, "books, chests, guards and blockers get pictures too (%d)" % view.mirror.twins.size())
+	# Chests are 3D models that show up with the chest and open with it.
+	var chest: Node2D = main.get_node("Chests/StoneGroveItem")
+	var model: Dictionary = view.get_node("Things").chests.get(chest, {})
+	check(not model.is_empty() and not model.root.visible, "a hidden chest has a hidden 3D model")
+	chest.appear()
+	for i in 2: await process_frame
+	check(model.root.visible, "it shows when the chest appears")
+	chest.open()
+	for i in 30: await process_frame
+	check(model.lid.rotation.x < -1.0, "its lid swings open when the chest opens")
+	check(not view.mirror.twins.has(chest.get_node("Sprite")) and view.mirror.twins.has(chest.reward), "the flat chest picture is left out, but the item rising out of it shows")
 	# Holes are dug into the 3D ground, so their flat 2D pictures get no twin.
 	var pit: Node2D = main.get_node("Blockers/Pit1")
 	var pit_cell := Vector2i(pit.position / 16.0)
