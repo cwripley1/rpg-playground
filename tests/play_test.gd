@@ -26,7 +26,8 @@ func run() -> void:
 	await test_item_wheel()
 	await test_settings_and_updates()
 	await test_map()
-	await test_losing_and_restarting()
+	await test_gems_add_hearts()
+	await test_guards_attack()
 	await test_progress_is_saved()
 	await test_blockers()
 	await test_books_bring_out_chests()
@@ -396,21 +397,89 @@ func drag_to(at: Vector2, index: int, relative: Vector2) -> void:
 	Input.parse_input_event(event)
 
 
-func test_losing_and_restarting() -> void:
+## Each Spirit Gem adds a heart and fills them all again. The book count and gem
+## slots move right to make room.
+func test_gems_add_hearts() -> void:
+	var player := current_scene.get_node("Player")
+	var hud := current_scene.get_node("HUD")
+	var book_x: float = hud.get_node("BookIcon").position.x
+	check(player.max_health == 3 and player.health == 3 and hud.hearts.size() == 3,
+			"a new game starts with three hearts")
+	player.health = 1
+	player.health_changed.emit(1)
+	check(hud.hearts.filter(func(h): return h.frame == hud.FULL_HEART).size() == 1, "a lost heart shows empty")
+	Progress.give_gem(&"stone")
+	await frames(2)
+	check(player.max_health == 4 and player.health == 4, "a gem adds a heart and fills them all")
+	check(hud.hearts.size() == 4 and hud.hearts.all(func(h): return h.frame == hud.FULL_HEART),
+			"the heart meter shows four full hearts")
+	check(hud.get_node("BookIcon").position.x == book_x + hud.HEART_SPACING, "the book count moves over for the new heart")
+	for id in Progress.GEMS:
+		Progress.give_gem(id)
+	await frames(30)                # let the new hearts pop in
+	check(player.max_health == 7 and player.health == 7 and hud.hearts.size() == 7, "all four gems make seven hearts")
+	var last_gem: Node2D = hud.get_node("Gems").get_child(3)
+	var last_heart: Node2D = hud.hearts[6]
+	check(last_heart.position.x + hud.get_node("Hearts").position.x + 8 < hud.get_node("BookIcon").position.x - 4
+			and hud.get_node("Gems").position.x + last_gem.position.x + 6 < 290,
+			"seven hearts, the book count and the gems fit along the top, clear of the cog")
+	player.health = 2
+	Progress.reset()                # a new game forgets the gems, and the extra hearts go
+	Progress.give_item(&"sword")
+	Progress.give_item(&"boots")
+	await frames(2)
+	check(player.max_health == 3 and player.health == 2 and hud.hearts.size() == 3, "a new game is back to three hearts")
+	player.health = 3
+	player.health_changed.emit(3)
+
+
+## Guards are solid, and a guard with the hero in reach growls and strikes once a
+## second: each strike shows a small burst, plays the hit sound and takes a heart.
+## Three strikes end the game, and Play again starts with full hearts.
+func test_guards_attack() -> void:
 	var player := current_scene.get_node("Player")
 	var guard := current_scene.get_node("Enemies").get_child(0)
-	for hit in 3:
-		player.position = guard.position
-		await frames(4)
-		player.safe_timer.stop()
-	check(paused and current_scene.get_node("HUD/Message").visible, "three hits end the game")
+	guard.speed = 0.0               # hold it still, so the test knows where it stands
+	player.position = guard.position + Vector2(-40, 0)
+	await frames(3)
+	Input.action_press("move_right")
+	check(await until(func(): return guard.growls >= 1, 1.5) and guard.get_node("Growl").playing,
+			"a guard with the hero in reach growls")
+	check(player.health == 3 and guard.hits == 0, "the growl comes before the hit")
+	check(await until(func(): return player.health == 2, 1.0), "the strike takes one heart")
+	var first_hit := Time.get_ticks_msec()
+	var bursts := root.get_tree().get_nodes_in_group(&"hit_bursts")
+	check(bursts.size() == 1 and bursts[0].get_node("Hit").playing, "the hit shows a small burst and plays the hit sound")
+	await frames(20)
+	Input.action_release("move_right")
+	check(player.position.x < guard.position.x - 8, "the hero bumps into a guard instead of walking through it")
+	check(await until(func(): return player.health == 1, 1.5), "the guard strikes again")
+	var gap := (Time.get_ticks_msec() - first_hit) / 1000.0
+	check(gap > 0.85 and gap < 1.25, "the guard strikes once a second (%.2f s)" % gap)
+	check(await until(func(): return paused, 1.5) and current_scene.get_node("HUD/Message").visible,
+			"three hits end the game")
+	check(current_scene.get_node("HUD/Message/Box/Label").text == "The guards caught you!", "the end message says so")
+	check(guard.hits == 3, "each heart lost was one strike")
 
 	var button := screen_center(current_scene.get_node("HUD/Message/Box/PlayAgain"))
 	touch(button, true)
 	await frames(3)
 	touch(button, false)
 	await frames(10)
-	check(not paused and current_scene.get_node("Player").health == 3, "Play again restarts")
+	check(not paused and current_scene.get_node("Player").health == 3, "Play again restarts with full hearts")
+
+	# A hero who steps back before the strike lands gets away with it.
+	player = current_scene.get_node("Player")
+	guard = current_scene.get_node("Enemies").get_child(0)
+	guard.speed = 0.0
+	player.position = guard.position + Vector2(-16, 0)
+	await frames(3)
+	check(guard.wind_up >= 0.0, "a hero stepping into reach starts a strike")
+	player.position = guard.position + Vector2(-60, 0)
+	await seconds(0.5)
+	check(player.health == 3 and guard.hits == 0, "stepping back in time dodges the strike")
+	player.position = current_scene.get_node("Player").position + Vector2(0, 40)
+	await frames(2)
 
 
 ## Items, gems, chests and blockers go into Progress, which saves them, loads them again,
@@ -453,11 +522,9 @@ func test_progress_is_saved() -> void:
 		Progress.give_gem(id)
 
 	var player := current_scene.get_node("Player")
-	var guard := current_scene.get_node("Enemies").get_child(0)
-	for hit in 3:
-		player.position = guard.position
-		await frames(4)
-		player.safe_timer.stop()
+	player.health = 1
+	player.hurt()
+	await frames(2)
 	var button := screen_center(current_scene.get_node("HUD/Message/Box/PlayAgain"))
 	await tap(button)
 	await frames(10)
@@ -465,6 +532,8 @@ func test_progress_is_saved() -> void:
 	check(not paused and Progress.has_item(&"bombs") and Progress.has_all_gems()
 			and hud.get_node("Gems/stone").texture.resource_path.ends_with("gem_stone.png"),
 			"Play again keeps items and gems")
+	check(current_scene.get_node("Player").health == 7 and hud.hearts.size() == 7,
+			"Play again starts with a heart for each gem found")
 
 	# Back to how the other tests expect it: the starting items only.
 	Progress.reset()
@@ -799,3 +868,17 @@ func drag(from: Vector2, by: Vector2) -> void:
 ## Where a control's center is in window pixels, which is what touches use.
 func screen_center(control: Control) -> Vector2:
 	return root.get_final_transform() * control.get_global_rect().get_center()
+
+
+## Waits until test() is true or the time runs out, and says which.
+func until(test: Callable, timeout: float) -> bool:
+	var end := Time.get_ticks_msec() + int(timeout * 1000)
+	while Time.get_ticks_msec() < end:
+		if test.call():
+			return true
+		await physics_frame
+	return test.call()
+
+
+func seconds(time: float) -> void:
+	await create_timer(time).timeout

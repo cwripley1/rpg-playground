@@ -12,7 +12,7 @@ radius = 5.0
 
 [node name="Player" type="CharacterBody2D"]
 collision_layer = 2
-collision_mask = 13
+collision_mask = 29
 motion_mode = 1
 script = ExtResource("1")
 
@@ -57,7 +57,7 @@ limit_right = 512
 limit_bottom = 320
 
 [node name="SafeTimer" type="Timer" parent="."]
-wait_time = 1.5
+wait_time = 0.5
 one_shot = true
 
 [connection signal="timeout" from="SafeTimer" to="." method="_on_safe_timer_timeout"]

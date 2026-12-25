@@ -51,7 +51,7 @@ func play_host() -> void:
 	check(await until(func(): return friend() != null, 10.0), "the friend's hero appears on the host's screen")
 	if friend():
 		check(friend().collision_layer == 0 and friend().process_mode == Node.PROCESS_MODE_DISABLED,
-				"the friend's hero is only a picture here: guards and books ignore it")
+				"the friend's hero is only a picture here: nothing bumps into it")
 		check(not friend().get_node("Camera").enabled, "the screen still follows the host's own hero")
 		var start_x: float = friend().position.x
 		await seconds(1.5)      # give the joiner time to see this hero before it moves
@@ -123,6 +123,9 @@ func host_shared_world() -> void:
 	check(progress.books.size() == 1, "and it counts once on the host")
 	await touch_book("Books/StoneGrove/Book2")
 	check(not current_scene.has_node("Books/StoneGrove/Book2") and progress.books.size() == 2, "the host picks up a book")
+	# The joiner walks up to a guard. The host's guard decides to strike the friend's hero.
+	check(await until(func(): return guard.hits > 0, 20.0), "the host's guard strikes the friend's hero")
+	check(current_scene.get_node("Player").health == 3, "each player has their own hearts: the host's are all there")
 	check(await until(func(): return current_scene.get_node("HUD/Message").visible, 15.0), "the game ends on the host when the joiner is caught")
 	check(current_scene.get_node("HUD/Message/Box/Label").text == "The guards caught your friend!", "the host is told the friend was caught")
 	await seconds(1.0)          # as a player would, read the message first
@@ -153,10 +156,13 @@ func join_shared_world() -> void:
 	hud.close_wheel()
 	var player = current_scene.get_node("Player")
 	var before_starts := starts
-	player.health = 1
-	player.hurt()
-	await frames(2)
-	check(paused and hud.get_node("Message/Box/Label").text == "The guards caught you!", "the joiner is caught")
+	# Stand next to a guard. The host's guard strikes, and the joiner loses the heart.
+	player.position = guard.position + Vector2(-14, 0)
+	check(await until(func(): return guard.growls > 0, 5.0), "the joiner hears the host's guard growl")
+	check(await until(func(): return player.health == 2, 3.0), "the host's guard takes one of the joiner's hearts")
+	check(guard.hits > 0, "the joiner sees the strike land on its hero")
+	check(await until(func(): return paused, 5.0) and hud.get_node("Message/Box/Label").text == "The guards caught you!",
+			"the joiner is caught after three strikes")
 	check(await until(func(): return starts > before_starts, 15.0), "the host's Play again starts the level again for the joiner")
 	await frames(5)
 	check(not paused and progress.books.size() == 2, "the joiner's new game keeps the books already found")
