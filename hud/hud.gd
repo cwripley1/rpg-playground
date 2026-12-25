@@ -188,6 +188,8 @@ func close_map() -> void:
 # --- Settings and updates ---------------------------------------------------
 
 var _paused_before_settings := false
+var _share_tween: Tween
+var last_shared := ""                     # the last message Share with friends copied
 static var _told_about_update := false    # stays set after Play again reloads the level
 
 
@@ -219,6 +221,23 @@ func close_settings() -> void:
 func _on_play_together_pressed() -> void:
 	close_settings()
 	Coop.open_menu()
+
+
+## The message "Share with friends" copies, ready to paste into a text or a chat.
+const SHARE_MESSAGE := "Check out RPG Playground, a little adventure game I'm making for Android! Download it here: %s (tap RpgPlayground.apk under Assets)."
+
+
+func _on_share_pressed() -> void:
+	last_shared = SHARE_MESSAGE % Updates.RELEASES_PAGE
+	DisplayServer.clipboard_set(last_shared)
+	# Says so on the button itself for a moment, where the player is looking.
+	var share: Button = $Settings/Panel/Box/Share
+	share.text = "Copied! Paste it in a message"
+	if _share_tween:
+		_share_tween.kill()
+	_share_tween = create_tween()
+	_share_tween.tween_interval(2.5)
+	_share_tween.tween_callback(func(): share.text = "Share with friends")
 
 
 func _on_check_updates_pressed() -> void:

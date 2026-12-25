@@ -369,6 +369,11 @@ custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
 text = "Get the update"
 
+[node name="Share" type="Button" parent="Settings/Panel/Box"]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+text = "Share with friends"
+
 [node name="PlayTogether" type="Button" parent="Settings/Panel/Box"]
 custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
@@ -389,3 +394,4 @@ text = "Close"
 [connection signal="pressed" from="Settings/Panel/Box/GetUpdate" to="." method="_on_get_update_pressed"]
 [connection signal="pressed" from="Settings/Panel/Box/PlayTogether" to="." method="_on_play_together_pressed"]
 [connection signal="pressed" from="Settings/Panel/Box/Close" to="." method="close_settings"]
+[connection signal="pressed" from="Settings/Panel/Box/Share" to="." method="_on_share_pressed"]
