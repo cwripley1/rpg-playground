@@ -29,6 +29,8 @@ mkdir -p build
 "$HOME/godot/godot" --headless --path . --import
 "$HOME/godot/godot" --headless --path . --export-release Android build/RpgPlayground.apk
 "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify build/RpgPlayground.apk
+# The 2.5D view builds the world from the map text at runtime, so it has to be inside the app.
+unzip -l build/RpgPlayground.apk | grep -q "map_layout.txt" || { echo "::error::world/map_layout.txt is missing from the APK."; exit 1; }
 # Play Protect blocks this game as harmful when it can install apps, so make sure it can't.
 permissions=$("$ANDROID_HOME/build-tools/36.1.0/aapt2" dump permissions build/RpgPlayground.apk)
 if grep -q "android.permission.REQUEST_INSTALL_PACKAGES" <<< "$permissions"; then

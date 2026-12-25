@@ -108,11 +108,11 @@ see each other's heroes walk, share guards and books, end and restart together, 
 notice leaving. `tests/coop_screenshots.gd` and `tests/start_screenshots.gd` record
 the co-op screenshots (run it under `xvfb-run`, like the settings ones).
 
-## The 2.5D view (test)
+## The 2.5D look
 
-`view3d/` draws the same level in 2.5D: a 3D world built from `world/map_layout.txt`, a tilted camera, sun shadows, glow and swaying grass, with every 2D sprite (hero, guards, chests, books, blockers, bombs) mirrored as an upright 3D picture by `view3d/sprite_mirror.gd`. The game itself stays 2D underneath, so saves, co-op and the tests don't change.
+The game is drawn in 2.5D by `view3d/`: a 3D world built from `world/map_layout.txt`, a tilted camera, sun shadows, glow and swaying grass, with every 2D sprite (hero, guards, chests, books, blockers, bombs) mirrored as an upright 3D picture by `view3d/sprite_mirror.gd`, and 3D chests, bushes, rocks and bombs from `view3d/things_3d.gd`. The game itself stays 2D underneath, so saves, co-op and the tests didn't change.
 
-It is on only in the separate test app, **RPG Playground 2.5D** (export preset "Android 2.5D", feature tag `view3d`), which `.github/workflows/view3d.yml` publishes as a prerelease `2.5d-<number>` on each push to main. On a computer, add `-- --view3d` to the Godot command. `tools/test.sh` runs the play test and route test both ways. Plan: [feature #32](https://github.com/cwripley1/agent-workers/issues/32).
+The app turns it on with the export feature tag `view3d` (export preset "Android"). On a computer, add `-- --view3d` to the Godot command to see it; without it the editor shows the plain 2D level. `tools/test.sh` runs the play test, the route test and the co-op test both ways. Plan: [feature #32](https://github.com/cwripley1/agent-workers/issues/32).
 
 ## Shipping
 
