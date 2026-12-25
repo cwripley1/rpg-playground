@@ -60,6 +60,10 @@ func _physics_process(delta: float) -> void:
 		swing_sword()
 	if Input.is_action_just_pressed("use_item"):
 		use_item()
+	if Input.is_action_just_pressed("interact"):
+		var chest := chest_in_reach()
+		if chest:
+			chest.try_open()
 	update_jump(delta)
 	update_swing(delta)
 
@@ -75,6 +79,14 @@ func has_item(id: StringName) -> bool:
 
 func choose_item(id: StringName) -> void:
 	Progress.choose_item(id)
+
+
+## A closed chest close enough to open with the action button, or null.
+func chest_in_reach() -> Node:
+	for chest in get_tree().get_nodes_in_group("chests"):
+		if chest.can_open_from(global_position):
+			return chest
+	return null
 
 
 func swing_sword() -> void:

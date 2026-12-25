@@ -1,6 +1,6 @@
 extends CanvasLayer
-## Everything drawn on top of the game: hearts, book count, touch stick, the sword and
-## item buttons, the item wheel, the end message, the settings cog and the map.
+## Everything drawn on top of the game: hearts, book count, touch stick, the sword,
+## item and action (open a chest) buttons, the item wheel, the end message, the settings cog and the map.
 
 const FULL_HEART := 4           # frames in heart.png, from empty (0) to full (4)
 const EMPTY_HEART := 0
@@ -44,6 +44,9 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	# The action button lights up when there's a chest next to the hero to open.
+	var open_icon: Sprite2D = $ActionButtons/Open/Icon
+	open_icon.modulate.a = 1.0 if is_instance_valid(player) and player.chest_in_reach() else 0.3
 	if $Settings.visible and Updates.state == Updates.State.DOWNLOADING:
 		_show_update_state()            # moves the download's percentage along
 	if Input.is_action_just_pressed("item_wheel") and not $Settings.visible and not $MapScreen.visible:

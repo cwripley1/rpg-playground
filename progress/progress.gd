@@ -8,6 +8,10 @@ signal changed                  # something was found, opened, cleared or picked
 const GEMS: Array[StringName] = [&"stone", &"gale", &"tide", &"ember"]
 const GEM_NAMES := {&"stone": "Stone gem", &"gale": "Gale gem", &"tide": "Tide gem", &"ember": "Ember gem"}
 const SAVE_PATH := "user://save.json"
+## Bump this when old saves no longer fit the game. A save from an older version is
+## read as a new game. Version 2: early builds handed out the sword and boots at the
+## start, which the chests do now.
+const SAVE_VERSION := 2
 
 var save_path := SAVE_PATH      # the tests point this at a file of their own
 var items: Array[StringName] = []
@@ -108,7 +112,7 @@ func save_game() -> void:
 		push_warning("Couldn't save to %s" % save_path)
 		return
 	file.store_string(JSON.stringify({
-		"version": 1,
+		"version": SAVE_VERSION,
 		"items": items, "gems": gems, "opened": opened, "books": books, "cleared": cleared,
 		"active_item": active_item,
 	}, "\t"))
@@ -124,7 +128,7 @@ func load_game() -> void:
 	active_item = &""
 	if FileAccess.file_exists(save_path):
 		var data = JSON.parse_string(FileAccess.get_file_as_string(save_path))
-		if data is Dictionary:
+		if data is Dictionary and int(data.get("version", 0)) >= SAVE_VERSION:
 			items = _names(data.get("items"))
 			gems = _names(data.get("gems")).filter(func(id): return id in GEMS)
 			opened = _names(data.get("opened"))

@@ -452,6 +452,18 @@ func test_progress_is_saved() -> void:
 	check(Progress.is_opened(&"TideLake") and Progress.is_cleared(&"Shrub") and not Progress.is_opened(&"StoneGrove"),
 			"opened chests and cleared blockers load again from the save")
 
+	# A save from before chests handed out the items is read as a new game.
+	var old_save := FileAccess.open(Progress.save_path, FileAccess.WRITE)
+	old_save.store_string(JSON.stringify({"version": 1, "items": ["sword", "boots"], "active_item": "boots"}))
+	old_save.close()
+	Progress.load_game()
+	check(not Progress.has_item(&"sword") and not Progress.has_item(&"boots"),
+			"an old save with the sword and boots starts a new game with nothing")
+	for id in [&"sword", &"boots", &"flippers", &"bombs"]:
+		Progress.give_item(id)
+	for id in Progress.GEMS:
+		Progress.give_gem(id)
+
 	var player := current_scene.get_node("Player")
 	var guard := current_scene.get_node("Enemies").get_child(0)
 	for hit in 3:
@@ -638,7 +650,10 @@ func test_books_bring_out_chests() -> void:
 			"a note says the chests appeared")
 
 	await walk_path(player, grid, item_chest.position)
-	check(player.has_item(&"sword") and item_chest.is_open(), "the item chest gives the sword")
+	check(not item_chest.is_open(), "walking into a chest doesn't open it")
+	check(hud.get_node("ActionButtons/Open/Icon").modulate.a > 0.9, "the action button lights up next to a chest")
+	await tap_button(hud.get_node("ActionButtons/Open"))
+	check(player.has_item(&"sword") and item_chest.is_open(), "the action button opens the chest, which gives the sword")
 	check(hud.get_node("Note").text == "You found the sword!", "a note says what was found")
 	# The gem chest waits in a nook behind a shrub, so the new sword gets used straight away.
 	var shrub: Node2D = current_scene.get_node("Blockers/StoneGroveShrub")
@@ -651,7 +666,9 @@ func test_books_bring_out_chests() -> void:
 	check(not is_instance_valid(shrub), "the sword from the chest cuts that shrub")
 	await frames(20)                # the swing ends
 	await walk_path(player, grid, gem_chest.position)
-	check(Progress.has_gem(&"stone") and gem_chest.is_open(), "the gem chest gives the Stone gem")
+	await press_key(KEY_E)
+	await frames(2)
+	check(Progress.has_gem(&"stone") and gem_chest.is_open(), "the E key opens the gem chest, which gives the Stone gem")
 	check(not current_scene.get_node("Chests/GaleCliffsItem").visible, "other areas' chests stay hidden")
 
 	change_scene_to_file("res://main.tscn")
@@ -660,8 +677,10 @@ func test_books_bring_out_chests() -> void:
 	check(item_chest.visible and item_chest.is_open() and current_scene.get_node("Books/StoneGrove").get_child_count() == 0,
 			"after a reload the books stay found and the chests stay open")
 	Progress.items.erase(&"sword")  # if the chest gave twice, the sword would come back
-	current_scene.get_node("Player").position = item_chest.position + Vector2(0, 20)
-	await hold(Vector2.UP, 30)
+	current_scene.get_node("Player").position = item_chest.position + Vector2(0, 8)
+	await frames(2)
+	await press_key(KEY_E)
+	await frames(2)
 	check(not Progress.has_item(&"sword"), "an opened chest gives nothing a second time")
 
 

@@ -8,7 +8,8 @@ the other the item that opens the next area (see `LORE.md`). Bring all four gems
 shrine in the middle to light it and win. Each touch from a guard costs a heart, and you have 3.
 Move with the on-screen stick, the arrow keys, or WASD.
 
-The round buttons on the right swing the sword (J or Space) and use the active item (K).
+The round buttons on the right swing the sword (J or Space), use the active item (K), and open
+a chest you're standing next to (the chest button, or E). It lights up when a chest is in reach.
 The button on the left opens the item wheel (Tab or I), which pauses the game: tap an
 item to make it active. Items you haven't found yet show as empty slots.
 The map button under the settings cog (or M) pauses the game and shows the whole map, with a
