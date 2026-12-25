@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Everything drawn on top of the game: hearts, book count, touch stick, the sword and
-## item buttons, the item wheel, and the end message.
+## item buttons, the item wheel, the end message, and the settings cog.
 
 const FULL_HEART := 4           # frames in heart.png, from empty (0) to full (4)
 const EMPTY_HEART := 0
@@ -30,10 +30,12 @@ func _ready() -> void:
 		$ItemWheel/Center.add_child(slot)
 		slots[id] = slot
 	wheel.gui_input.connect(_on_wheel_background_input)
+	Updates.checked.connect(_on_update_checked)
+	_on_update_checked(Updates.state)    # the check at launch may already be done
 
 
 func _process(_delta: float) -> void:
-	if Input.is_action_just_pressed("item_wheel"):
+	if Input.is_action_just_pressed("item_wheel") and not $Settings.visible:
 		if wheel.visible:
 			close_wheel()
 		else:
@@ -106,3 +108,79 @@ func show_message(text: String) -> void:
 func _on_play_again_pressed() -> void:
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+
+# --- Settings and updates ---------------------------------------------------
+
+var _paused_before_settings := false
+static var _told_about_update := false    # stays set after Play again reloads the level
+
+
+func open_settings() -> void:
+	if $Settings.visible:
+		return
+	$UpdateNotice.hide()
+	_paused_before_settings = get_tree().paused
+	get_tree().paused = true
+	for control in [$Joystick, $ActionButtons, $WheelButtonSpot]:
+		control.hide()
+	_show_update_state()
+	$Settings.show()
+	var get_update: Button = $Settings/Panel/Box/GetUpdate
+	(get_update if get_update.visible else $Settings/Panel/Box/CheckUpdates).grab_focus()
+
+
+func close_settings() -> void:
+	$Settings.hide()
+	get_tree().paused = _paused_before_settings
+	if not $Message.visible:
+		$Joystick.show()
+		$WheelButtonSpot.show()
+		$ActionButtons.visible = not wheel.visible
+
+
+func _on_check_updates_pressed() -> void:
+	Updates.check()
+
+
+func _on_get_update_pressed() -> void:
+	Updates.open_release_page()
+
+
+func _on_update_checked(state: int) -> void:
+	var available: bool = state == Updates.State.UPDATE_AVAILABLE
+	$Cog/UpdateDot.visible = available
+	# Tell the player once, without stopping the game, when the launch check finds one.
+	if available and not $Settings.visible and not _told_about_update:
+		_told_about_update = true
+		$UpdateNotice.text = "Update %s is ready" % Updates.latest_version
+		$UpdateNotice.show()
+		$UpdateNotice/NoticeTimer.start()
+	_show_update_state()
+
+
+func _show_update_state() -> void:
+	var box := $Settings/Panel/Box
+	var version := Updates.current_version()
+	box.get_node("Version").text = "Version " + version if not Updates.is_dev_build() else "Editor build"
+	var status: Label = box.get_node("Status")
+	var get_update: Button = box.get_node("GetUpdate")
+	var check: Button = box.get_node("CheckUpdates")
+	get_update.visible = false
+	check.disabled = false
+	match Updates.state:
+		Updates.State.NOT_CHECKED:
+			status.text = "Not checked yet."
+		Updates.State.CHECKING:
+			status.text = "Checking..."
+			check.disabled = true
+		Updates.State.UP_TO_DATE:
+			status.text = "You have the newest version."
+		Updates.State.UPDATE_AVAILABLE:
+			status.text = "Version %s is out." % Updates.latest_version
+			get_update.visible = true
+		Updates.State.DEV_BUILD:
+			status.text = "Newest release: %s." % Updates.latest_version
+			get_update.visible = true
+		Updates.State.FAILED:
+			status.text = "Couldn't reach GitHub. Try again later."

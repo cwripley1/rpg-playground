@@ -16,6 +16,7 @@ func run() -> void:
 	await test_touch_stick()
 	await test_sword_and_item_buttons()
 	await test_item_wheel()
+	await test_settings_and_updates()
 	await test_losing_and_restarting()
 	await test_every_book_can_be_collected()
 	print("%d failed" % failures)
@@ -102,6 +103,55 @@ func test_item_wheel() -> void:
 	check(paused and hud.wheel.visible, "Tab opens the wheel")
 	await tap(Vector2(4, 4))
 	check(not paused and not hud.wheel.visible, "tapping outside the slots closes the wheel")
+
+
+func test_settings_and_updates() -> void:
+	var updates := root.get_node("Updates")
+	var hud := current_scene.get_node("HUD")
+	check(updates.is_dev_build() and updates.state == updates.State.NOT_CHECKED,
+		"an editor build doesn't check for updates by itself")
+	check(updates.is_newer(updates.parse_version("v1.0.10"), updates.parse_version("1.0.9")),
+		"1.0.10 counts as newer than 1.0.9")
+	check(not updates.is_newer(updates.parse_version("v1.0.4"), updates.parse_version("1.0.4")),
+		"the same version is not an update")
+
+	var cog: Control = hud.get_node("Cog")
+	var cog_rect := cog.get_global_rect()
+	var view := cog.get_viewport_rect()
+	check(cog_rect.end.x <= view.end.x and cog_rect.position.y >= 0 and cog_rect.position.x > view.size.x * 0.8,
+		"the cog sits at the top right")
+	await tap(screen_center(cog))
+	await frames(3)
+	check(paused and hud.get_node("Settings").visible, "the cog opens settings and pauses the game")
+
+	ProjectSettings.set_setting("application/config/version", "1.0.3")
+	updates.handle_release('{"tag_name": "v1.0.3", "html_url": "https://github.com/cwripley1/rpg-playground/releases/tag/v1.0.3"}')
+	await frames(2)
+	check(hud.get_node("Settings/Panel/Box/Status").text == "You have the newest version."
+		and not hud.get_node("Settings/Panel/Box/GetUpdate").visible, "the newest version says so")
+
+	updates.handle_release('{"tag_name": "v1.0.7", "html_url": "https://github.com/cwripley1/rpg-playground/releases/tag/v1.0.7"}')
+	await frames(2)
+	check(hud.get_node("Settings/Panel/Box/GetUpdate").visible and hud.get_node("Cog/UpdateDot").visible
+		and updates.release_page.ends_with("/v1.0.7"), "a newer release shows Get the update")
+
+	updates.handle_release("not json")
+	await frames(2)
+	check(updates.state == updates.State.FAILED, "a bad answer counts as a failed check")
+
+	await tap(screen_center(hud.get_node("Settings/Panel/Box/Close")))
+	await frames(3)
+	check(not paused and not hud.get_node("Settings").visible and hud.get_node("Joystick").visible,
+		"Close goes back to the game")
+
+	updates.handle_release('{"tag_name": "v1.0.7", "html_url": "https://github.com/cwripley1/rpg-playground/releases/tag/v1.0.7"}')
+	await frames(2)
+	check(hud.get_node("UpdateNotice").visible and not paused, "an update found while playing shows a note and keeps playing")
+	hud.get_node("UpdateNotice").hide()
+
+	ProjectSettings.set_setting("application/config/version", "dev")
+	updates.state = updates.State.NOT_CHECKED
+	updates.checked.emit(updates.state)
 
 
 func test_losing_and_restarting() -> void:
