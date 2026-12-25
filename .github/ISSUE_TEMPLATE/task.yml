@@ -1,0 +1,55 @@
+name: Task
+description: One PR's worth of work for a worker.
+title: "[T00] "
+type: Task
+labels: ["type:task", "kind:pr"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Make this a sub-issue of its Feature, and add "blocked by" links for its dependencies.
+        Put the task ID from the artifact (T01, A1…) in the title. Labels default to `kind:pr`; swap it for `kind:agent` when the work is investigating or a check, not a PR. Add `status:ready` only when it is fully specified.
+        A `kind:pr` task can start before its blockers merge, stacked on their green PRs (FRAMEWORK.md 3.8). Human blockers and gates are always hard blocks.
+  - type: input
+    id: feature
+    attributes:
+      label: Feature artifact
+      description: Link to the artifact this task comes from.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What to build
+      description: Specific enough that a worker can start without asking. Name files, endpoints or screens where known.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context and constraints
+      description: Design decisions from the artifact that matter here. What not to change.
+  - type: textarea
+    id: proofs
+    attributes:
+      label: Proofs required to merge
+      description: Each must be shown in the PR with evidence (test output, CI link, screenshot, eval numbers).
+      value: |
+        - [ ] Unit tests added or updated, and passing in CI
+        - [ ] 
+    validations:
+      required: true
+  - type: dropdown
+    id: merge
+    attributes:
+      label: Merge policy
+      options:
+        - Chad merges
+        - auto-merge-ok (low risk, checks must pass)
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        **Worker:** assign yourself, swap `status:ready` for `status:in-progress`, and comment `Claimed by <session link>` before you start. If it's already assigned, stop.
+        If you were dispatched as a stacked task, also comment `Stacked on #<pr> at <commit>` for each blocker PR, keep your PR a draft, and set `status:waiting-on-blockers` when your part is done.
