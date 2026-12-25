@@ -20,11 +20,14 @@ item to make it active. Items you haven't found yet show as empty slots.
 - `player/`: walking, animation, hearts
 - `enemy/`: guards that walk back and forth
 - `book/`: the pickup
-- `hud/`: hearts, count, touch stick, sword and item buttons, item wheel, end message
+- `hud/`: hearts, count, touch stick, sword and item buttons, item wheel, end message, settings cog
 - `items/`: the item list (`items.gd`) and the bomb
+- `updates/`: asks GitHub for the newest release when the game opens and from settings
 - `world/tileset.tres`: the tiles you paint with
 - `world/map_layout.txt`: the map as a text picture, one character per tile. `tools/build_map.gd` turns it into the map in `main.tscn` (the key is at the top of that script). The shrine is in the middle, Stone Grove to the west, Gale Cliffs to the north, Tide Lake to the east and Ember Caves to the south, as in `LORE.md`
-- `art/`: images, font and music, with credits. `art/ui/` is drawn by `tools/make_ui_art.py`
+- `art/`: images, font, music and sounds, with credits. `art/ui/` is drawn by `tools/make_ui_art.py`,
+  the sword sounds in `art/sfx/` are made by `tools/make_sounds.py`, and the hero's walk and
+  slash sheets are built from LPC parts by `tools/build_hero.py`
 
 ## Three easy first changes
 1. Click `Player` in `main.tscn` and change Speed in the Inspector.
@@ -36,6 +39,11 @@ item to make it active. Items you haven't found yet show as empty slots.
 Each pull request is played through by `check.yml`. Each push to `main`, unless it only
 changes Markdown files, is tested, signed and published by `release.yml` as a GitHub
 Release with `RpgPlayground.apk`. Obtainium installs it from there.
+
+The game checks for a newer release itself: once when it opens, and from the cog's
+**Check for updates**. `build_apk.sh` writes the version (`1.0.<run number>`, the same as
+the release tag) into `project.godot`, and **Get the update** opens the release page.
+Builds run from the editor are called `dev` and don't check by themselves.
 
 To run the same test yourself on Linux: `tools/install_godot.sh`, then `tools/test.sh`.
 

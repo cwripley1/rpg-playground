@@ -17,6 +17,9 @@ EOF
 # Android only installs an update whose version code is higher than the last one.
 sed -i -e "s|^version/code=.*|version/code=$VERSION_CODE|" \
   -e "s|^version/name=.*|version/name=\"1.0.$VERSION_CODE\"|" export_presets.cfg
+# The game reads this to compare itself with the newest release (updates/updates.gd).
+sed -i "s|^config/version=.*|config/version=\"1.0.$VERSION_CODE\"|" project.godot
+grep -q "^config/version=\"1.0.$VERSION_CODE\"" project.godot
 
 export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$KEYSTORE_FILE"
 export GODOT_ANDROID_KEYSTORE_RELEASE_USER=rpgplayground
