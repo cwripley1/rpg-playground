@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays the whole game from a new save file to the win, in the order LORE.md tells it, with
 ## pretend key presses: Stone Grove, Gale Cliffs, Tide Lake, Ember Caves, then the shrine.
-## It starts by taking one guard's strike, then the guards are taken away, so the rest
+## It starts by taking one guard's strike and one fall into a pit, then the guards are taken away, so the rest
 ## checks the route itself, not dodging. Each gem must add a heart and fill them all.
 ## Run it with: godot --headless --fixed-fps 60 --path . --script tests/route_test.gd
 ## (--fixed-fps lets it run faster than real time.)
@@ -28,6 +28,7 @@ func run() -> void:
 	Progress.give_item(&"sword")
 	await start_from_file(2, true)
 	await test_a_guard_strikes()
+	await test_a_fall()
 
 	await test_shrine_needs_every_gem()
 	await test_sword_is_needed_for_gale_cliffs()
@@ -137,7 +138,7 @@ func remove_guards() -> void:
 
 
 ## A guard growls and strikes a hero standing next to it, and the hero loses a heart.
-## Then the guards go, and the hero carries on with two hearts until the first gem.
+## Then the guards go.
 func test_a_guard_strikes() -> void:
 	var guard: Node2D = main.get_node("Enemies/Enemy1")
 	guard.speed = 0.0
@@ -149,6 +150,21 @@ func test_a_guard_strikes() -> void:
 	player.position = start
 	remove_guards()
 	await frames(4)
+
+
+## Walking into a pit drops the hero in. He loses a heart and starts again at the edge.
+func test_a_fall() -> void:
+	var pit: Node2D = main.get_node("Blockers/Pit1")
+	var start := player.position
+	player.position = pit.position + Vector2(-24, 0)
+	await frames(2)
+	await hold(Vector2.RIGHT, 20)
+	check(player.is_falling(), "walking into a pit falls in")
+	await frames(45)
+	check(not player.is_falling() and player.health == 1 and player.position.x < pit.position.x - 10,
+			"the fall costs a heart, and the hero starts again at the pit's near edge")
+	player.position = start
+	await frames(30)                # let the see-through moment pass
 
 
 ## After a gem, the hero holds `most` hearts, all full.

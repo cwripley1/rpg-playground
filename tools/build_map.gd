@@ -15,6 +15,7 @@ extends SceneTree
 ##            area's own item opens. Both chests stay hidden until the area's books are found.
 ##   1 2 3 4  blockers on the paths: shrub, hole, deep water, cracked rock (the shrine wall)
 ##   5 6 7 8  the blockers in front of the gem nooks: shrub, hole, deep water, cracked rock
+##   p  a pit: a hole off the paths that the hero falls into, named Pit1, Pit2... in reading order
 ##   k  a book (it belongs to the area it's in)          x  a guard walking sideways     y  a guard walking up and down
 
 const LAYOUT := "res://world/map_layout.txt"
@@ -88,6 +89,7 @@ func _initialize() -> void:
 	var areas := add_group(scene, "Areas", blockers.get_index() + 1)
 
 	var books := {}                 # area name -> book spots
+	var pits := 0
 	var guards: Array = []
 	for y in rows.size():
 		var row: String = rows[y]
@@ -137,6 +139,15 @@ func _initialize() -> void:
 			if ch in GEM_CHESTS:
 				var area_name: String = GEM_CHESTS[ch]
 				add_chest(chests, area_name + "Gem", area_name, &"", CHEST_ITEMS[area_name][1], center)
+			if ch == "p":
+				pits += 1
+				var pit: Node2D = load("res://blockers/blocker.tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
+				pit.name = "Pit%d" % pits
+				pit.kind = 1        # a hole
+				pit.pit = true
+				pit.position = center
+				blockers.add_child(pit)
+				pit.owner = scene
 			if ch in BLOCKERS:
 				var blocker: Node2D = load("res://blockers/blocker.tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
 				blocker.name = BLOCKERS[ch][0]

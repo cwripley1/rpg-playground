@@ -9,6 +9,8 @@ const BOMB := preload("res://items/bomb.tscn")
 const SWING_FRAMES := 6         # columns in hero_slash.png
 const SWING_FPS := 18.0
 const WALK_FPS := 15.0          # walk frames a second, matched to the speed so feet don't slide
+const FALL_TIME := 0.6          # seconds to fall out of sight into a hole
+const FALL_REACH := 6.0         # the hero falls once its middle is this close to a hole's middle
 
 @export var speed := 100.0      # pixels per second
 ## Hearts at the start. Each Spirit Gem found adds one more, so 7 with all four.
@@ -30,16 +32,23 @@ var active_item: StringName:       # the wheel item the item button uses
 	get: return Progress.active_item
 var jump_time := -1.0           # seconds into a jump, or -1 when on the ground
 var swing_time := -1.0          # seconds into a sword swing, or -1
+var fall_time := -1.0           # seconds into a fall down a hole, or -1
+var fall_into := Vector2.ZERO   # the middle of the hole we're falling into
+## The last place we stood clear of every hole. A fall starts again from here, at the
+## edge of the hole on the side we walked in from.
+var safe_place := Vector2.ZERO
 
 @onready var sprite: Sprite2D = $Sprite
 @onready var safe_timer: Timer = $SafeTimer
 @onready var slash: Sprite2D = $Slash
 @onready var sprite_y := sprite.position.y
+@onready var sprite_scale := sprite.scale
 
 
 func _ready() -> void:
 	add_to_group("heroes")          # chests check that they don't turn solid on top of a hero, and guards look for heroes here
 	health = max_health
+	safe_place = position
 	_gems_seen = Progress.gems.size()
 	Progress.changed.connect(items_changed.emit)
 	Progress.changed.connect(_on_progress_changed)
@@ -65,16 +74,25 @@ func _on_progress_changed() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if is_falling():
+		update_fall(delta)
+		return
 	# The keyboard and the on-screen stick both press these same four actions.
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if is_swinging():
 		direction = Vector2.ZERO    # stand still while the sword swings
 	velocity = direction * speed
-	# Holes only stop us on the ground, and deep water only until we have the flippers.
-	set_collision_mask_value(3, not is_jumping())
+	# Deep water stops us until we have the flippers. Holes don't stop us: we fall in.
 	set_collision_mask_value(4, not has_item(&"flippers"))
 	move_and_slide()            # moves us, and slides along walls
 	animate(direction, delta)
+	if not is_jumping():
+		var hole := hole_under()
+		if hole:
+			start_fall(hole)
+			return
+		if not over_hole():
+			safe_place = position
 	# The keyboard and the on-screen buttons both press these actions too.
 	if Input.is_action_just_pressed("attack"):
 		swing_sword()
@@ -168,6 +186,53 @@ func over_hole() -> bool:
 	return false
 
 
+## The hole our middle is over, or null. Only the edge over a hole isn't enough to fall.
+func hole_under() -> Node2D:
+	for hole in get_tree().get_nodes_in_group("holes"):
+		var gap: Vector2 = (hole.global_position - global_position).abs()
+		if gap.x < FALL_REACH and gap.y < FALL_REACH:
+			return hole
+	return null
+
+
+func is_falling() -> bool:
+	return fall_time >= 0.0
+
+
+## We walked into a hole: drop out of sight into it, then start again at its edge.
+func start_fall(hole: Node2D) -> void:
+	fall_time = 0.0
+	fall_into = hole.global_position
+	velocity = Vector2.ZERO
+	if is_swinging():
+		swing_time = -1.0
+		slash.hide()
+		sprite.show()
+	$Shadow.hide()
+	play_sound($Fall)
+
+
+func update_fall(delta: float) -> void:
+	fall_time += delta
+	var done := clampf(fall_time / FALL_TIME, 0.0, 1.0)
+	# Slide to the middle of the hole while shrinking, turning and fading, as if falling away.
+	global_position = global_position.lerp(fall_into, 1.0 - exp(-14.0 * delta))
+	sprite.scale = sprite_scale * (1.0 - done * 0.9)
+	sprite.position.y = sprite_y * (1.0 - done)     # sinks to the hole's middle
+	sprite.rotation = done * PI
+	sprite.modulate.a = 1.0 - done
+	if fall_time < FALL_TIME:
+		return
+	fall_time = -1.0
+	position = safe_place
+	sprite.scale = sprite_scale
+	sprite.position.y = sprite_y
+	sprite.rotation = 0.0
+	sprite.modulate.a = 1.0
+	$Shadow.show()
+	hurt(true)                  # a fall always costs a heart, even just after a guard's hit
+
+
 func update_swing(delta: float) -> void:
 	if swing_time < 0.0:
 		return
@@ -226,9 +291,9 @@ func pick_facing(direction: Vector2) -> int:
 	return horizontal if ax > ay else vertical
 
 
-## A guard's strike landed: one heart less.
-func hurt() -> void:
-	if not safe_timer.is_stopped() or health <= 0:
+## A guard's strike landed, or we fell down a hole: one heart less.
+func hurt(always := false) -> void:
+	if (not safe_timer.is_stopped() and not always) or health <= 0:
 		return                  # hit a moment ago, so we are safe for now
 	health -= 1
 	health_changed.emit(health)

@@ -87,7 +87,7 @@ tools/make_ui_art.py. No credit needed.
 sfx/
 ----
 grunt.wav and swish.wav were made for this game from scratch by tools/make_sounds.py.
-growl.wav and hit.wav were made for this game from scratch by tools/make_combat_art.py.
+growl.wav, hit.wav and fall.wav were made for this game from scratch by tools/make_combat_art.py.
 No credit needed.
 
 

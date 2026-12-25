@@ -27,6 +27,16 @@ func _initialize() -> void:
 		progress.give_gem(id)
 	for i in 40: await process_frame
 	await shot("combat_seven_hearts")
+	# Halfway down a pit.
+	var pit = main.get_node("Blockers/Pit1")
+	player.position = pit.position + Vector2(-20, 0)
+	await create_timer(0.6).timeout
+	Input.action_press("move_right")
+	while not player.is_falling():
+		await physics_frame
+	Input.action_release("move_right")
+	await create_timer(0.2).timeout
+	await shot("combat_falling")
 	quit()
 
 

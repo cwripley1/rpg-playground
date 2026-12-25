@@ -4,6 +4,7 @@
 art/sfx/growl.wav  a low, raspy growl: a buzzing voice that rattles about 28 times a
                    second, rising a little and falling away, with breath mixed in.
 art/sfx/hit.wav    a punchy hit: a short crack of noise over a thump that drops in pitch.
+art/sfx/fall.wav   a falling whistle that slides down in pitch, then a soft, far-off thud.
 art/fx/hit_burst.png  five 16 x 16 frames of a small explosion: a white-hot flash that
                    grows into an orange ring with sparks, then fades to smoke."""
 import math
@@ -144,6 +145,22 @@ def burst():
     sheet.save(ROOT / "fx" / "hit_burst.png")
 
 
+def fall():
+    n = int(0.7 * RATE)
+    t = np.arange(n) / RATE
+    # A whistle that slides down, getting quieter as it falls away.
+    pitch = 1100 * np.exp(-t / 0.28) + 180
+    whistle = np.sin(2 * np.pi * np.cumsum(pitch / RATE))
+    whistle += 0.3 * np.sin(2 * np.pi * np.cumsum(2 * pitch / RATE))
+    whistle *= np.clip(t / 0.02, 0, 1) * np.clip((0.55 - t) / 0.2, 0, 1) * (1 - 0.6 * t / 0.55)
+    # A soft thud from far down, at the end.
+    land = np.clip(t - 0.56, 0, None)
+    thud = np.sin(2 * np.pi * (70 * land - 60 * land ** 2)) * np.exp(-land / 0.04) * (t >= 0.56)
+    thud += lowpass(rng.standard_normal(n), 500) * np.exp(-land / 0.03) * (t >= 0.56) * 0.6
+    save("fall.wav", 0.55 * whistle + 0.7 * thud)
+
+
 growl()
 hit()
 burst()
+fall()

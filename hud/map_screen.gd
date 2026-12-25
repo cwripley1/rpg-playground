@@ -444,8 +444,8 @@ func remaining_books(in_area := "") -> Array[Node2D]:
 ## A blocker is in the way until it's cut or broken, or for a hole or deep water,
 ## until the hero has the item that gets past it.
 func still_blocks(blocker: Node) -> bool:
-	if blocker.is_queued_for_deletion() or Progress.is_cleared(StringName(blocker.name)):
-		return false
+	if blocker.is_queued_for_deletion() or Progress.is_cleared(StringName(blocker.name)) or blocker.get("pit"):
+		return false                # a pit is off the paths, so it's never in the way
 	var kind = blocker.get("kind")
 	if kind == 1:                   # a hole: the jump boots jump it
 		return not Progress.has_item(&"boots")
