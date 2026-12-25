@@ -37,6 +37,8 @@ const LEAVES := [Color(0.25, 0.52, 0.22), Color(0.31, 0.58, 0.24), Color(0.20, 0
 const GEM_COLORS := [Color(1.0, 0.62, 0.25), Color(0.55, 1.0, 0.62), Color(0.35, 0.70, 1.0), Color(1.0, 0.32, 0.25)]
 ## Map letters that stand on a floor taken from their neighbours (chests, books, guards, blockers...).
 const ON_FLOOR := "PASGTEQRUVkxy12345678p"
+## Map letters that are holes in the ground: the blockers the boots jump, and the pits.
+const HOLES := "26p"
 
 var rows: PackedStringArray
 var width := 0
@@ -163,6 +165,8 @@ func floor_of(x: int, y: int) -> String:
 		"=": return "dirt"
 		"w": return "water"
 		"f": return "stone"
+	if ch in HOLES:
+		return "pit"
 	if ch == "o" or ch in ON_FLOOR:
 		# Boulders, chests, books, guards and blockers stand on whatever is around them.
 		var counts := {}
@@ -315,11 +319,23 @@ func build_ground() -> void:
 	var stone_tints := []
 	var bed := []
 	var bed_tints := []
+	var pit_floor := []
+	var pit_tints := []
+	var pit_walls := []
+	var wall_tints := []
 	for y in range(-RING, height + RING):
 		for x in range(-RING, width + RING):
 			var kind := floor_of(x, y)
 			var c := Vector3(x + 0.5, 0, y + 0.5)
-			if kinds.has(kind):
+			if kind == "pit":
+				# A dark shaft: a deep floor and a wall on each side, so it reads as a hole.
+				pit_floor.append(Transform3D(Basis(), c + Vector3(0, -1.3, 0)))
+				pit_tints.append(Color(0.05, 0.04, 0.035))
+				for side in [Vector3(0.47, 0, 0), Vector3(-0.47, 0, 0), Vector3(0, 0, 0.47), Vector3(0, 0, -0.47)]:
+					var turn := Basis(Vector3.UP, PI / 2) if side.x != 0.0 else Basis()
+					pit_walls.append(Transform3D(turn, c + side + Vector3(0, -0.6, 0)))
+					wall_tints.append(Color(0.30, 0.22, 0.15) if side.z < 0.0 else Color(0.16, 0.12, 0.09))
+			elif kinds.has(kind):
 				tiles[kind].append(Transform3D(Basis(), c + Vector3(0, kinds[kind][2], 0)))
 				tints[kind].append(jitter(kinds[kind][0], 0.025))
 			elif kind == "stone":
@@ -336,6 +352,8 @@ func build_ground() -> void:
 	multimesh(slab, grout, grout_tints, colored(), false)
 	multimesh(slab, bed, bed_tints, colored(), false)
 	multimesh(box(Vector3(1.0, 0.07, 1.0)), stones, stone_tints, ground(2), false)
+	multimesh(box(Vector3(1, 0.2, 1)), pit_floor, pit_tints, colored(), false)
+	multimesh(box(Vector3(1.0, 1.2, 0.06)), pit_walls, wall_tints, colored(), false)
 
 
 func build_trees() -> void:

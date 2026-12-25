@@ -9,6 +9,7 @@ extends Node3D
 ## are taken to be 5 pixels below that point (where the hero's shadow sits), so a sprite
 ## drawn higher up in 2D, like the hero in the middle of a jump, stands higher in 3D.
 
+const FALL_TIME := 0.6         # seconds a fall takes, as in player/player.gd
 const FEET := 5.0               # pixels below the body's point where the feet are
 const LEAN := -18.0             # degrees the pictures lean back toward the camera
 ## Sprites the 3D world already draws in its own way, or that make no sense standing up.
@@ -40,6 +41,8 @@ func wanted(s: Sprite2D) -> bool:
 		return false
 	if s.name in SKIP_NAMES:
 		return false
+	if ground_node(s).is_in_group("holes"):
+		return false            # the 3D world digs a real pit there (view_3d.gd build_pits)
 	if s.get_canvas_layer_node() != null:
 		return false            # on a canvas layer of its own, like the HUD: still drawn in 2D
 	var p := s.get_parent()
@@ -139,6 +142,10 @@ func copy(s: Sprite2D, t: Sprite3D) -> void:
 	var up := (base.y + FEET - middle.y) / 16.0            # height of the picture's middle
 	var half := rect.size.y * absf(scale.y) / 32.0
 	up = maxf(up, half - 0.2)                              # never sink more than a little into the ground
+	var body := ground_node(s)
+	if body.has_method("is_falling") and body.is_falling():
+		# Falling into a pit: drop down into it as the 2D picture shrinks away.
+		up -= clampf(body.fall_time / FALL_TIME, 0.0, 1.0) * 1.1
 	t.position = Vector3(middle.x / 16.0, up, base.y / 16.0 + 0.02 * s.z_index)
 	t.rotation = Vector3(deg_to_rad(LEAN), 0, -s.global_rotation)
 	t.render_priority = clampi(s.z_index, -10, 10)
