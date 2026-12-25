@@ -5,7 +5,7 @@ extends CharacterBody2D
 ## small explosion, plays the hit sound and takes one heart.
 ##
 ## The hero's sword fights back: each hit flashes the guard, knocks it back a step and
-## stops it striking for a moment. Three hits defeat it, with a burst, and it's gone
+## stops it striking for a moment. Two hits (Items.GUARD_SWORD_HITS) defeat it, with a burst, and it's gone
 ## until the level starts again.
 ##
 ## In co-op the host's guards decide every strike, on either hero, and every sword hit
@@ -23,7 +23,7 @@ const WALLS := 1                # physics layer: a knocked-back guard stops at w
 
 @export var patrol := Vector2(96, 0)   # how far to walk from the start point
 @export var speed := 40.0
-@export var max_health := 3     # sword hits to defeat it
+@export var max_health := Items.GUARD_SWORD_HITS     # sword hits to defeat it
 
 var walk_time := 0.0
 var cooldown := 0.0             # seconds until the guard may strike again
