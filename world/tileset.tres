@@ -393,6 +393,7 @@ texture = ExtResource("1_rj6qb")
 20:21/0 = 0
 0:22/0 = 0
 1:22/0 = 0
+1:22/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 2:22/0 = 0
 3:22/0 = 0
 4:22/0 = 0

@@ -23,12 +23,13 @@ item to make it active. Items you haven't found yet show as empty slots.
 - `hud/`: hearts, count, touch stick, sword and item buttons, item wheel, end message
 - `items/`: the item list (`items.gd`) and the bomb
 - `world/tileset.tres`: the tiles you paint with
+- `world/map_layout.txt`: the map as a text picture, one character per tile. `tools/build_map.gd` turns it into the map in `main.tscn` (the key is at the top of that script). The shrine is in the middle, Stone Grove to the west, Gale Cliffs to the north, Tide Lake to the east and Ember Caves to the south, as in `LORE.md`
 - `art/`: images, font and music, with credits. `art/ui/` is drawn by `tools/make_ui_art.py`
 
 ## Three easy first changes
 1. Click `Player` in `main.tscn` and change Speed in the Inspector.
 2. Select a book under `Books`, press Ctrl+D, and drag the copy somewhere. The count updates itself.
-3. Select `Obstacles` and paint more trees. Everything on that layer's "Solid things" tiles blocks the hero.
+3. Select `Obstacles` and paint more trees. Everything on that layer's "Solid things" tiles blocks the hero, and so does deep water. For bigger changes, edit `world/map_layout.txt` and run `godot --headless --path . --script tools/build_map.gd`, which repaints the map.
 
 ## Shipping
 

@@ -17,6 +17,7 @@ func run() -> void:
 	await test_sword_and_item_buttons()
 	await test_item_wheel()
 	await test_losing_and_restarting()
+	await test_every_area_can_be_reached()
 	await test_every_book_can_be_collected()
 	print("%d failed" % failures)
 	quit(1 if failures > 0 else 0)
@@ -31,11 +32,14 @@ func test_keyboard() -> void:
 	await frames(3)
 	check(player.position.x > before.x + 10, "the D key walks right")
 
+	var start: Vector2 = player.position
+	player.position = Vector2(72, 360)  # in Stone Grove, near the west edge
 	press(KEY_LEFT, true)
-	await frames(200)
+	await frames(100)
 	press(KEY_LEFT, false)
 	await frames(3)
-	check(player.position.x > 32, "trees stop the ninja at the edge of the map")
+	check(player.position.x > 32, "trees stop the hero at the edge of the map")
+	player.position = start
 
 
 func test_touch_stick() -> void:
@@ -50,7 +54,7 @@ func test_touch_stick() -> void:
 	await frames(3)
 	before = player.position
 	await frames(10)
-	check(player.position == before, "letting go of the stick stops the ninja")
+	check(player.position == before, "letting go of the stick stops the hero")
 
 
 func test_sword_and_item_buttons() -> void:
@@ -121,29 +125,67 @@ func test_losing_and_restarting() -> void:
 	check(not paused and current_scene.get_node("Player").health == 3, "Play again restarts")
 
 
-## Finds a path to each book with real key presses. The guards are removed, so this
-## only checks that no book is walled in.
-func test_every_book_can_be_collected() -> void:
-	for guard in current_scene.get_node("Enemies").get_children():
-		guard.queue_free()
-	var player := current_scene.get_node("Player")
+## Builds a walking grid from the map: trees, boulders and deep water are solid.
+## Blocker spots count as open, since the blockers themselves come later.
+func walk_grid() -> AStarGrid2D:
+	var ground: TileMapLayer = current_scene.get_node("Ground")
 	var obstacles: TileMapLayer = current_scene.get_node("Obstacles")
 	var grid := AStarGrid2D.new()
-	grid.region = obstacles.get_used_rect()
+	grid.region = ground.get_used_rect()
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
 	grid.update()
 	for cell in obstacles.get_used_cells():
 		grid.set_point_solid(cell)
+	for cell in ground.get_used_cells():
+		var data := ground.get_cell_tile_data(cell)
+		if data and data.get_collision_polygons_count(0) > 0:
+			grid.set_point_solid(cell)
+	return grid
 
+
+## Walks a found path with real key presses. Returns false if there is no path.
+func walk_path(player: Node2D, grid: AStarGrid2D, goal: Vector2) -> bool:
+	var ground: TileMapLayer = current_scene.get_node("Ground")
+	var path := grid.get_id_path(ground.local_to_map(player.position), ground.local_to_map(goal))
+	if path.is_empty():
+		return false
+	for cell in path:
+		await walk_to(player, ground.map_to_local(cell))
+	for key in [KEY_W, KEY_A, KEY_S, KEY_D]:
+		press(key, false)
+	await frames(2)
+	return true
+
+
+## Walks from the shrine out to each area's chest spot and back. The guards are removed,
+## so this only checks that the map has a way into every area.
+func test_every_area_can_be_reached() -> void:
+	for guard in current_scene.get_node("Enemies").get_children():
+		guard.queue_free()
+	await frames(2)
+	var player := current_scene.get_node("Player")
+	var grid := walk_grid()
+	var shrine: Vector2 = player.position
+	check(current_scene.current_area() == "Shrine", "the hero starts at the shrine")
+	for spot: Marker2D in current_scene.get_node("Chests").get_children():
+		var reached: bool = await walk_path(player, grid, spot.position)
+		check(reached and player.position.distance_to(spot.position) <= 3,
+				"the chest spot in %s can be reached" % spot.name)
+		check(current_scene.current_area() == spot.name, "the hero is in %s there" % spot.name)
+		await walk_path(player, grid, shrine)
+	for blocker: Marker2D in current_scene.get_node("Blockers").get_children():
+		check(not grid.is_point_solid(Vector2i(blocker.position / 16)),
+				"the %s spot is on open ground" % blocker.name)
+
+
+## Finds a path to each book with real key presses.
+func test_every_book_can_be_collected() -> void:
+	var player := current_scene.get_node("Player")
+	var grid := walk_grid()
 	for book in current_scene.get_node("Books").get_children():
 		var book_name := book.name
-		var start := obstacles.local_to_map(player.position)
-		var path := grid.get_id_path(start, obstacles.local_to_map(book.position))
-		check(not path.is_empty(), "%s can be reached" % book_name)
-		for cell in path:
-			await walk_to(player, obstacles.map_to_local(cell))
-		for key in [KEY_W, KEY_A, KEY_S, KEY_D]:
-			press(key, false)
+		var reached: bool = await walk_path(player, grid, book.position)
+		check(reached, "%s can be reached" % book_name)
 	await frames(3)
 	check(current_scene.found == current_scene.total and paused, "finding every book wins")
 

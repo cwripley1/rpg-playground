@@ -1,0 +1,159 @@
+extends SceneTree
+## Rebuilds the map in main.tscn from the text picture in world/map_layout.txt.
+## Run it with: godot --headless --path . --script tools/build_map.gd
+## Then open main.tscn in Godot to check it. You can still paint by hand afterwards,
+## but running this again replaces the Ground and Obstacles layers.
+##
+## One character is one 16-pixel tile:
+##   .  grass            :  dark grass        =  dirt path        s  sand
+##   c  cave floor       f  shrine floor      w  deep water (solid)
+##   #  trees (solid)    o  boulder (solid)
+##   P  where the hero starts                 A  the gem stands in the inner shrine
+##   S G T E  chest spots: Stone Grove, Gale Cliffs, Tide Lake, Ember Caves
+##   1 2 3 4  blocker spots: shrub, hole, deep water, cracked rock (shrine wall)
+##   k  a book           x  a guard walking sideways     y  a guard walking up and down
+
+const LAYOUT := "res://world/map_layout.txt"
+const TILE := 16
+
+const GROUND := {
+	".": Vector2i(0, 12), ":": Vector2i(11, 12), "=": Vector2i(1, 8), "s": Vector2i(0, 5),
+	"c": Vector2i(12, 15), "f": Vector2i(0, 19), "w": Vector2i(1, 22),
+}
+const BOULDER := Vector2i(7, 4)
+const TREE := Vector2i(4, 6)        # top-left quarter of the 2x2 tree
+const CHESTS := {"S": "StoneGrove", "G": "GaleCliffs", "T": "TideLake", "E": "EmberCaves"}
+const BLOCKERS := {"1": "Shrub", "2": "Hole", "3": "DeepWater", "4": "ShrineWall"}
+## Each area as a rectangle of tiles: [left, top, right, bottom].
+const AREAS := {
+	"Shrine": [20, 13, 39, 28], "StoneGrove": [3, 10, 16, 30], "GaleCliffs": [18, 2, 41, 8],
+	"TideLake": [44, 10, 57, 30], "EmberCaves": [18, 31, 41, 37],
+}
+
+
+func _initialize() -> void:
+	var rows := FileAccess.get_file_as_string(LAYOUT).strip_edges().split("\n")
+	var scene: Node2D = load("res://main.tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
+	var ground: TileMapLayer = scene.get_node("Ground")
+	var obstacles: TileMapLayer = scene.get_node("Obstacles")
+	ground.clear()
+	obstacles.clear()
+	for group in ["Chests", "Blockers", "Areas", "GemStands"]:
+		var old := scene.get_node_or_null(group)
+		if old:
+			scene.remove_child(old)
+			old.free()
+	var chests := add_group(scene, "Chests", scene.get_node("Books").get_index())
+	var blockers := add_group(scene, "Blockers", chests.get_index() + 1)
+	var areas := add_group(scene, "Areas", blockers.get_index() + 1)
+
+	var books: Array[Vector2] = []
+	var guards: Array = []
+	for y in rows.size():
+		var row: String = rows[y]
+		for x in row.length():
+			var ch := row[x]
+			var cell := Vector2i(x, y)
+			var center := Vector2(cell * TILE) + Vector2(TILE, TILE) / 2
+			ground.set_cell(cell, 0, GROUND.get(ch, ground_near(rows, x, y)))
+			match ch:
+				"#":
+					obstacles.set_cell(cell, 1, TREE + Vector2i(x % 2, y % 2))
+				"o":
+					obstacles.set_cell(cell, 1, BOULDER)
+				"P":
+					scene.get_node("Player").position = center
+				"A":
+					add_marker(scene, "GemStands", center)
+				"k":
+					books.append(center)
+				"x", "y":
+					guards.append([center, Vector2(96, 0) if ch == "x" else Vector2(0, 64)])
+			if ch in CHESTS:
+				add_marker(chests, CHESTS[ch], center)
+			if ch in BLOCKERS:
+				add_marker(blockers, BLOCKERS[ch], center)
+
+	place(scene.get_node("Books"), books)
+	var enemies := scene.get_node("Enemies")
+	for i in enemies.get_child_count():
+		var guard := enemies.get_child(i)
+		if i < guards.size():
+			guard.position = guards[i][0]
+			guard.patrol = guards[i][1]
+	for area_name in AREAS:
+		var r: Array = AREAS[area_name]
+		var zone := Area2D.new()
+		zone.name = area_name
+		zone.collision_layer = 0
+		zone.collision_mask = 2         # only the hero
+		zone.monitorable = false
+		var shape := CollisionShape2D.new()
+		shape.name = "Shape"
+		var rect := RectangleShape2D.new()
+		rect.size = Vector2((r[2] - r[0] + 1) * TILE, (r[3] - r[1] + 1) * TILE)
+		shape.shape = rect
+		zone.position = Vector2(r[0] * TILE, r[1] * TILE) + rect.size / 2
+		areas.add_child(zone)
+		zone.add_child(shape)
+		zone.owner = scene
+		shape.owner = scene
+
+	var packed := PackedScene.new()
+	packed.pack(scene)
+	ResourceSaver.save(packed, "res://main.tscn")
+	print("Map built: %d x %d tiles" % [rows[0].length(), rows.size()])
+	scene.free()
+	quit()
+
+
+## Tiles under walls, markers and guards take the most common ground around them.
+func ground_near(rows: PackedStringArray, x: int, y: int) -> Vector2i:
+	var counts := {}
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			var yy := y + dy
+			var xx := x + dx
+			if yy < 0 or yy >= rows.size() or xx < 0 or xx >= rows[yy].length():
+				continue
+			var ch := rows[yy][xx]
+			if ch in GROUND and ch != "w":
+				counts[ch] = counts.get(ch, 0) + 1
+	var best := "."
+	for ch in counts:
+		if counts[ch] > counts.get(best, 0):
+			best = ch
+	return GROUND[best]
+
+
+func add_group(scene: Node, group_name: String, at: int) -> Node2D:
+	var group := Node2D.new()
+	group.name = group_name
+	scene.add_child(group)
+	scene.move_child(group, at)
+	group.owner = scene
+	return group
+
+
+func add_marker(parent: Node, marker_name: String, at: Vector2) -> void:
+	var marker := Marker2D.new()
+	marker.name = marker_name
+	marker.position = at
+	parent.add_child(marker)
+	marker.owner = parent if parent.owner == null else parent.owner
+
+
+## Moves the existing children to the new spots, and adds or removes copies to match.
+func place(parent: Node, spots: Array[Vector2]) -> void:
+	while parent.get_child_count() > spots.size():
+		var extra := parent.get_child(parent.get_child_count() - 1)
+		parent.remove_child(extra)
+		extra.free()
+	var template := parent.get_child(0)
+	while parent.get_child_count() < spots.size():
+		var copy := template.duplicate()
+		copy.name = "%s%d" % [template.name.rstrip("0123456789"), parent.get_child_count() + 1]
+		parent.add_child(copy)
+		copy.owner = parent.owner
+	for i in spots.size():
+		parent.get_child(i).position = spots[i]

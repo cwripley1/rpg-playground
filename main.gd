@@ -1,5 +1,6 @@
 extends Node2D
 ## The level. It counts books and decides when the game is won or lost.
+## The map itself is drawn from world/map_layout.txt by tools/build_map.gd.
 
 var found := 0
 var total := 0
@@ -14,6 +15,23 @@ func _ready() -> void:
 	$HUD.player = $Player
 	$Player.items_changed.connect($HUD.show_items)
 	$HUD.show_items()
+	# The camera stops at the edges of the map, however big it is painted.
+	var used: Rect2i = $Ground.get_used_rect()
+	var tile: Vector2i = $Ground.tile_set.tile_size
+	var camera: Camera2D = $Player/Camera
+	camera.limit_left = used.position.x * tile.x
+	camera.limit_top = used.position.y * tile.y
+	camera.limit_right = used.end.x * tile.x
+	camera.limit_bottom = used.end.y * tile.y
+
+
+## The name of the area the hero is in: Shrine, StoneGrove, GaleCliffs, TideLake or
+## EmberCaves, or "" on a path between them.
+func current_area() -> String:
+	for zone: Area2D in $Areas.get_children():
+		if zone.overlaps_body($Player):
+			return zone.name
+	return ""
 
 
 func _on_book_collected() -> void:
