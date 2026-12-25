@@ -24,6 +24,7 @@ func run() -> void:
 	await test_settings_and_updates()
 	await test_losing_and_restarting()
 	await test_progress_is_saved()
+	await test_blockers()
 	await test_every_area_can_be_reached()
 	await test_every_book_can_be_collected()
 	print("%d failed" % failures)
@@ -237,6 +238,105 @@ func test_progress_is_saved() -> void:
 		Progress.give_item(id)
 
 
+## Each blocker stops the hero without its item, and lets the hero through with it.
+func test_blockers() -> void:
+	Progress.reset()                # a new game with no items at all, and every blocker back
+	change_scene_to_file("res://main.tscn")
+	await frames(10)
+	for guard in current_scene.get_node("Enemies").get_children():
+		guard.queue_free()
+	var player := current_scene.get_node("Player")
+	var blockers := current_scene.get_node("Blockers")
+	Progress.reset()                # the hero's start items, given on load, are taken away too
+
+	for blocker_name in ["Shrub", "Hole", "DeepWater", "ShrineWall"]:
+		var blocker: Node2D = blockers.get_node(blocker_name)
+		var into := blocker_direction(blocker)
+		player.position = blocker.position - into * 24
+		await hold(into, 50)
+		check(passed(player, blocker, into) == false, "the %s stops the hero without its item" % blocker_name)
+
+	Progress.give_item(&"sword")
+	var shrub: Node2D = blockers.get_node("Shrub")
+	await stand_before(player, shrub)
+	await press_key(KEY_J)
+	await frames(3)
+	check(not is_instance_valid(shrub) and Progress.is_cleared(&"Shrub"), "the sword cuts the shrub down")
+	await hold(Vector2.UP, 60)        # the swing holds the hero still for a moment first
+	check(player.position.y < 184 - 12, "the hero walks through where the shrub was")
+
+	Progress.give_item(&"boots")
+	Progress.choose_item(&"boots")
+	var hole: Node2D = blockers.get_node("Hole")
+	await stand_before(player, hole)
+	var into := blocker_direction(hole)
+	press(KEY_D, true)
+	await press_key(KEY_K)
+	await frames(40)
+	press(KEY_D, false)
+	await frames(3)
+	check(passed(player, hole, into) and not player.is_jumping(), "the jump boots jump over the hole")
+
+	Progress.give_item(&"flippers")
+	var water: Node2D = blockers.get_node("DeepWater")
+	await stand_before(player, water)
+	await hold(blocker_direction(water), 30)
+	check(passed(player, water, blocker_direction(water)), "the flippers swim through the deep water")
+
+	Progress.give_item(&"bombs")
+	Progress.choose_item(&"bombs")
+	var rock: Node2D = blockers.get_node("ShrineWall")
+	await stand_before(player, rock)
+	await press_key(KEY_K)
+	await frames(100)
+	check(not is_instance_valid(rock) and Progress.is_cleared(&"ShrineWall"), "a bomb breaks the cracked rock")
+	await hold(Vector2.UP, 30)
+	check(player.position.y < 328 - 12, "the hero walks into the inner shrine")
+
+	# A reload keeps the cut shrub and broken rock gone.
+	change_scene_to_file("res://main.tscn")
+	await frames(10)
+	blockers = current_scene.get_node("Blockers")
+	check(not blockers.has_node("Shrub") and not blockers.has_node("ShrineWall") and blockers.has_node("Hole"),
+			"cleared blockers stay gone after a reload")
+
+
+## Which way the hero walks into a blocker: away from the shrine's middle.
+func blocker_direction(blocker: Node2D) -> Vector2:
+	var away: Vector2 = blocker.position - current_scene.get_node("GemStands").position
+	if blocker.name == "ShrineWall":
+		return Vector2.UP           # into the inner shrine, from outside
+	if absf(away.x) > absf(away.y):
+		return Vector2(signf(away.x), 0)
+	return Vector2(0, signf(away.y))
+
+
+## True once the hero is on the far side of a blocker.
+func passed(player: Node2D, blocker: Node2D, into: Vector2) -> bool:
+	return (player.position - blocker.position).dot(into) > 8
+
+
+## Puts the hero right in front of a blocker, facing it.
+func stand_before(player: Node2D, blocker: Node2D) -> void:
+	var into := blocker_direction(blocker)
+	player.position = blocker.position - into * 24
+	await hold(into, 15)
+
+
+func hold(direction: Vector2, count: int) -> void:
+	var key: Key = {Vector2.UP: KEY_W, Vector2.DOWN: KEY_S, Vector2.LEFT: KEY_A, Vector2.RIGHT: KEY_D}[direction]
+	press(key, true)
+	await frames(count)
+	press(key, false)
+	await frames(2)
+
+
+func press_key(key: Key) -> void:
+	press(key, true)
+	await frames(2)
+	press(key, false)
+
+
 ## Builds a walking grid from the map: trees, boulders and deep water are solid.
 ## Blocker spots count as open, since the blockers themselves come later.
 func walk_grid() -> AStarGrid2D:
@@ -274,6 +374,9 @@ func walk_path(player: Node2D, grid: AStarGrid2D, goal: Vector2) -> bool:
 func test_every_area_can_be_reached() -> void:
 	for guard in current_scene.get_node("Enemies").get_children():
 		guard.queue_free()
+	# The blockers have their own test above, so take them away to check the map itself.
+	for blocker in current_scene.get_node("Blockers").get_children():
+		blocker.queue_free()
 	await frames(2)
 	var player := current_scene.get_node("Player")
 	var grid := walk_grid()
@@ -285,9 +388,6 @@ func test_every_area_can_be_reached() -> void:
 				"the chest spot in %s can be reached" % spot.name)
 		check(current_scene.current_area() == spot.name, "the hero is in %s there" % spot.name)
 		await walk_path(player, grid, shrine)
-	for blocker: Marker2D in current_scene.get_node("Blockers").get_children():
-		check(not grid.is_point_solid(Vector2i(blocker.position / 16)),
-				"the %s spot is on open ground" % blocker.name)
 
 
 ## Finds a path to each book with real key presses.

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Saves pictures of the map: the whole map shrunk to one picture, and the view at the
-## shrine and at each chest spot. Needs a screen, so on Linux run it under xvfb-run:
+## shrine, at each chest spot and before each blocker. Needs a screen, so on Linux run it under xvfb-run:
 ##   xvfb-run godot --path . --script tools/screenshot_map.gd -- <output folder>
 
 
@@ -20,6 +20,11 @@ func run() -> void:
 	var spots := {"Shrine": player.position}
 	for spot: Marker2D in main.get_node("Chests").get_children():
 		spots[spot.name] = spot.position
+	# The hero standing just before each blocker, on the shrine's side of it.
+	for blocker: Node2D in main.get_node("Blockers").get_children():
+		var back: Vector2 = player.position - blocker.position
+		back = Vector2(signf(back.x), 0) if absf(back.x) > absf(back.y) else Vector2(0, signf(back.y))
+		spots["Blocker" + blocker.name] = blocker.position + back * 40
 	for spot_name in spots:
 		player.position = spots[spot_name]
 		player.get_node("Camera").reset_smoothing()
