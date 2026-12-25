@@ -51,6 +51,24 @@ func run() -> void:
 	for i in 30: await process_frame
 	check(model.lid.rotation.x < -1.0, "its lid swings open when the chest opens")
 	check(not view.mirror.twins.has(chest.get_node("Sprite")) and view.mirror.twins.has(chest.reward), "the flat chest picture is left out, but the item rising out of it shows")
+	# Shrubs and cracked rocks are 3D models that go when cleared; bombs are 3D bombs.
+	var things = view.get_node("Things")
+	var shrub: Node2D = main.get_node("Blockers/Shrub")
+	var bush: Node3D = things.blockers.get(shrub)
+	check(bush != null and not view.mirror.twins.has(shrub.get_node("Sprite")), "the shrub is a 3D bush, not a flat picture")
+	shrub.cut()
+	for i in 2: await process_frame
+	check(not is_instance_valid(bush), "cutting the shrub takes its bush away")
+	progress.give_item(&"bombs")
+	progress.choose_item(&"bombs")
+	player.use_item()
+	for i in 2: await process_frame
+	check(things.bombs.size() == 1, "a bomb set down is a 3D bomb")
+	for i in 120:
+		if things.bombs.is_empty():
+			break
+		await physics_frame
+	check(things.bombs.is_empty(), "and it's gone once it has gone off")
 	# Holes are dug into the 3D ground, so their flat 2D pictures get no twin.
 	var pit: Node2D = main.get_node("Blockers/Pit1")
 	var pit_cell := Vector2i(pit.position / 16.0)

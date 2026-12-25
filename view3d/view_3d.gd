@@ -88,6 +88,7 @@ func _ready() -> void:
 
 	mirror = preload("res://view3d/sprite_mirror.gd").new()
 	mirror.level = level
+	mirror.view = self
 	add_child(mirror)
 	var things: Node3D = preload("res://view3d/things_3d.gd").new()
 	things.name = "Things"
