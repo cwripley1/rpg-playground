@@ -15,10 +15,7 @@ const SWING_FPS := 18.0
 @export var start_items: Array[StringName] = []
 
 var health := max_health
-var facing := 2                 # which way the sword and items go: 0 up, 1 left, 2 down, 3 right
-## The sprite sheet row: the four above, then 4 up-left, 5 up-right, 6 down-left,
-## 7 down-right.
-var view_row := 2
+var facing := 2                 # sprite sheet row: 0 up, 1 left, 2 down, 3 right
 var walk_time := 0.0
 ## What the hero carries lives in Progress, so it is saved and lasts through Play again.
 var owned: Array[StringName]:
@@ -97,7 +94,7 @@ func swing_sword() -> void:
 	# The slash sheet has the hero swinging the sword in each direction, so swap
 	# the walking picture for it until the swing ends.
 	sprite.hide()
-	slash.frame_coords = Vector2i(0, view_row)
+	slash.frame_coords = Vector2i(0, facing)
 	slash.show()
 	play_sound($Grunt)
 	play_sound($Swish)
@@ -158,7 +155,7 @@ func update_swing(delta: float) -> void:
 		slash.hide()
 		sprite.show()
 	else:
-		slash.frame_coords = Vector2i(frame, view_row)
+		slash.frame_coords = Vector2i(frame, facing)
 
 
 func is_swinging() -> bool:
@@ -177,11 +174,10 @@ func animate(direction: Vector2, delta: float) -> void:
 	else:
 		walk_time += delta
 		facing = pick_facing(direction)
-		view_row = pick_view(direction)
 	# Each row is one direction. Column 0 is standing still, and columns 1 to 8
 	# are the walk cycle, shown at 12 frames per second.
 	var step := 0 if direction == Vector2.ZERO else 1 + int(walk_time * 12) % 8
-	sprite.frame_coords = Vector2i(step, view_row)
+	sprite.frame_coords = Vector2i(step, facing)
 
 
 ## The art has four directions, so a diagonal shows one of its two. Keep the one we
@@ -197,19 +193,6 @@ func pick_facing(direction: Vector2) -> int:
 	if facing == vertical and ay > 0.0 and ay * 1.5 >= ax:
 		return facing
 	return horizontal if ax > ay else vertical
-
-
-const VIEW_ANGLES := [-90.0, 180.0, 90.0, 0.0, -135.0, -45.0, 135.0, 45.0]  # per sheet row
-const VIEW_BY_SECTOR := [3, 7, 2, 6, 1, 4, 0, 5]   # 45 degree sectors from right, clockwise
-
-
-## Picks one of the eight sheet rows for the way we walk. Stays on the current row
-## until the stick is 30 degrees off it, so it doesn't flicker on a boundary.
-func pick_view(direction: Vector2) -> int:
-	var angle := rad_to_deg(direction.angle())
-	if absf(angle_difference(deg_to_rad(angle), deg_to_rad(VIEW_ANGLES[view_row]))) <= deg_to_rad(30.0):
-		return view_row
-	return VIEW_BY_SECTOR[posmod(roundi(angle / 45.0), 8)]
 
 
 ## Enemies call this when they touch us.

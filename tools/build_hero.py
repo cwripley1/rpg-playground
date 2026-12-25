@@ -2,9 +2,9 @@
 """Builds the hero's sprite sheets from Universal LPC Spritesheet Character Generator parts.
     git clone https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator lpc
     python3 tools/build_hero.py lpc
-Writes art/hero_green_cloak.png (walk: 9 x 8 frames of 64 px) and art/hero_slash.png
-(sword slash: 6 x 8 frames of 128 px, the body centered in each frame). Rows are up,
-left, down, right, then the diagonals up-left, up-right, down-left, down-right. Change a part here, rebuild both sheets, and update art/CREDITS.txt."""
+Writes art/hero_green_cloak.png (walk: 9 x 4 frames of 64 px) and art/hero_slash.png
+(sword slash: 6 x 4 frames of 128 px, the body centered in each frame). Rows are up,
+left, down, right. Change a part here, rebuild both sheets, and update art/CREDITS.txt."""
 import json
 import sys
 from pathlib import Path
@@ -160,31 +160,6 @@ def body(anim):
     return sheet
 
 
-# Diagonal rows, after the four straight ones: up-left, up-right, down-left, down-right.
-# Each is built from a straight pair: the upper body of the up or down pose, turned a
-# pixel toward the side, over the striding legs of the left or right pose.
-DIAGONALS = [(0, 1), (0, 3), (2, 1), (2, 3)]  # (upper body row, legs row)
-WAIST = 44  # in a 64 px body frame
-
-
-def add_diagonals(sheet, size, waist):
-    """Returns the sheet with four diagonal rows added under the straight ones."""
-    cols = sheet.width // size
-    out = Image.new("RGBA", (sheet.width, size * 8))
-    out.paste(sheet, (0, 0))
-    for i, (upper, legs) in enumerate(DIAGONALS):
-        shift = -1 if legs == 1 else 1
-        for c in range(cols):
-            def frame(row):
-                return sheet.crop((c * size, row * size, c * size + size, row * size + size))
-            cell = Image.new("RGBA", (size, size))
-            cell.paste(frame(legs).crop((0, waist, size, size)), (0, waist))
-            cell.alpha_composite(frame(upper).crop((0, 0, size, waist)), (max(shift, 0), 0),
-                                 (max(-shift, 0), 0))
-            out.paste(cell, (c * size, (4 + i) * size))
-    return out
-
-
 def slash():
     """The slash body with the arming sword behind and in front of it."""
     sword = "weapon/sword/arming/attack_slash/"
@@ -200,6 +175,6 @@ def slash():
     return sheet
 
 
-add_diagonals(body("walk"), 64, WAIST).save(ART / "hero_green_cloak.png")
-add_diagonals(slash(), 128, 32 + WAIST).save(ART / "hero_slash.png")
+body("walk").save(ART / "hero_green_cloak.png")
+slash().save(ART / "hero_slash.png")
 print("Wrote art/hero_green_cloak.png and art/hero_slash.png")
