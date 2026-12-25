@@ -23,7 +23,9 @@ var health := 0                # set to max_health once the level starts
 var max_health: int:
 	get: return base_hearts + Progress.gems.size()
 var _gems_seen := 0
-var facing := 2                 # sprite sheet row: 0 up, 1 left, 2 down, 3 right
+var facing := 2                 # which way the sword and items go: 0 up, 1 left, 2 down, 3 right
+## The walk sheet row: the four above, then 4 up-left and 5 up-right.
+var view_row := 2
 var walk_time := 0.0
 ## What the hero carries lives in Progress, so it is saved and lasts through Play again.
 var owned: Array[StringName]:
@@ -266,10 +268,11 @@ func animate(direction: Vector2, delta: float) -> void:
 	else:
 		walk_time += delta
 		facing = pick_facing(direction)
+		view_row = pick_view(direction)
 	# Each row is one direction. Column 0 is standing still, and columns 1 to 8
 	# are the walk cycle, shown at WALK_FPS.
 	var step := 0 if direction == Vector2.ZERO else 1 + int(walk_time * WALK_FPS) % 8
-	sprite.frame_coords = Vector2i(step, facing)
+	sprite.frame_coords = Vector2i(step, view_row)
 
 
 ## The art has four directions, so a diagonal shows one of its two. Keep the one we
@@ -293,6 +296,29 @@ func pick_facing(direction: Vector2) -> int:
 	if facing == vertical and ay > 0.0 and ay * 1.5 >= ax:
 		return facing
 	return horizontal if ax > ay else vertical
+
+
+## Walking up at a slant shows the up-left or up-right pose; walking nearly
+## straight up shows the back, and nearly sideways the side. Each pose holds a
+## little past its edge so a wobbling stick doesn't flicker between two.
+func pick_view(direction: Vector2) -> int:
+	if direction.y >= 0.0:
+		return facing
+	var ax := absf(direction.x)
+	var ratio := ax / absf(direction.y)        # 0 is straight up, large is sideways
+	var side := 1 if direction.x < 0 else 3
+	var slant := 4 if direction.x < 0 else 5
+	if view_row == slant and ratio >= 0.3 and ratio < 3.2:
+		return slant
+	if view_row == 0 and ratio < 0.55:
+		return 0
+	if view_row == side and ratio >= 1.8:
+		return side
+	if ratio < 0.41:
+		return 0
+	if ratio >= 2.41:
+		return side
+	return slant
 
 
 ## A guard's strike landed, or we fell down a hole: one heart less.
