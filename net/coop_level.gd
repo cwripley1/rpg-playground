@@ -7,6 +7,7 @@ extends Node
 ## toward each update so it moves smoothly between them.
 
 const HERO := preload("res://player/player.tscn")
+const MENU := preload("res://net/coop_menu.gd")
 const SEND_EVERY := 0.05        # seconds between updates: 20 a second
 const SMOOTH := 18.0            # how fast the friend's hero catches up
 const SNAP_DISTANCE := 48.0     # farther off than this, it jumps straight there
@@ -19,6 +20,8 @@ var _target := Vector2.ZERO
 var _send_wait := 0.0
 var _notice: Label
 var _notice_time := 0.0
+var menu: ColorRect             # the Play together screens
+var _together: Label            # "Playing with ..." at the top while in co-op
 var ended := false              # the game is over on this level (see Coop.end_game)
 var _followed := {}             # on the joiner: node path -> where the host has it
 
@@ -129,7 +132,12 @@ func _name_tag() -> Label:
 	return tag
 
 
+func open_menu() -> void:
+	menu.open()
+
+
 func _on_friend_left() -> void:
+	_together.hide()
 	if friend:
 		friend.queue_free()
 		friend = null
@@ -159,6 +167,19 @@ func _make_notice() -> void:
 	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_notice.hide()
 	layer.add_child(_notice)
+	_together = Label.new()
+	_together.name = "Together"
+	if hud_notice:
+		_together.theme = hud_notice.theme
+	_together.add_theme_color_override("font_outline_color", Color(0.08, 0.11, 0.11))
+	_together.add_theme_constant_override("outline_size", 4)
+	_together.position = Vector2(6, 24)
+	_together.visible = Coop.in_session()
+	_together.text = "Playing with " + (Coop.friend_name if Coop.friend_name != "" else "a friend")
+	layer.add_child(_together)
+	menu = MENU.new()
+	menu.build(main.get_node_or_null("HUD/Settings"))
+	layer.add_child(menu)
 
 
 ## How a hero looks right now: for each of its pictures (shadow, walk, sword slash),
