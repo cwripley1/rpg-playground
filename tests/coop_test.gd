@@ -135,6 +135,8 @@ func host_shared_world() -> void:
 	check(progress.books.size() == 1, "and it counts once on the host")
 	await touch_book("Books/StoneGrove/Book2")
 	check(not current_scene.has_node("Books/StoneGrove/Book2") and progress.books.size() == 2, "the host picks up a book")
+	# The joiner's sword hits a guard: the host decides, and its guard is hurt.
+	check(await until(func(): return guard.health == guard.max_health - 1, 20.0), "the joiner's sword hurts the host's guard")
 	# The joiner walks up to a guard. The host's guard decides to strike the friend's hero.
 	check(await until(func(): return guard.hits > 0, 20.0), "the host's guard strikes the friend's hero")
 	check(current_scene.get_node("Player").health == 3, "each player has their own hearts: the host's are all there")
@@ -168,6 +170,16 @@ func join_shared_world() -> void:
 	hud.close_wheel()
 	var player = current_scene.get_node("Player")
 	var before_starts := starts
+	# Swing the sword at a guard: the host decides the hit, and this phone sees it.
+	progress.give_item(&"sword")
+	player.position = guard.position + Vector2(-13, 0)
+	player.facing = 3
+	await seconds(0.3)          # the host only takes a hit from where it last saw this hero
+	player.position = guard.position + Vector2(-13, 0)
+	await frames(2)
+	player.swing_sword()
+	check(await until(func(): return guard.health == guard.max_health - 1, 5.0), "the joiner's sword hit reaches the host's guard")
+	await seconds(1.0)          # let the guard's stun pass
 	# Stand next to a guard. The host's guard strikes, and the joiner loses the heart.
 	player.position = guard.position + Vector2(-14, 0)
 	check(await until(func(): return guard.growls > 0, 5.0), "the joiner hears the host's guard growl")

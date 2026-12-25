@@ -415,6 +415,34 @@ func _enemy_hit(path: String, on_you: bool) -> void:
 		level.player.hurt()
 
 
+## The joiner's sword reached a guard: the host decides the hit.
+func strike_guard(enemy: Node, from: Vector2) -> void:
+	if in_session() and not multiplayer.is_server() and _level():
+		_strike_guard.rpc_id(1, String(level.main.get_path_to(enemy)), from)
+
+
+@rpc("any_peer", "reliable")
+func _strike_guard(path: String, from: Vector2) -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != friend_id:
+		return
+	var enemy := _guard(path)
+	if enemy and level.friend and from.distance_to(level.friend.position) < 48:
+		enemy.take_hit(from)
+
+
+## The host's guard was hit by a sword: the joiner sees it flash, or burst when defeated.
+func guard_hurt(enemy: Node, left: int) -> void:
+	if in_session() and multiplayer.is_server() and _level():
+		_guard_hurt.rpc_id(friend_id, String(level.main.get_path_to(enemy)), left)
+
+
+@rpc("authority", "reliable")
+func _guard_hurt(path: String, left: int) -> void:
+	var enemy := _guard(path)
+	if enemy:
+		enemy.show_hurt(left)
+
+
 func _guard(path: String) -> Node:
 	if not _level():
 		return null

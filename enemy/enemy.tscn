@@ -1,9 +1,10 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://enemy/enemy.gd" id="1"]
 [ext_resource type="Texture2D" path="res://art/samurai_green.png" id="2"]
 [ext_resource type="Texture2D" path="res://art/shadow.png" id="3"]
 [ext_resource type="AudioStream" path="res://art/sfx/growl.wav" id="4"]
+[ext_resource type="AudioStream" path="res://art/sfx/hit.wav" id="5"]
 
 [sub_resource type="CircleShape2D" id="shape"]
 radius = 6.0
@@ -31,3 +32,7 @@ shape = SubResource("shape")
 [node name="Growl" type="AudioStreamPlayer2D" parent="."]
 stream = ExtResource("4")
 volume_db = -1.0
+
+[node name="Hurt" type="AudioStreamPlayer2D" parent="."]
+stream = ExtResource("5")
+volume_db = -3.0

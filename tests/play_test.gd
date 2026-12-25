@@ -29,6 +29,7 @@ func run() -> void:
 	await test_gems_add_hearts()
 	await test_guards_attack()
 	await test_last_heart_fall()
+	await test_sword_hurts_guards()
 	await test_progress_is_saved()
 	await test_blockers()
 	await test_books_bring_out_chests()
@@ -660,6 +661,36 @@ func test_last_heart_fall() -> void:
 	current_scene.get_node("HUD")._on_play_again_pressed()
 	await frames(10)
 	check(not paused and current_scene.get_node("Player").health == 3, "Play again after a fall starts with full hearts")
+
+
+## The sword fights back: each hit flashes the guard, knocks it back and stops its
+## strike for a moment, and three hits defeat it with a burst.
+func test_sword_hurts_guards() -> void:
+	var player := current_scene.get_node("Player")
+	var guard := current_scene.get_node("Enemies").get_child(0)
+	guard.speed = 0.0
+	check(Progress.has_item(&"sword"), "the hero has the sword for this test")
+	for hit in 3:
+		player.position = guard.position + Vector2(-13, 0)
+		player.facing = 3           # facing the guard, to the right
+		await frames(2)
+		var before: Vector2 = guard.position
+		await press_key(KEY_J)
+		if hit == 0:
+			check(guard.health == 2 and guard.get_node("Hurt").playing, "a sword hit hurts the guard, with a cry")
+			check(guard.get_node("Sprite").modulate.r > 1.5, "the guard flashes white")
+			check(guard.wind_up < 0.0 and guard.stunned > 0.0, "a hit stops the guard's strike for a moment")
+			await frames(10)
+			check(guard.position.x > before.x + 8, "the hit knocks the guard back")
+		if hit == 2:
+			check(not is_instance_valid(guard) or guard.is_queued_for_deletion(), "three sword hits defeat a guard")
+			check(root.get_tree().get_nodes_in_group(&"hit_bursts").size() > 0, "a defeated guard goes with a burst")
+		await frames(25)            # the swing ends
+	await frames(2)
+	check(current_scene.get_node("Enemies").get_child_count() == 3, "the other guards are still there")
+	current_scene.get_node("HUD")._on_play_again_pressed()
+	await frames(10)
+	check(current_scene.get_node("Enemies").get_child_count() == 4, "Play again brings the guards back")
 
 
 ## Which way the hero walks into a blocker: away from the shrine's middle.
