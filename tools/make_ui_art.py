@@ -20,9 +20,18 @@ def new(size):
     return img, ImageDraw.Draw(img)
 
 
-def button(size, name, ring=(236, 242, 244, 200), fill=(20, 28, 28, 150)):
+# The shared panel look (hud/ui_style.gd): deep teal, a cream edge, a dark lip under it.
+PANEL, PANEL_LIT, LIP = (31, 43, 43), (56, 74, 72), (12, 18, 18)
+CREAM, GOLD_EDGE = (237, 222, 184), (247, 201, 97)
+
+
+def button(size, name, ring=CREAM + (210,), fill=PANEL + (170,), width=1):
+    """A round button: a disc with a darker lower lip, so it looks raised, and a ring."""
     img, d = new(size)
-    d.ellipse((0, 0, size - 1, size - 1), fill=fill, outline=ring, width=1)
+    d.ellipse((0, 1, size - 1, size - 1), fill=LIP + (fill[3],))
+    d.ellipse((0, 0, size - 1, size - 2), fill=fill)
+    d.arc((2, 2, size - 3, size - 4), 200, 340, fill=PANEL_LIT + (fill[3],), width=1)   # a soft top highlight
+    d.ellipse((0, 0, size - 1, size - 2), outline=ring, width=width)
     img.save(OUT / name)
 
 
@@ -99,13 +108,15 @@ def blast():
 button(28, "button_big.png")
 button(24, "button_small.png")
 button(26, "slot.png")
-button(26, "slot_picked.png", ring=GOLD, fill=(20, 28, 28, 200))
-button(26, "slot_empty.png", ring=(236, 242, 244, 70), fill=(20, 28, 28, 90))
+button(26, "slot_picked.png", ring=GOLD_EDGE + (255,), fill=PANEL + (225,), width=2)
+button(26, "slot_empty.png", ring=CREAM + (70,), fill=PANEL + (90,))
 def wheel_ring():
     """The round backing that the item slots sit on."""
     img, d = new(124)
-    d.ellipse((0, 0, 123, 123), fill=(20, 28, 28, 140), outline=(236, 242, 244, 160), width=1)
-    d.ellipse((34, 34, 89, 89), outline=(236, 242, 244, 70), width=1)
+    d.ellipse((0, 0, 123, 123), fill=PANEL + (190,))
+    d.ellipse((5, 5, 118, 118), outline=LIP + (150,), width=3)          # a dark groove the slots sit in
+    d.ellipse((0, 0, 123, 123), outline=CREAM + (200,), width=1)
+    d.ellipse((34, 34, 89, 89), fill=LIP + (90,), outline=GOLD_EDGE + (110,), width=1)
     img.save(OUT / "wheel_ring.png")
 
 

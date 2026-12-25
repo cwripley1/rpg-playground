@@ -49,6 +49,7 @@ var view_scale := 1.0           # screen pixels per world pixel on the area map
 var fit_scale := 1.0            # the scale that fits the whole area in view
 var _touches := {}              # finger index -> where it is, for dragging and pinching
 var _back: Button
+var _card := UiStyle.panel()    # the frame the map sits in
 
 
 func _ready() -> void:
@@ -264,7 +265,11 @@ func to_screen(world: Vector2) -> Vector2:
 func _draw() -> void:
 	if not level or not map_texture:
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), INK)
+	# The game stays in view, dimmed, behind a card that holds the map (hud/ui_style.gd).
+	draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.8))
+	if area == "":
+		layout_whole_map()
+	draw_style_box(_card, (map_rect if area == "" else view_rect()).grow(4))
 	if area == "":
 		_draw_whole_map()
 	else:
@@ -272,21 +277,11 @@ func _draw() -> void:
 	_draw_things()
 	if area == "":
 		_draw_area_names()
-	else:
-		# Cover whatever the zoomed map drew past its box, then frame it.
-		var view := view_rect()
-		draw_rect(Rect2(0, 0, size.x, view.position.y), INK)
-		draw_rect(Rect2(0, view.end.y, size.x, size.y - view.end.y), INK)
-		draw_rect(Rect2(0, 0, view.position.x, size.y), INK)
-		draw_rect(Rect2(view.end.x, 0, size.x - view.end.x, size.y), INK)
-		draw_rect(view.grow(1), PAPER, false, 1.0)
 	_draw_hero()
 	_draw_titles()
 
 
 func _draw_whole_map() -> void:
-	layout_whole_map()
-	draw_rect(map_rect.grow(1), PAPER, false, 1.0)
 	draw_texture_rect(map_texture, map_rect, false)
 
 
@@ -338,8 +333,8 @@ func _draw_area_map() -> void:
 					continue
 				var corner := to_screen(Vector2(cell) * tile).floor()
 				var far := to_screen(Vector2(cell + Vector2i.ONE) * tile).floor()
-				draw_texture_rect_region(source.texture, Rect2(corner, far - corner),
-						source.get_tile_texture_region(layer.get_cell_atlas_coords(cell)))
+				_draw_in_view(source.texture, Rect2(corner, far - corner),
+						Rect2(source.get_tile_texture_region(layer.get_cell_atlas_coords(cell))), view)
 	for group in ["Chests", "Blockers"]:
 		var parent := level.get_node_or_null(group)
 		if parent:
@@ -362,20 +357,36 @@ func _draw_sprite_of(thing: Node2D) -> void:
 	var at := to_screen(thing.global_position + sprite.position * thing.scale)
 	var draw_size := region.size * sprite.scale.abs() * thing.scale.abs() * view_scale
 	var corner := at - draw_size / 2 if sprite.centered else at
-	draw_texture_rect_region(sprite.texture, Rect2(corner, draw_size), region, sprite.modulate)
+	_draw_in_view(sprite.texture, Rect2(corner, draw_size), region, view_rect(), sprite.modulate)
+
+
+## Draws the part of a picture that falls inside the area map's box, so nothing spills
+## over the card's edge when it is zoomed or dragged.
+func _draw_in_view(texture: Texture2D, rect: Rect2, region: Rect2, view: Rect2, tint := Color.WHITE) -> void:
+	var shown := rect.intersection(view)
+	if not shown.has_area():
+		return
+	var ratio := region.size / rect.size
+	var part := Rect2(region.position + (shown.position - rect.position) * ratio, shown.size * ratio)
+	draw_texture_rect_region(texture, shown, part, tint)
 
 
 ## Books still to find, blockers still in the way and other heroes.
 func _draw_things() -> void:
 	var zoomed := area != ""
+	var inside := view_rect().grow(-2) if zoomed else Rect2(Vector2.ZERO, size)
 	for book in remaining_books():
 		var icon_size: Vector2 = Vector2(5, 5) if not zoomed else BOOK.get_size() * max(view_scale, 0.8)
-		draw_texture_rect(BOOK, Rect2(to_screen(book.global_position) - icon_size / 2, icon_size), false)
+		var spot := Rect2(to_screen(book.global_position) - icon_size / 2, icon_size)
+		if zoomed:
+			_draw_in_view(BOOK, spot, Rect2(Vector2.ZERO, BOOK.get_size()), view_rect())
+		else:
+			draw_texture_rect(BOOK, spot, false)
 
 	var blockers := level.get_node_or_null("Blockers")
 	if blockers:
 		for blocker in blockers.get_children():
-			if blocker is Node2D and still_blocks(blocker):
+			if blocker is Node2D and still_blocks(blocker) and inside.has_point(to_screen(blocker.position)):
 				var at := to_screen(blocker.position)
 				var arm := 2.0 if not zoomed else 3.0
 				draw_line(at + Vector2(-arm, -arm), at + Vector2(arm, arm), BLOCKER_COLOR, 1.5)
@@ -383,7 +394,7 @@ func _draw_things() -> void:
 
 	# Other heroes, like a co-op friend, once something puts them in the group.
 	for marker in get_tree().get_nodes_in_group("map_marker"):
-		if marker is Node2D and marker.is_inside_tree():
+		if marker is Node2D and marker.is_inside_tree() and inside.has_point(to_screen(marker.global_position)):
 			var at := to_screen(marker.global_position)
 			draw_circle(at, 3.0, INK)
 			draw_circle(at, 2.0, MARKER_COLOR)
@@ -394,7 +405,7 @@ func _draw_things() -> void:
 func _draw_hero() -> void:
 	var zoomed := area != ""
 	var player := level.get_node_or_null("Player") as Node2D
-	if player:
+	if player and (not zoomed or view_rect().grow(-2).has_point(to_screen(player.position))):
 		var at := to_screen(player.position)
 		var pulse := fposmod(_time, 1.0)
 		var grow := 1.0 if not zoomed else 1.5
@@ -419,9 +430,10 @@ func _draw_titles() -> void:
 		heading = "%s: %s" % [AREA_NAMES.get(area, area),
 				"no books left" if left == 0 else "1 book left" if left == 1 else "%d books left" % left]
 		hint = "Pinch to zoom. Drag to move."
-	draw_string(font, Vector2(0, 13), heading, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, PAPER)
+	draw_string_outline(font, Vector2(0, 13), heading, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, 3, INK)
+	draw_string(font, Vector2(0, 13), heading, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, UiStyle.GOLD)
 	draw_string(font, Vector2(0, size.y - 4), hint, HORIZONTAL_ALIGNMENT_CENTER, size.x,
-			font_size, Color(PAPER, 0.7))
+			font_size, UiStyle.DIM)
 
 
 ## The books not picked up yet, in one area or in all of them.

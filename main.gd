@@ -44,6 +44,9 @@ func _ready() -> void:
 	Coop.start_level(self)      # shares the heroes when two phones play together
 	if View3D.enabled():
 		add_child(View3D.new())  # the 2.5D test app draws the level in 3D (view3d/view_3d.gd)
+		var lighter := preload("res://view3d/lighter.gd").new()
+		lighter.view = $View3D   # turns its heavier effects down for Lighter graphics
+		add_child(lighter)
 
 
 ## The name of the area the hero is in: Shrine, StoneGrove, GaleCliffs, TideLake or

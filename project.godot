@@ -13,6 +13,7 @@ config/icon="res://icon.png"
 Updates="*res://updates/updates.gd"
 Progress="*res://progress/progress.gd"
 Coop="*res://net/coop.gd"
+Graphics="*res://settings/graphics.gd"
 
 [display]
 

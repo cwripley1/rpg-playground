@@ -22,7 +22,8 @@ func _ready() -> void:
 	get_tree().paused = false
 	name = "StartScreen"
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	theme = _small_theme()
+	theme = UiStyle.small_theme()
+	_panel_style = UiStyle.panel()
 	_build()
 	show_slots()
 
@@ -67,8 +68,8 @@ func show_slots() -> void:
 # --- Building the screen ----------------------------------------------------
 
 func _build() -> void:
-	var back := ColorRect.new()
-	back.color = Color(0.1, 0.14, 0.13)
+	var back := Backdrop.new()
+	back.name = "Backdrop"
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(back)
@@ -83,14 +84,15 @@ func _build() -> void:
 	title.name = "Title"
 	title.text = "RPG Playground"
 	title.add_theme_font_size_override("font_size", 16)
-	title.add_theme_color_override("font_outline_color", Color(0.05, 0.07, 0.07))
-	title.add_theme_constant_override("outline_size", 4)
+	UiStyle.style_title(title)
+	title.add_theme_constant_override("outline_size", 5)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	var hint := Label.new()
 	hint.name = "Hint"
 	hint.text = "Pick a save file"
-	hint.modulate = Color(1, 1, 1, 0.75)
+	hint.add_theme_color_override("font_outline_color", UiStyle.INK)
+	hint.add_theme_constant_override("outline_size", 3)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(hint)
 	_slots = HBoxContainer.new()
@@ -108,7 +110,9 @@ func _build() -> void:
 	var version := Label.new()
 	version.name = "Version"
 	version.text = "Editor build" if Updates.is_dev_build() else "Version " + Updates.current_version()
-	version.modulate = Color(1, 1, 1, 0.5)
+	version.add_theme_color_override("font_color", UiStyle.DIM)
+	version.add_theme_color_override("font_outline_color", UiStyle.INK)
+	version.add_theme_constant_override("outline_size", 3)
 	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	version.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -141,8 +145,7 @@ func _slot(number: int, summary: Dictionary) -> Control:
 	button.custom_minimum_size = SLOT_SIZE
 	for state in ["normal", "focus"]:
 		button.add_theme_stylebox_override(state, _panel_style)
-	var lit := _panel_style.duplicate()
-	lit.bg_color = Color(0.24, 0.3, 0.28, 0.96)
+	var lit := UiStyle.panel_lit()
 	for state in ["hover", "pressed"]:
 		button.add_theme_stylebox_override(state, lit)
 	button.pressed.connect(play.bind(number))
@@ -224,7 +227,7 @@ func _counted(parent: Control, icon_texture: Texture2D, text: String, node_name:
 func _make_confirm() -> ColorRect:
 	var shade := ColorRect.new()
 	shade.name = "Confirm"
-	shade.color = Color(0.08, 0.11, 0.11, 0.75)
+	shade.color = UiStyle.SHADE
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.hide()
 	var panel := PanelContainer.new()
@@ -257,20 +260,50 @@ func _make_confirm() -> ColorRect:
 	return shade
 
 
-## The same small pixel font and panel look as the settings screen.
-func _small_theme() -> Theme:
-	var spaced := FontVariation.new()
-	spaced.base_font = FONT
-	spaced.spacing_space = 2
-	var small := Theme.new()
-	small.default_font = spaced
-	small.default_font_size = 8
-	_panel_style = StyleBoxFlat.new()
-	_panel_style.bg_color = Color(0.16, 0.2, 0.2, 0.96)
-	_panel_style.set_border_width_all(1)
-	_panel_style.border_color = Color(0.91, 0.89, 0.83, 1)
-	_panel_style.content_margin_left = 8.0
-	_panel_style.content_margin_top = 4.0
-	_panel_style.content_margin_right = 8.0
-	_panel_style.content_margin_bottom = 6.0
-	return small
+## Behind the save files: a warm evening sky over rolling hills with little trees, in the
+## colors of the 2.5D world. The hills drift slowly, nearest fastest. Drawn here, so it needs
+## no picture and fits any screen shape.
+class Backdrop extends Control:
+	const SKY_TOP := Color(0.27, 0.43, 0.66)
+	const SKY_LOW := Color(0.93, 0.74, 0.52)
+	const HILLS := [Color(0.36, 0.47, 0.42), Color(0.25, 0.41, 0.27), Color(0.17, 0.30, 0.19)]
+	const SPEEDS := [1.5, 3.0, 5.0]       # pixels a second
+	var time := 0.0
+
+	func _process(delta: float) -> void:
+		time += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var low := h * 0.74            # the sky fades from blue to a warm glow above the hills
+		draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, low), Vector2(0, low)]),
+				PackedColorArray([SKY_TOP, SKY_TOP, SKY_LOW, SKY_LOW]))
+		draw_rect(Rect2(0, low, w, h - low), SKY_LOW)
+		for layer in HILLS.size():
+			var base := h * (0.62 + layer * 0.12)
+			var shift: float = time * SPEEDS[layer]
+			var points := PackedVector2Array()
+			var x := -8.0
+			while x <= w + 8.0:
+				var y := base - 9.0 * sin((x + shift) * 0.021 + layer * 1.7) - 4.0 * sin((x + shift) * 0.057 + layer)
+				points.append(Vector2(x, y))
+				x += 6.0
+			points.append(Vector2(w + 8, h))
+			points.append(Vector2(-8, h))
+			draw_colored_polygon(points, HILLS[layer] as Color)
+			# A few low-poly trees along the two nearer ridges.
+			if layer > 0:
+				var gap := 37.0 + layer * 11.0
+				var tx := -fposmod(shift, gap) - gap
+				var n := 0
+				while tx < w + gap:
+					n += 1
+					if n % 3 != 1:
+						var ty := base - 9.0 * sin((tx + shift) * 0.021 + layer * 1.7) - 4.0 * sin((tx + shift) * 0.057 + layer)
+						var tall := 9.0 + layer * 3.0 + (n % 2) * 3.0
+						draw_colored_polygon(PackedVector2Array([Vector2(tx - tall * 0.42, ty + 2),
+								Vector2(tx, ty - tall), Vector2(tx + tall * 0.42, ty + 2)]), (HILLS[layer] as Color).darkened(0.18))
+					tx += gap
+		draw_rect(Rect2(Vector2.ZERO, size), Color(UiStyle.INK, 0.22))   # keeps the text easy to read
