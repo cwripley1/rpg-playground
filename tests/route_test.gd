@@ -1,0 +1,263 @@
+extends SceneTree
+## Plays the whole game from a new save to the win, in the order LORE.md tells it, with
+## pretend key presses: Stone Grove, Gale Cliffs, Tide Lake, Ember Caves, then the shrine.
+## The guards are taken away, so this checks the route itself, not dodging.
+## Run it with: godot --headless --fixed-fps 60 --path . --script tests/route_test.gd
+## (--fixed-fps lets it run faster than real time.)
+
+const TILE := 16
+
+var failures := 0
+var Progress: Node              # the autoload, found once the tree is up
+var main: Node2D
+var player: CharacterBody2D
+
+
+func _initialize() -> void:
+	run()
+
+
+func run() -> void:
+	Progress = root.get_node("Progress")
+	Progress.save_path = "user://route_test_save.json"
+	Progress.reset()
+	await new_level()
+
+	await test_shrine_needs_every_gem()
+
+	# Stone Grove: the books bring out the sword; the sword cuts the bush to the Stone gem.
+	await collect_books("StoneGrove")
+	await go_to(chest("StoneGroveItem"))
+	check(Progress.has_item(&"sword"), "Stone Grove's chest gives the sword")
+	await clear("StoneGroveShrub")
+	await go_to(chest("StoneGroveGem"))
+	check(Progress.has_gem(&"stone"), "the Stone gem is behind the bush")
+
+	# Gale Cliffs: cut the bush on the path, then the boots jump the hole to the Gale gem.
+	await clear("Shrub")
+	await collect_books("GaleCliffs")
+	await go_to(chest("GaleCliffsItem"))
+	check(Progress.has_item(&"boots"), "Gale Cliffs' chest gives the jump boots")
+	await go_to(chest("GaleCliffsGem"))
+	check(Progress.has_gem(&"gale"), "the Gale gem is over a hole")
+
+	# Tide Lake: jump the hole on the path; the flippers swim to the Tide gem.
+	await collect_books("TideLake")
+	await go_to(chest("TideLakeItem"))
+	check(Progress.has_item(&"flippers"), "Tide Lake's chest gives the flippers")
+	await go_to(chest("TideLakeGem"))
+	check(Progress.has_gem(&"tide"), "the Tide gem is across deep water")
+
+	# Ember Caves: swim in; a bomb breaks the rock to the Ember gem.
+	await collect_books("EmberCaves")
+	await go_to(chest("EmberCavesItem"))
+	check(Progress.has_item(&"bombs"), "Ember Caves' chest gives the bombs")
+	await clear("EmberCavesRock")
+	await go_to(chest("EmberCavesGem"))
+	check(Progress.has_gem(&"ember"), "the Ember gem is behind cracked rock")
+	check(Progress.has_all_gems(), "the hero has all four Spirit Gems")
+
+	# The shrine: a bomb opens its cracked wall, and the four gems light it.
+	await clear("ShrineWall")
+	await go_to(main.get_node("GemStands").position + Vector2(0, 16))
+	await frames(80)                # the shrine lights up
+	check(main.get_node("GemStands").is_lit, "the four gems light the shrine")
+	check(paused and main.get_node("HUD/Message/Box/Label").text == "The shrine is lit again!",
+			"lighting the shrine wins the game")
+
+	print("%d failed" % failures)
+	quit(1 if failures > 0 else 0)
+
+
+func new_level() -> void:
+	change_scene_to_file("res://main.tscn")
+	await frames(10)
+	main = current_scene
+	player = main.get_node("Player")
+	for guard in main.get_node("Enemies").get_children():
+		guard.queue_free()
+	await frames(2)
+
+
+## Walking into the inner shrine without all four gems only shows a note.
+func test_shrine_needs_every_gem() -> void:
+	var shrine: Node2D = main.get_node("GemStands")
+	var start := player.position
+	player.position = shrine.position + Vector2(8, 16)
+	await frames(4)
+	check(not shrine.is_lit and not paused, "the shrine stays dark without the gems")
+	check(main.get_node("HUD/Note").text.begins_with("Bring all four Spirit Gems here"),
+			"a note says to bring the gems")
+	player.position = start
+	await frames(4)
+
+
+func chest(chest_name: String) -> Vector2:
+	return main.get_node("Chests/" + chest_name).position
+
+
+func collect_books(area: String) -> void:
+	var books: Array = main.get_node("Books/" + area).get_children()
+	for book: Node2D in books:
+		if is_instance_valid(book):
+			await go_to(book.position)
+	await frames(3)
+	check(Progress.books_found_in(area) == 5, "all 5 books found in %s" % area)
+
+
+## Opens a shrub or cracked rock: walks up to it from the open side, faces it, and uses
+## the sword or a bomb.
+func clear(blocker_name: String) -> void:
+	var blocker: Node2D = main.get_node("Blockers/" + blocker_name)
+	var cell := map_cell(blocker.position)
+	var grid := walk_grid()
+	var near := Vector2i.ZERO
+	for dir: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		var side := cell + dir
+		if grid.is_in_boundsv(side) and not grid.is_point_solid(side) \
+				and not grid.get_id_path(map_cell(player.position), side).is_empty():
+			near = side
+			break
+	await go_to(cell_center(near))
+	release_all()
+	var into := Vector2(cell - near)
+	await hold(into, 12)            # face it
+	if blocker.kind == 0:           # shrub
+		await press_key(KEY_J)
+		await frames(25)
+	else:                           # cracked rock
+		Progress.choose_item(&"bombs")
+		await press_key(KEY_K)
+		await frames(110)
+	check(not is_instance_valid(blocker), "the %s is opened" % blocker_name)
+
+
+## Walks a path found on the map to the goal. Shrubs and cracked rock still standing are
+## solid; holes are jumped with the boots, and deep water is swum with the flippers.
+func go_to(goal: Vector2) -> void:
+	var grid := walk_grid()
+	var path := grid.get_id_path(map_cell(player.position), map_cell(goal))
+	if path.is_empty():
+		check(false, "a way to %s" % str(map_cell(goal)))
+		return
+	var i := 1
+	while i < path.size():
+		var cell: Vector2i = path[i]
+		if is_hole(cell) and i + 1 < path.size():
+			await jump(Vector2(path[i] - path[i - 1]))
+			i += 2
+			continue
+		await walk_to(cell_center(cell))
+		i += 1
+	await walk_to(goal)
+	release_all()
+	await frames(2)
+
+
+func jump(direction: Vector2) -> void:
+	release_all()                   # only the jump's own direction from here
+	Progress.choose_item(&"boots")
+	var key := direction_key(direction)
+	press(key, true)
+	await press_key(KEY_K)
+	await frames(40)
+	press(key, false)
+	await frames(2)
+
+
+func walk_grid() -> AStarGrid2D:
+	var ground: TileMapLayer = main.get_node("Ground")
+	var obstacles: TileMapLayer = main.get_node("Obstacles")
+	var grid := AStarGrid2D.new()
+	grid.region = ground.get_used_rect()
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	grid.update()
+	for cell in obstacles.get_used_cells():
+		grid.set_point_solid(cell)
+	for cell in ground.get_used_cells():
+		var data := ground.get_cell_tile_data(cell)
+		if data and data.get_collision_polygons_count(0) > 0:
+			grid.set_point_solid(cell)
+	for blocker in main.get_node("Blockers").get_children():
+		if blocker.is_queued_for_deletion():
+			continue
+		var solid := false
+		match blocker.kind:
+			0, 3:                   # shrub, cracked rock
+				solid = true
+			1:                      # hole
+				solid = not Progress.has_item(&"boots")
+			2:                      # deep water
+				solid = not Progress.has_item(&"flippers")
+		grid.set_point_solid(map_cell(blocker.position), solid)
+	return grid
+
+
+func is_hole(cell: Vector2i) -> bool:
+	for blocker in main.get_node("Blockers").get_children():
+		if blocker.kind == 1 and map_cell(blocker.position) == cell:
+			return true
+	return false
+
+
+func map_cell(at: Vector2) -> Vector2i:
+	return Vector2i(floori(at.x / TILE), floori(at.y / TILE))
+
+
+func cell_center(cell: Vector2i) -> Vector2:
+	return Vector2(cell * TILE) + Vector2(TILE, TILE) / 2
+
+
+func walk_to(goal: Vector2) -> void:
+	for frame in 200:
+		var gap := goal - player.position
+		if gap.length() <= 2 or paused:
+			return
+		press(KEY_D, gap.x > 1)
+		press(KEY_A, gap.x < -1)
+		press(KEY_S, gap.y > 1)
+		press(KEY_W, gap.y < -1)
+		await physics_frame
+
+
+func hold(direction: Vector2, count: int) -> void:
+	var key := direction_key(direction)
+	press(key, true)
+	await frames(count)
+	press(key, false)
+	await frames(2)
+
+
+func direction_key(direction: Vector2) -> Key:
+	if absf(direction.x) > absf(direction.y):
+		return KEY_D if direction.x > 0 else KEY_A
+	return KEY_S if direction.y > 0 else KEY_W
+
+
+func press_key(key: Key) -> void:
+	press(key, true)
+	await frames(2)
+	press(key, false)
+
+
+func release_all() -> void:
+	for key in [KEY_W, KEY_A, KEY_S, KEY_D]:
+		press(key, false)
+
+
+func press(key: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.pressed = down
+	Input.parse_input_event(event)
+
+
+func frames(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+
+func check(passed: bool, what: String) -> void:
+	print("PASS " if passed else "FAIL ", what)
+	if not passed:
+		failures += 1

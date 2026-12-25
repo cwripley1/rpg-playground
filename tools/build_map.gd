@@ -9,7 +9,7 @@ extends SceneTree
 ##   c  cave floor       f  shrine floor      w  deep water (solid)
 ##   #  trees (solid): a whole 2x2 tree where four # fill one, a small bush elsewhere
 ##   o  boulder (solid)  F  a wooden fence (solid; its top half is drawn on the tile above)
-##   P  where the hero starts                 A  the gem stands in the inner shrine
+##   P  where the hero starts                 A  the inner shrine with its gem stands
 ##   S G T E  item chests: Stone Grove, Gale Cliffs, Tide Lake, Ember Caves
 ##   Q R U V  gem chests, in the same order. Each sits in a nook behind a blocker that the
 ##            area's own item opens. Both chests stay hidden until the area's books are found.
@@ -96,7 +96,11 @@ func _initialize() -> void:
 				"P":
 					scene.get_node("Player").position = center
 				"A":
-					add_marker(scene, "GemStands", center)
+					var shrine: Node2D = load("res://shrine/shrine.tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
+					shrine.name = "GemStands"
+					shrine.position = center
+					scene.add_child(shrine)
+					shrine.owner = scene
 				"k":
 					var area_name := area_at(cell)
 					if not books.has(area_name):

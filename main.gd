@@ -1,6 +1,7 @@
 extends Node2D
 ## The level. Each area has five books; finding all five brings out that area's two
 ## chests, one with its Spirit Gem and one with the item that opens the next area.
+## Bringing all four gems to the inner shrine lights it and wins the game.
 ## The map itself is drawn from world/map_layout.txt by tools/build_map.gd.
 
 const BEEP := preload("res://art/sfx/book_beep.wav")
@@ -24,6 +25,8 @@ func _ready() -> void:
 			show_chests(group.name)
 	for chest in $Chests.get_children():
 		chest.opened_now.connect($HUD.show_note)
+	$GemStands.needs_gems.connect($HUD.show_note)
+	$GemStands.lit.connect(_on_shrine_lit)
 	$HUD.player = $Player
 	$Player.items_changed.connect($HUD.show_items)
 	$HUD.show_items()
@@ -74,6 +77,11 @@ func show_chests(area: String) -> void:
 	for chest in $Chests.get_children():
 		if chest.area == area:
 			chest.appear()
+
+
+## All four gems are on their stands and the shrine is lit: the game is won.
+func _on_shrine_lit() -> void:
+	end_game("The shrine is lit again!")
 
 
 func _on_player_health_changed(health: int) -> void:
