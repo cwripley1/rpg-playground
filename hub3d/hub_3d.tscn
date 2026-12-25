@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://hub3d/hub_3d.gd" id="1_hub3d"]
+
+[node name="Hub3D" type="Node3D"]
+script = ExtResource("1_hub3d")
