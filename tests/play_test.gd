@@ -130,6 +130,27 @@ func test_diagonal_walking() -> void:
 	player.facing = 2
 	player.animate(Vector2(0.0, 1.0), 0.016)
 	check(player.facing == 2, "straight down shows the front pose")
+	check(player.sprite.vframes == 6, "the walk sheet has the up-left and up-right rows")
+	player.animate(Vector2(1.0, -1.0).normalized(), 0.016)
+	check(player.sprite.frame_coords.y == 5, "up and right shows the up-right pose")
+	player.animate(Vector2(-1.0, -1.0).normalized(), 0.016)
+	check(player.sprite.frame_coords.y == 4, "up and left shows the up-left pose")
+	player.animate(Vector2(0.0, -1.0), 0.016)
+	check(player.sprite.frame_coords.y == 0, "straight up shows the back")
+	player.animate(Vector2(1.0, -0.15).normalized(), 0.016)
+	check(player.sprite.frame_coords.y == 3, "nearly sideways shows the side pose")
+	player.animate(Vector2(1.0, -1.0).normalized(), 0.016)
+	var wobbles := 0
+	for i in 20:
+		var tilt := deg_to_rad(-67.0 + (5.0 if i % 2 == 0 else -5.0))
+		player.animate(Vector2(cos(tilt), sin(tilt)), 0.016)
+		if player.sprite.frame_coords.y != 5:
+			wobbles += 1
+	check(wobbles == 0, "a stick near the up-right edge keeps the up-right pose")
+	check(player.facing in [0, 3], "the sword still points up or right on an up-right slant")
+	player.animate(Vector2.ZERO, 0.016)
+	check(player.sprite.frame_coords == Vector2i(0, 5), "stopping keeps the up-right pose, standing")
+	player.animate(Vector2(0.0, 1.0), 0.016)
 	player.animate(Vector2.ZERO, 0.016)
 
 

@@ -62,6 +62,9 @@ authors above is required. Changes: the parts were stacked into one walk sheet a
 the hair (light brown), cape, pants and boots were recoloured with the generator's own palettes.
 tools/build_hero.py also lifts the cap so the bangs show, adds a darker stripe and a
 longer drooping tail to it, and paints a red band on his left arm.
+Rows 5 and 6 (up-left and up-right) are made from the up row: the body is
+squeezed and stretched sideways so he turns, the hair slides over to show a cheek,
+the far ear is trimmed and the cap tail swings out behind him.
 
 
 hero_slash.png

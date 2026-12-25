@@ -8,7 +8,7 @@ left, down, right. Change a part here, rebuild both sheets, and update art/CREDI
 import json
 import sys
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageOps
 
 LPC = Path(sys.argv[1])
 ART = Path(__file__).resolve().parent.parent / "art"
@@ -138,25 +138,153 @@ def armband(torso, anim):
                     px[x, y] = BAND[2 if i == 0 else 1] + (255,)
 
 
-def body(anim):
-    """The hero's parts for one animation, stacked back to front."""
+def parts(anim):
+    """The hero's parts for one animation, back to front, as (name, sheet) pairs."""
     torso = load(f"torso/clothes/longsleeve/laced/male/{anim}/forest.png")
     armband(torso, anim)
-    layers = [
-        recolor(S / f"cape/solid/bg/{anim}.png", cloth["white"], cloth["green"]),
-        load(f"body/bodies/male/{anim}.png"),
-        load(f"head/heads/human/male/{anim}.png"),
-        recolor(S / f"legs/pants/male/{anim}.png", cloth["white"], cloth["brown"]),
-        recolor(S / f"feet/boots/basic/male/{anim}.png", cloth["white"], cloth["leather"]),
-        torso,
-        recolor(S / f"cape/solid/fg/{anim}.png", cloth["white"], cloth["green"]),
-        recolor(S / f"hair/messy1/adult/{anim}.png", hair["orange"], hair["light_brown"]),
-        long_cap(load(f"hat/holiday/christmas/adult/{anim}/green.png"),
-                 load(f"head/heads/human/male/{anim}.png")),
+    return [
+        ("cape_bg", recolor(S / f"cape/solid/bg/{anim}.png", cloth["white"], cloth["green"])),
+        ("body", load(f"body/bodies/male/{anim}.png")),
+        ("head", load(f"head/heads/human/male/{anim}.png")),
+        ("legs", recolor(S / f"legs/pants/male/{anim}.png", cloth["white"], cloth["brown"])),
+        ("feet", recolor(S / f"feet/boots/basic/male/{anim}.png", cloth["white"], cloth["leather"])),
+        ("torso", torso),
+        ("cape_fg", recolor(S / f"cape/solid/fg/{anim}.png", cloth["white"], cloth["green"])),
+        ("hair", recolor(S / f"hair/messy1/adult/{anim}.png", hair["orange"], hair["light_brown"])),
+        ("cap", long_cap(load(f"hat/holiday/christmas/adult/{anim}/green.png"),
+                         load(f"head/heads/human/male/{anim}.png"))),
     ]
-    sheet = Image.new("RGBA", layers[0].size)
-    for layer in layers:
+
+
+def body(anim):
+    """The hero's parts for one animation, stacked into one sheet."""
+    layers = parts(anim)
+    sheet = Image.new("RGBA", layers[0][1].size)
+    for _, layer in layers:
         sheet.alpha_composite(layer)
+    return sheet
+
+
+# --- Up-diagonal poses -------------------------------------------------------
+# LPC draws four directions. For walking up at a slant we turn the back pose
+# toward the side: the body below the neck is squeezed on the far side and
+# stretched on the near side (one column map for every row, so the cape hangs
+# straight), the hair slides over to show the near cheek, the far ear tucks
+# away and the cap tail swings out behind. Up-left is the same turn done in a
+# mirror, so the armband stays on his left arm.
+
+F = 64
+SKIN, SHADE, LINE = (0xF9, 0xD5, 0xBA, 255), (0xE3, 0xA7, 0x86, 255), (0x5A, 0x2E, 0x1E, 255)
+OUTLINE = (0x1A, 0x1A, 0x22, 255)
+
+
+def slide_inside(im, rows, dx):
+    """In each row, slide the shape's inside dx pixels, keeping its outline pixels."""
+    px = im.load()
+    for y in rows:
+        xs = [x for x in range(F) if px[x, y][3]]
+        if len(xs) < 4:
+            continue
+        a, b = xs[0], xs[-1]
+        inner = [px[x, y] for x in range(a + 1, b)]
+        fill = inner[0] if dx > 0 else inner[-1]
+        if sum(fill[:3]) < 200:
+            fill = inner[1 if dx > 0 else -2]
+        inner = [fill] * dx + inner[:-dx] if dx > 0 else inner[-dx:] + [fill] * (-dx)
+        for i, c in enumerate(inner):
+            px[a + 1 + i, y] = c
+
+
+def turn_left(im, top, shift=9, squeeze=4):
+    """Turn a back-view body toward our right (his centre line moves to our left)."""
+    m = ImageOps.mirror(im)
+    sp = m.copy().load()
+    dp = m.load()
+    rows = range(top, F)
+    cols = [x for x in range(F) for y in rows if sp[x, y][3]]
+    if not cols:
+        return im
+    a, b, c = min(cols), max(cols), 32
+    e = b - squeeze
+    d = min(shift, e - c - 3)
+
+    def src_x(x):
+        if x <= c + d:
+            return a + (x - a) * (c - a) / max(1, c + d - a)
+        return c + (x - c - d) * (b - c) / max(1, e - c - d)
+
+    for y in rows:
+        for x in range(F):
+            dp[x, y] = (0, 0, 0, 0)
+        for x in range(a, e + 1):
+            dp[x, y] = sp[min(b, max(a, round(src_x(x)))), y]
+    out = ImageOps.mirror(m)
+    op = out.load()
+    for y in rows:                       # a clean outline on the far edge
+        xs = [x for x in range(F) if op[x, y][3]]
+        if xs and xs[0] > 0 and sum(op[xs[0], y][:3]) > 150:
+            op[xs[0] - 1, y] = OUTLINE
+    return out
+
+
+def up_right(cell):
+    """One up-right frame from the back-view frame's parts (name -> 64x64 image)."""
+    lower = Image.new("RGBA", (F, F))
+    for name in ("cape_bg", "body", "legs", "feet", "torso", "cape_fg"):
+        lower.alpha_composite(cell[name])
+    lower = turn_left(lower, 35)
+
+    head = cell["head"].copy()
+    hp = head.load()
+    for y in range(24, 35):              # his left ear turns away from us
+        xs = [x for x in range(F) if hp[x, y][3]]
+        if len(xs) < 6 or xs[0] > 26:
+            continue
+        for x in range(xs[0], xs[0] + 4):
+            hp[x, y] = (0, 0, 0, 0)
+        hp[xs[0] + 4, y] = LINE
+
+    hair_f = cell["hair"].copy()
+    slide_inside(hair_f, range(14, 36), -3)
+    hpx = hair_f.load()
+    hd = cell["head"].load()
+    last = None
+    for y in range(25, 34):              # his right cheek and ear show
+        xs = [x for x in range(F) if hd[x, y][3]]
+        if not xs:
+            continue
+        last = xs[-1]
+        for x in (last - 3, last - 2, last - 1):
+            hpx[x, y] = SHADE if y in (25, 33) else SKIN
+        hpx[last, y] = LINE
+    if last is not None:
+        hpx[last - 4, 29] = SHADE
+        hpx[last - 4, 30] = SHADE
+
+    cap = Image.new("RGBA", (F, F))
+    cap.paste(cell["cap"], (-2, 0))
+    tail = cap.crop((0, 24, F, F))
+    cap.paste(Image.new("RGBA", (F, F - 24)), (0, 24))
+    cap.alpha_composite(tail, (-4, 24))
+
+    out = Image.new("RGBA", (F, F))
+    for layer in (lower, head, hair_f, cap):
+        out.alpha_composite(layer)
+    return out
+
+
+def walk_sheet():
+    """The walk sheet: up, left, down, right, then up-left and up-right."""
+    layers = parts("walk")
+    four = body("walk")
+    sheet = Image.new("RGBA", (four.width, F * 6))
+    sheet.alpha_composite(four)
+    for col in range(four.width // F):
+        box = (col * F, 0, col * F + F, F)
+        cell = {name: layer.crop(box) for name, layer in layers}
+        sheet.alpha_composite(up_right(cell), (col * F, F * 5))
+        mirrored = {name: ImageOps.mirror(im) for name, im in cell.items()}
+        sheet.alpha_composite(ImageOps.mirror(up_right(mirrored)), (col * F, F * 4))
     return sheet
 
 
@@ -175,6 +303,6 @@ def slash():
     return sheet
 
 
-body("walk").save(ART / "hero_green_cloak.png")
+walk_sheet().save(ART / "hero_green_cloak.png")
 slash().save(ART / "hero_slash.png")
 print("Wrote art/hero_green_cloak.png and art/hero_slash.png")
