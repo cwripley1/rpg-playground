@@ -23,6 +23,7 @@ func _ready() -> void:
 	camera.limit_top = used.position.y * tile.y
 	camera.limit_right = used.end.x * tile.x
 	camera.limit_bottom = used.end.y * tile.y
+	Coop.start_level(self)      # shares the heroes when two phones play together
 
 
 ## The name of the area the hero is in: Shrine, StoneGrove, GaleCliffs, TideLake or

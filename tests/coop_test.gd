@@ -8,6 +8,7 @@ extends SceneTree
 
 var failures := 0
 var coop: Node
+var starts := 0                 # how many times a level has started
 
 
 func _initialize() -> void:
@@ -33,11 +34,27 @@ func run() -> void:
 
 
 func play_host() -> void:
+	await start_game()
 	check(coop.host(), "the host starts a game")
 	check(coop.is_host() and not coop.in_session(), "the host waits for a friend")
 	check(await until(func(): return coop.in_session(), 20.0), "a friend joins the host")
 	check(coop.friend_name != "", "the host knows the friend's phone name")
+	check(await until(func(): return starts >= 2, 5.0), "the level starts fresh when the friend joins")
+	check(await until(func(): return friend() != null, 10.0), "the friend's hero appears on the host's screen")
+	if friend():
+		check(friend().collision_layer == 0 and friend().process_mode == Node.PROCESS_MODE_DISABLED,
+				"the friend's hero is only a picture here: guards and books ignore it")
+		check(not friend().get_node("Camera").enabled, "the screen still follows the host's own hero")
+		var start_x: float = friend().position.x
+		await seconds(1.5)      # give the joiner time to see this hero before it moves
+		await walk("move_right", 20)
+		check(await until(func(): return friend() != null and friend().position.x < start_x - 10, 10.0),
+				"the joiner's hero walks on the host's screen")
 	check(await until(func(): return not coop.in_session(), 20.0), "the host notices the friend leave")
+	await frames(2)
+	check(friend() == null, "the friend's hero goes away when they leave")
+	check(current_scene.get_node("CoopLevel/Notes/Notice").visible if current_scene.has_node("CoopLevel/Notes/Notice") else false,
+			"a note says the friend left")
 	check(coop.is_host(), "the host keeps the game open after the friend leaves")
 	check(await until(func(): return coop.refused_count > 0, 20.0), "the host turns away a different version")
 	check(not coop.in_session(), "the turned-away copy never counts as a friend")
@@ -47,6 +64,7 @@ func play_host() -> void:
 
 
 func play_join() -> void:
+	await start_game()
 	coop.start_browsing()
 	check(coop.is_browsing(), "the joiner listens for games")
 	check(await until(func(): return coop.games.has("127.0.0.1"), 10.0), "the joiner hears the host's announcement")
@@ -59,7 +77,15 @@ func play_join() -> void:
 	check(not coop.is_host() and coop.follows_host(), "the joiner follows the host")
 	check(errors.is_empty(), "joining gives no error")
 	check(not coop.is_browsing(), "the joiner stops listening once joined")
-	await seconds(1.0)
+	check(await until(func(): return starts >= 2, 5.0), "the level starts fresh on the joiner too")
+	check(await until(func(): return friend() != null, 10.0), "the host's hero appears on the joiner's screen")
+	if friend():
+		var start_x: float = friend().position.x
+		check(await until(func(): return friend() != null and friend().position.x > start_x + 10, 10.0),
+				"the host's hero walks on the joiner's screen")
+		check(friend().get_node("Sprite").frame_coords.y == 3, "the host's hero faces the way it walked")
+	await walk("move_left", 20)
+	await seconds(2.0)          # let the host see it
 	var left := [false]
 	coop.friend_left.connect(func(): left[0] = true)
 	coop.leave()
@@ -78,6 +104,30 @@ func play_bad_join() -> void:
 	if not errors.is_empty():
 		check("same version" in errors[0], "the refusal says both phones need the same version")
 	check(not coop.in_session() and coop.state == coop.State.SOLO, "a refused copy plays alone")
+
+
+## Opens the level, like opening the app.
+func start_game() -> void:
+	coop.level_started.connect(func(): starts += 1)
+	change_scene_to_file("res://main.tscn")
+	await until(func(): return starts >= 1, 5.0)
+
+
+## The other player's hero on this screen, or null.
+func friend() -> Node2D:
+	return current_scene.get_node_or_null("Friend") if current_scene else null
+
+
+func walk(action: StringName, count: int) -> void:
+	Input.action_press(action)
+	await frames(count)
+	Input.action_release(action)
+	await frames(3)
+
+
+func frames(count: int) -> void:
+	for i in count:
+		await physics_frame
 
 
 ## Waits until test() is true or the time runs out, and says which.

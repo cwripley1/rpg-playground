@@ -12,6 +12,7 @@ signal friend_joined            # both phones: the other player is connected and
 signal friend_left              # both phones: the other player left or dropped
 signal failed(reason: String)   # the joiner: couldn't connect, or the host refused
 signal games_changed            # the list of games heard on the Wi-Fi changed
+signal level_started            # a level began (it starts fresh on both phones when a friend joins)
 
 enum State { SOLO, HOSTING, JOINING, PLAYING }
 
@@ -21,6 +22,7 @@ const GAME_ID := "rpg-playground"
 const ANNOUNCE_EVERY := 1.0     # seconds between broadcasts
 const FORGET_AFTER := 3.5       # a game not heard from for this long leaves the list
 const MAX_NAME := 24
+const LEVEL := preload("res://net/coop_level.gd")
 
 var state := State.SOLO
 var friend_id := 0              # the other player's peer id while playing together
@@ -31,6 +33,7 @@ var games := {}
 var extra_announce_targets: Array[String] = []
 var version_override := ""
 var refused_count := 0          # joiners the host turned away, for tests
+var level: Node                 # the CoopLevel helper in the level being played
 
 var _peer: ENetMultiplayerPeer
 var _announcer: PacketPeerUDP
@@ -139,6 +142,7 @@ func _hello(their_version: String, their_name: String) -> void:
 		state = State.PLAYING
 		_welcome.rpc_id(id, phone_name())
 		friend_joined.emit()
+		_restart.rpc()          # both phones start the level fresh, together
 
 
 func _turn_away(id: int, reason: String) -> void:
@@ -250,6 +254,40 @@ func _on_peer_disconnected(id: int) -> void:
 	friend_name = ""
 	state = State.HOSTING       # keep the game open for them to come back
 	friend_left.emit()
+
+
+# --- The level --------------------------------------------------------------
+
+## The level calls this from its _ready, every time it starts.
+func start_level(main: Node) -> void:
+	level = LEVEL.new()
+	main.add_child(level)
+	level.setup(main)
+	level_started.emit()
+
+
+func _level() -> Node:
+	return level if is_instance_valid(level) and level.is_inside_tree() else null
+
+
+## Starts the level again on both phones. Only the host decides this.
+@rpc("authority", "call_local", "reliable")
+func _restart() -> void:
+	if get_tree().current_scene and get_tree().current_scene.has_node("Player"):
+		get_tree().paused = false
+		get_tree().reload_current_scene()
+
+
+## The level's helper sends this phone's hero about 20 times a second.
+func send_hero(at: Vector2, look: Array) -> void:
+	if in_session():
+		_hero.rpc_id(friend_id, at, look)
+
+
+@rpc("any_peer", "unreliable_ordered")
+func _hero(at: Vector2, look: Array) -> void:
+	if multiplayer.get_remote_sender_id() == friend_id and _level():
+		level.on_friend_hero(at, look)
 
 
 # --- Every frame ------------------------------------------------------------
