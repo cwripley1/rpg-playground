@@ -76,14 +76,6 @@ def wheel_icon():
     img.save(OUT / "icon_wheel.png")
 
 
-def swing():
-    """A white half-moon drawn in front of the hero when the sword swings (faces right)."""
-    img, d = new(24)
-    d.pieslice((0, 0, 23, 23), -70, 70, fill=(255, 255, 255, 220))
-    d.pieslice((-6, 2, 17, 21), -80, 80, fill=(0, 0, 0, 0))
-    img.save(OUT / "swing.png")
-
-
 def blast():
     img, d = new(32)
     d.ellipse((0, 0, 31, 31), fill=(255, 214, 90, 200))
@@ -105,5 +97,5 @@ def wheel_ring():
 
 
 wheel_ring()
-sword(); boots(); flippers(); bomb(); wheel_icon(); swing(); blast()
+sword(); boots(); flippers(); bomb(); wheel_icon(); blast()
 print("Drew", len(list(OUT.glob("*.png"))), "images in", OUT)

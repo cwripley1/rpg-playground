@@ -56,9 +56,18 @@ func test_touch_stick() -> void:
 func test_sword_and_item_buttons() -> void:
 	var player := current_scene.get_node("Player")
 	await tap_button(current_scene.get_node("HUD/ActionButtons/Sword"))
-	check(player.swing.visible, "the sword button swings the sword")
+	check(player.is_swinging() and player.slash.visible and not player.sprite.visible,
+			"the sword button plays the slash")
+	check(player.get_node("Grunt").playing and player.get_node("Swish").playing,
+			"the slash grunts and swishes")
+	var before: Vector2 = player.position
+	press(KEY_D, true)
+	await frames(5)
+	press(KEY_D, false)
+	check(player.position == before, "the hero stands still while slashing")
 	await frames(20)
-	check(not player.swing.visible, "the swing ends by itself")
+	check(not player.is_swinging() and player.sprite.visible and not player.slash.visible,
+			"the slash ends by itself")
 
 	check(player.active_item == &"boots", "the jump boots start as the active item")
 	await tap_button(current_scene.get_node("HUD/ActionButtons/Item"))

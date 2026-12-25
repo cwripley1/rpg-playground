@@ -6,6 +6,8 @@ signal items_changed            # something was picked up, or the active item ch
 
 const FACING_VECTORS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
 const BOMB := preload("res://items/bomb.tscn")
+const SWING_FRAMES := 6         # columns in hero_slash.png
+const SWING_FPS := 18.0
 
 @export var speed := 80.0       # pixels per second
 @export var max_health := 3
@@ -22,7 +24,7 @@ var swing_time := -1.0          # seconds into a sword swing, or -1
 
 @onready var sprite: Sprite2D = $Sprite
 @onready var safe_timer: Timer = $SafeTimer
-@onready var swing: Sprite2D = $Swing
+@onready var slash: Sprite2D = $Slash
 @onready var sprite_y := sprite.position.y
 
 
@@ -34,6 +36,8 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	# The keyboard and the on-screen stick both press these same four actions.
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if is_swinging():
+		direction = Vector2.ZERO    # stand still while the sword swings
 	velocity = direction * speed
 	move_and_slide()            # moves us, and slides along walls
 	animate(direction, delta)
@@ -71,9 +75,13 @@ func swing_sword() -> void:
 		return
 	swing_time = 0.0
 	var forward: Vector2 = FACING_VECTORS[facing]
-	swing.position = Vector2(0, -6) + forward * 12
-	swing.rotation = forward.angle()
-	swing.show()
+	# The slash sheet has the hero swinging the sword in each direction, so swap
+	# the walking picture for it until the swing ends.
+	sprite.hide()
+	slash.frame_coords = Vector2i(0, facing)
+	slash.show()
+	play_sound($Grunt)
+	play_sound($Swish)
 	# Anything in the "cuttable" group that the blade reaches gets cut(), like a shrub.
 	for node in get_tree().get_nodes_in_group("cuttable"):
 		if node is Node2D and node.global_position.distance_to(global_position + forward * 12) <= 14:
@@ -107,16 +115,30 @@ func update_jump(delta: float) -> void:
 		sprite.position.y = sprite_y
 	else:
 		sprite.position.y = sprite_y - sin(jump_time / LENGTH * PI) * 10
+	slash.position.y = sprite.position.y
 
 
 func update_swing(delta: float) -> void:
 	if swing_time < 0.0:
 		return
 	swing_time += delta
-	swing.modulate.a = 1.0 - swing_time / 0.2
-	if swing_time >= 0.2:
+	var frame := int(swing_time * SWING_FPS)
+	if frame >= SWING_FRAMES:
 		swing_time = -1.0
-		swing.hide()
+		slash.hide()
+		sprite.show()
+	else:
+		slash.frame_coords = Vector2i(frame, facing)
+
+
+func is_swinging() -> bool:
+	return swing_time >= 0.0
+
+
+## Plays a sound a little higher or lower each time, so it doesn't sound canned.
+func play_sound(player: AudioStreamPlayer2D) -> void:
+	player.pitch_scale = randf_range(0.9, 1.1)
+	player.play()
 
 
 func animate(direction: Vector2, delta: float) -> void:
@@ -141,8 +163,8 @@ func hurt() -> void:
 	health -= 1
 	health_changed.emit(health)
 	safe_timer.start()
-	sprite.modulate.a = 0.4     # see-through while safe
+	modulate.a = 0.4            # see-through while safe
 
 
 func _on_safe_timer_timeout() -> void:
-	sprite.modulate.a = 1.0
+	modulate.a = 1.0

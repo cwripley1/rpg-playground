@@ -23,7 +23,9 @@ item to make it active. Items you haven't found yet show as empty slots.
 - `hud/`: hearts, count, touch stick, sword and item buttons, item wheel, end message
 - `items/`: the item list (`items.gd`) and the bomb
 - `world/tileset.tres`: the tiles you paint with
-- `art/`: images, font and music, with credits. `art/ui/` is drawn by `tools/make_ui_art.py`
+- `art/`: images, font, music and sounds, with credits. `art/ui/` is drawn by `tools/make_ui_art.py`,
+  the sword sounds in `art/sfx/` are made by `tools/make_sounds.py`, and the hero's walk and
+  slash sheets are built from LPC parts by `tools/build_hero.py`
 
 ## Three easy first changes
 1. Click `Player` in `main.tscn` and change Speed in the Inspector.
