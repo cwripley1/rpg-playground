@@ -14,6 +14,8 @@ func run() -> void:
 	await frames(10)
 	await test_keyboard()
 	await test_touch_stick()
+	await test_sword_and_item_buttons()
+	await test_item_wheel()
 	await test_losing_and_restarting()
 	await test_every_book_can_be_collected()
 	print("%d failed" % failures)
@@ -49,6 +51,57 @@ func test_touch_stick() -> void:
 	before = player.position
 	await frames(10)
 	check(player.position == before, "letting go of the stick stops the ninja")
+
+
+func test_sword_and_item_buttons() -> void:
+	var player := current_scene.get_node("Player")
+	await tap_button(current_scene.get_node("HUD/ActionButtons/Sword"))
+	check(player.swing.visible, "the sword button swings the sword")
+	await frames(20)
+	check(not player.swing.visible, "the swing ends by itself")
+
+	check(player.active_item == &"boots", "the jump boots start as the active item")
+	await tap_button(current_scene.get_node("HUD/ActionButtons/Item"))
+	check(player.is_jumping(), "the item button jumps with the boots")
+	await frames(40)
+	check(not player.is_jumping(), "the hero lands again")
+
+
+func test_item_wheel() -> void:
+	var player := current_scene.get_node("Player")
+	var hud := current_scene.get_node("HUD")
+	var wheel_button: TouchScreenButton = hud.get_node("WheelButtonSpot/WheelButton")
+	await tap_button(wheel_button)
+	check(paused and hud.wheel.visible, "the wheel button pauses and opens the wheel")
+	var flippers: TextureButton = hud.slots[&"flippers"]
+	check(flippers.disabled and flippers.get_node("Icon").texture == null,
+			"an item not found yet shows as an empty slot")
+
+	await tap(screen_center(flippers))
+	check(hud.wheel.visible and player.active_item == &"boots", "tapping an empty slot does nothing")
+
+	player.give_item(&"bombs")      # as a chest will
+	var bombs: TextureButton = hud.slots[&"bombs"]
+	check(not bombs.disabled, "a found item fills its slot")
+	await tap(screen_center(bombs))
+	check(player.active_item == &"bombs" and not hud.wheel.visible and not paused,
+			"picking an item makes it active, closes the wheel and unpauses")
+	check(hud.get_node("ActionButtons/Item/Icon").texture == Items.icon(&"bombs"),
+			"the item button shows the active item")
+
+	press(KEY_K, true)
+	await frames(2)
+	press(KEY_K, false)
+	check(current_scene.has_node("Bomb"), "the K key sets down a bomb")
+	await frames(120)
+	check(not current_scene.has_node("Bomb"), "the bomb bursts and is gone")
+
+	press(KEY_TAB, true)
+	await frames(2)
+	press(KEY_TAB, false)
+	check(paused and hud.wheel.visible, "Tab opens the wheel")
+	await tap(Vector2(4, 4))
+	check(not paused and not hud.wheel.visible, "tapping outside the slots closes the wheel")
 
 
 func test_losing_and_restarting() -> void:
@@ -105,6 +158,19 @@ func walk_to(player: Node2D, goal: Vector2) -> void:
 		press(KEY_S, gap.y > 1)
 		press(KEY_W, gap.y < -1)
 		await physics_frame
+
+
+## Presses and lets go of an on-screen button, the way a finger does.
+func tap_button(button: TouchScreenButton) -> void:
+	var center := button.texture_normal.get_size() / 2
+	await tap(root.get_final_transform() * button.get_global_transform_with_canvas() * center)
+
+
+func tap(at: Vector2) -> void:
+	touch(at, true)
+	await frames(2)
+	touch(at, false)
+	await frames(2)
 
 
 func check(passed: bool, what: String) -> void:

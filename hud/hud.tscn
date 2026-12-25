@@ -1,9 +1,15 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://hud/hud.gd" id="1"]
 [ext_resource type="Texture2D" path="res://art/heart.png" id="2"]
 [ext_resource type="Texture2D" path="res://art/book.png" id="3"]
 [ext_resource type="FontFile" path="res://art/font_normal.ttf" id="4"]
+[ext_resource type="Texture2D" path="res://art/ui/button_big.png" id="5"]
+[ext_resource type="Texture2D" path="res://art/ui/button_small.png" id="6"]
+[ext_resource type="Texture2D" path="res://art/ui/icon_sword.png" id="7"]
+[ext_resource type="Texture2D" path="res://art/ui/icon_wheel.png" id="8"]
+[ext_resource type="Texture2D" path="res://art/ui/slot.png" id="9"]
+[ext_resource type="Texture2D" path="res://art/ui/wheel_ring.png" id="10"]
 
 [sub_resource type="Theme" id="theme"]
 default_font = ExtResource("4")
@@ -64,6 +70,95 @@ action_left = &"move_left"
 action_right = &"move_right"
 action_up = &"move_up"
 action_down = &"move_down"
+
+[node name="ActionButtons" type="Control" parent="."]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Sword" type="TouchScreenButton" parent="ActionButtons"]
+position = Vector2(-40, -40)
+texture_normal = ExtResource("5")
+action = &"attack"
+
+[node name="Icon" type="Sprite2D" parent="ActionButtons/Sword"]
+position = Vector2(14, 14)
+texture = ExtResource("7")
+
+[node name="Item" type="TouchScreenButton" parent="ActionButtons"]
+position = Vector2(-70, -62)
+texture_normal = ExtResource("6")
+action = &"use_item"
+
+[node name="Icon" type="Sprite2D" parent="ActionButtons/Item"]
+position = Vector2(12, 12)
+
+[node name="WheelButtonSpot" type="Control" parent="."]
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_top = -18.0
+offset_bottom = -18.0
+mouse_filter = 2
+
+[node name="WheelButton" type="TouchScreenButton" parent="WheelButtonSpot"]
+position = Vector2(8, -12)
+texture_normal = ExtResource("6")
+action = &"item_wheel"
+
+[node name="Icon" type="Sprite2D" parent="WheelButtonSpot/WheelButton"]
+position = Vector2(12, 12)
+texture = ExtResource("8")
+
+[node name="ItemWheel" type="ColorRect" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = SubResource("theme")
+color = Color(0.08, 0.11, 0.11, 0.6)
+
+[node name="Center" type="Control" parent="ItemWheel"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+mouse_filter = 2
+
+[node name="Ring" type="TextureRect" parent="ItemWheel/Center"]
+offset_left = -62.0
+offset_top = -62.0
+offset_right = 62.0
+offset_bottom = 62.0
+mouse_filter = 2
+texture = ExtResource("10")
+
+[node name="Name" type="Label" parent="ItemWheel/Center"]
+offset_left = -60.0
+offset_top = -10.0
+offset_right = 60.0
+offset_bottom = 10.0
+theme_override_colors/font_outline_color = Color(0.08, 0.11, 0.11, 1)
+theme_override_constants/outline_size = 4
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SlotTemplate" type="TextureButton" parent="ItemWheel/Center"]
+visible = false
+offset_right = 26.0
+offset_bottom = 26.0
+texture_normal = ExtResource("9")
+
+[node name="Icon" type="TextureRect" parent="ItemWheel/Center/SlotTemplate"]
+offset_left = 5.0
+offset_top = 5.0
+offset_right = 21.0
+offset_bottom = 21.0
+mouse_filter = 2
 
 [node name="Message" type="ColorRect" parent="."]
 visible = false

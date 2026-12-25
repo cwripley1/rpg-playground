@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Draws the button and item art in art/ui/. Run it again after changing a drawing:
+    python3 tools/make_ui_art.py
+All of these drawings are made here, so they need no credit line."""
+from pathlib import Path
+from PIL import Image, ImageDraw
+
+OUT = Path(__file__).resolve().parent.parent / "art" / "ui"
+OUT.mkdir(parents=True, exist_ok=True)
+
+INK = (20, 28, 28, 255)          # the dark outline the rest of the art uses
+STEEL, STEEL_LIGHT = (176, 190, 197, 255), (236, 242, 244, 255)
+GOLD, BROWN, BROWN_DARK = (232, 184, 72, 255), (150, 92, 52, 255), (98, 58, 34, 255)
+BLUE, BLUE_LIGHT = (52, 120, 200, 255), (120, 182, 240, 255)
+BOMB, BOMB_LIGHT, SPARK = (46, 52, 70, 255), (110, 120, 150, 255), (255, 214, 90, 255)
+
+
+def new(size):
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    return img, ImageDraw.Draw(img)
+
+
+def button(size, name, ring=(236, 242, 244, 200), fill=(20, 28, 28, 150)):
+    img, d = new(size)
+    d.ellipse((0, 0, size - 1, size - 1), fill=fill, outline=ring, width=1)
+    img.save(OUT / name)
+
+
+def sword():
+    img, d = new(16)
+    d.line((3, 12, 12, 3), fill=INK, width=3)       # outline of the blade
+    d.line((4, 11, 12, 3), fill=STEEL, width=1)
+    d.line((5, 11, 12, 4), fill=STEEL_LIGHT, width=1)
+    d.line((2, 9, 6, 13), fill=INK, width=3)        # crossguard
+    d.line((3, 10, 6, 13), fill=GOLD, width=1)
+    d.rectangle((1, 13, 3, 15), fill=INK)           # handle
+    d.point((2, 14), fill=BROWN)
+    img.save(OUT / "icon_sword.png")
+
+
+def boots():
+    img, d = new(16)
+    d.polygon([(4, 3), (9, 3), (9, 10), (14, 11), (14, 14), (4, 14)], fill=BROWN, outline=INK)
+    d.line((5, 13, 13, 13), fill=BROWN_DARK)        # sole
+    d.line((4, 5, 9, 5), fill=GOLD)                 # cuff
+    d.polygon([(1, 4), (4, 6), (4, 9), (0, 7)], fill=STEEL_LIGHT, outline=INK)  # little wing
+    img.save(OUT / "icon_boots.png")
+
+
+def flippers():
+    img, d = new(16)
+    d.polygon([(6, 2), (10, 2), (14, 13), (8, 15), (2, 13)], fill=BLUE, outline=INK)
+    d.line((8, 6, 8, 14), fill=BLUE_LIGHT)
+    d.line((5, 11, 6, 6), fill=BLUE_LIGHT)
+    d.line((11, 11, 10, 6), fill=BLUE_LIGHT)
+    d.rectangle((6, 2, 10, 4), fill=BROWN_DARK, outline=INK)  # heel strap
+    img.save(OUT / "icon_flippers.png")
+
+
+def bomb():
+    img, d = new(16)
+    d.ellipse((2, 4, 13, 15), fill=BOMB, outline=INK)
+    d.point([(5, 7), (5, 8), (6, 7)], fill=BOMB_LIGHT)
+    d.rectangle((6, 3, 9, 5), fill=BOMB_LIGHT, outline=INK)   # cap
+    d.line((9, 3, 11, 1), fill=BROWN)                         # fuse
+    d.point([(12, 0), (13, 1), (12, 2), (11, 0)], fill=SPARK)
+    img.save(OUT / "icon_bombs.png")
+
+
+def wheel_icon():
+    """Four little dots in a ring, for the button that opens the item wheel."""
+    img, d = new(16)
+    for x, y in [(8, 2), (14, 8), (8, 14), (2, 8)]:
+        d.ellipse((x - 2, y - 2, x + 2, y + 2), fill=STEEL_LIGHT, outline=INK)
+    d.ellipse((6, 6, 10, 10), outline=STEEL, width=1)
+    img.save(OUT / "icon_wheel.png")
+
+
+def swing():
+    """A white half-moon drawn in front of the hero when the sword swings (faces right)."""
+    img, d = new(24)
+    d.pieslice((0, 0, 23, 23), -70, 70, fill=(255, 255, 255, 220))
+    d.pieslice((-6, 2, 17, 21), -80, 80, fill=(0, 0, 0, 0))
+    img.save(OUT / "swing.png")
+
+
+def blast():
+    img, d = new(32)
+    d.ellipse((0, 0, 31, 31), fill=(255, 214, 90, 200))
+    d.ellipse((6, 6, 25, 25), fill=(255, 250, 220, 230))
+    img.save(OUT / "blast.png")
+
+
+button(28, "button_big.png")
+button(24, "button_small.png")
+button(26, "slot.png")
+button(26, "slot_picked.png", ring=GOLD, fill=(20, 28, 28, 200))
+button(26, "slot_empty.png", ring=(236, 242, 244, 70), fill=(20, 28, 28, 90))
+def wheel_ring():
+    """The round backing that the item slots sit on."""
+    img, d = new(124)
+    d.ellipse((0, 0, 123, 123), fill=(20, 28, 28, 140), outline=(236, 242, 244, 160), width=1)
+    d.ellipse((34, 34, 89, 89), outline=(236, 242, 244, 70), width=1)
+    img.save(OUT / "wheel_ring.png")
+
+
+wheel_ring()
+sword(); boots(); flippers(); bomb(); wheel_icon(); swing(); blast()
+print("Drew", len(list(OUT.glob("*.png"))), "images in", OUT)

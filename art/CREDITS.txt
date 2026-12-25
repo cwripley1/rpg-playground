@@ -1,5 +1,5 @@
 All art, the font and the music in this folder (and icon.png), except
-hero_green_cloak.png, come from the Ninja Adventure asset pack by Pixel-Boy and AAA.
+hero_green_cloak.png and the ui/ folder, come from the Ninja Adventure asset pack by Pixel-Boy and AAA.
 https://pixel-boy.itch.io/ninja-adventure-asset-pack
 Licence: Creative Commons Zero (CC0). Credit is appreciated, not required.
 The files were copied from the author's own Godot project:
@@ -55,3 +55,9 @@ Generator: https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Charac
 Each part may be used under any one of the licences listed for it. Credit to the
 authors above is required. Changes: the parts were stacked into one walk sheet and
 the hair, cape, pants and boots were recoloured with the generator's own palettes.
+
+
+ui/
+---
+The buttons, item icons, sword swing and bomb flash were drawn for this game by
+tools/make_ui_art.py. No credit needed.
