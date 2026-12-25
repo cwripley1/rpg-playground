@@ -77,12 +77,12 @@ func test_diagonal_walking() -> void:
 	press(KEY_S, true)
 	press(KEY_D, true)
 	await frames(10)
-	check(player.facing == 2, "walking down and right keeps the hero facing down")
+	check(player.facing == 3, "walking down and right shows the right-facing pose")
 	var moved: Vector2 = player.position - start
 	check(moved.x > 2 and moved.y > 2, "down and right walks diagonally")
 	press(KEY_S, false)
 	await frames(5)
-	check(player.facing == 3, "letting go of down turns the hero right")
+	check(player.facing == 3, "letting go of down keeps the hero facing right")
 	press(KEY_D, false)
 	await frames(3)
 	player.position = start
@@ -99,6 +99,15 @@ func test_diagonal_walking() -> void:
 	check(flips == 0, "a stick near the diagonal keeps one facing")
 	player.animate(Vector2(0.2, 1.0).normalized(), 0.016)
 	check(player.facing == 2, "a mostly-down stick turns the hero down")
+	player.animate(Vector2(-1.0, 1.0).normalized(), 0.016)
+	check(player.facing == 1, "down and left shows the left-facing pose")
+	for i in 20:
+		var wobble := deg_to_rad(110.0 + (3.0 if i % 2 == 0 else -3.0))
+		player.animate(Vector2(cos(wobble), sin(wobble)), 0.016)
+	check(player.facing == 1, "a stick near the down-left edge keeps the side pose")
+	player.facing = 2
+	player.animate(Vector2(0.0, 1.0), 0.016)
+	check(player.facing == 2, "straight down shows the front pose")
 	player.animate(Vector2.ZERO, 0.016)
 
 
