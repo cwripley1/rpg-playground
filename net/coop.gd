@@ -23,6 +23,11 @@ const ANNOUNCE_EVERY := 1.0     # seconds between broadcasts
 const FORGET_AFTER := 3.5       # a game not heard from for this long leaves the list
 const MAX_NAME := 24
 const LEVEL := preload("res://net/coop_level.gd")
+## Things that change once for both phones (books now; chests, gems and blockers can
+## join) are in this group, and change only through Coop.shared().
+const SHARED_GROUP := &"coop_shared"
+## Things that move on the host, and that the joiner's phone follows (guards).
+const FOLLOW_GROUP := &"coop_follows_host"
 
 var state := State.SOLO
 var friend_id := 0              # the other player's peer id while playing together
@@ -288,6 +293,104 @@ func send_hero(at: Vector2, look: Array) -> void:
 func _hero(at: Vector2, look: Array) -> void:
 	if multiplayer.get_remote_sender_id() == friend_id and _level():
 		level.on_friend_hero(at, look)
+
+
+# --- Shared things ----------------------------------------------------------
+
+## Runs a one-time change, like picking up, opening, cutting or breaking, on both
+## phones, with the host deciding. Without co-op it just calls node.method().
+## The node must be in SHARED_GROUP, inside the level, with the same path on both
+## phones (anything placed in main.tscn is). Example, in a chest:
+##     func _on_body_entered(_body): Coop.shared(self, &"open")
+func shared(node: Node, method: StringName) -> void:
+	if not in_session() or not _level():
+		node.call(method)
+		return
+	var path := String(level.main.get_path_to(node))
+	if multiplayer.is_server():
+		node.call(method)
+		_shared_done.rpc_id(friend_id, path, method)
+	else:
+		_shared_ask.rpc_id(1, path, method)       # the host decides, then tells both
+
+
+@rpc("any_peer", "reliable")
+func _shared_ask(path: String, method: StringName) -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != friend_id:
+		return
+	var node := _shared_node(path, method)
+	if node:                    # gone already means the host's hero got there first
+		node.call(method)
+		_shared_done.rpc_id(friend_id, path, method)
+
+
+@rpc("authority", "reliable")
+func _shared_done(path: String, method: StringName) -> void:
+	var node := _shared_node(path, method)
+	if node:
+		node.call(method)
+
+
+func _shared_node(path: String, method: StringName) -> Node:
+	if not _level():
+		return null
+	var node: Node = level.main.get_node_or_null(NodePath(path))
+	if node and not node.is_queued_for_deletion() and node.is_in_group(SHARED_GROUP) and node.has_method(method):
+		return node
+	return null
+
+
+## The host sends where its guards are; the joiner's guards follow.
+func send_followed(places: Array) -> void:
+	if in_session() and multiplayer.is_server():
+		_followed.rpc_id(friend_id, places)
+
+
+@rpc("authority", "unreliable_ordered")
+func _followed(places: Array) -> void:
+	if _level():
+		level.on_followed(places)
+
+
+## The level calls this as the game ends. In co-op it tells the other phone too.
+## Returns false if the game already ended, so it isn't ended twice.
+func end_game(friend_text: String) -> bool:
+	if _level():
+		if level.ended:
+			return false
+		level.ended = true
+	if in_session():
+		_ended.rpc_id(friend_id, friend_text)
+	return true
+
+
+@rpc("any_peer", "reliable")
+func _ended(text: String) -> void:
+	if multiplayer.get_remote_sender_id() != friend_id or not _level() or level.ended:
+		return
+	level.ended = true          # so the level's end_game doesn't send it back
+	get_tree().paused = true
+	var hud: Node = level.main.get_node_or_null("HUD")
+	if hud:
+		hud.show_message(text.left(80))
+
+
+## Play again. In co-op the host starts the level again on both phones; returns
+## true then, so the caller doesn't also reload it.
+func play_again() -> bool:
+	if not in_session():
+		return false
+	if multiplayer.is_server():
+		_restart.rpc()
+	else:
+		_ask_restart.rpc_id(1)
+	return true
+
+
+@rpc("any_peer", "reliable")
+func _ask_restart() -> void:
+	if multiplayer.is_server() and multiplayer.get_remote_sender_id() == friend_id:
+		_restart.rpc()
 
 
 # --- Every frame ------------------------------------------------------------

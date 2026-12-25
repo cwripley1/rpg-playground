@@ -19,6 +19,8 @@ var _target := Vector2.ZERO
 var _send_wait := 0.0
 var _notice: Label
 var _notice_time := 0.0
+var ended := false              # the game is over on this level (see Coop.end_game)
+var _followed := {}             # on the joiner: node path -> where the host has it
 
 
 func setup(level: Node) -> void:
@@ -43,6 +45,8 @@ func _process(delta: float) -> void:
 		if _send_wait <= 0.0:
 			_send_wait = SEND_EVERY
 			Coop.send_hero(player.position, look_of(player))
+			if Coop.is_host():
+				Coop.send_followed(_followed_places())
 	if friend:
 		if friend.position.distance_to(_target) > SNAP_DISTANCE:
 			friend.position = _target
@@ -52,6 +56,34 @@ func _process(delta: float) -> void:
 		_notice_time -= delta
 		if _notice_time <= 0.0:
 			_notice.hide()
+
+
+func _physics_process(delta: float) -> void:
+	if not Coop.follows_host():
+		return
+	for path in _followed:
+		var node := main.get_node_or_null(NodePath(path))
+		if node is Node2D and node.is_in_group(Coop.FOLLOW_GROUP):
+			var to: Vector2 = _followed[path]
+			if node.position.distance_to(to) > SNAP_DISTANCE:
+				node.position = to
+			else:
+				node.position = node.position.lerp(to, 1.0 - exp(-SMOOTH * delta))
+
+
+func _followed_places() -> Array:
+	var places := []
+	for node in get_tree().get_nodes_in_group(Coop.FOLLOW_GROUP):
+		if node is Node2D and main.is_ancestor_of(node):
+			places.append([String(main.get_path_to(node)), node.position])
+	return places
+
+
+## Coop calls this on the joiner with where the host's guards are.
+func on_followed(places: Array) -> void:
+	for place in places:
+		if place is Array and place.size() == 2 and place[0] is String and place[1] is Vector2:
+			_followed[place[0]] = place[1]
 
 
 ## Coop calls this with each update from the other phone.

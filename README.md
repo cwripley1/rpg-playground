@@ -50,9 +50,20 @@ this phone's hero (place, facing and look) about 20 times a second, and shows th
 friend's hero, with their phone's name over it, gliding between updates. The friend's
 hero has no collision: guards and pickups on each phone only see that phone's own hero.
 
+The host phone owns everything shared. Guards walk on the host, and the joiner's
+guards follow them (they're in the `Coop.FOLLOW_GROUP` group). Winning, getting caught
+and Play again happen on both phones together, and in co-op the item wheel and settings
+don't pause the game. A one-time change, like picking up a book, goes through
+`Coop.shared(node, method)`: alone it just calls the method; in co-op the host decides
+and it happens once on both phones. To share a new thing, like a chest, put it in the
+`Coop.SHARED_GROUP` group and call `Coop.shared(self, &"open")` where it would have
+called `open()` itself. It must sit in `main.tscn`, so it has the same path on both
+phones.
+
 `tools/coop_test.sh` (run by `tools/test.sh`) starts two copies of the game on one
 computer and checks that they find each other, connect, refuse a different version,
-see each other's heroes walk, and notice leaving. `tests/coop_screenshots.gd` records
+see each other's heroes walk, share guards and books, end and restart together, and
+notice leaving. `tests/coop_screenshots.gd` records
 the co-op screenshots (run it under `xvfb-run`, like the settings ones).
 
 ## Shipping
