@@ -188,6 +188,14 @@ func pick_facing(direction: Vector2) -> int:
 	var vertical := 0 if direction.y < 0 else 2
 	var ax := absf(direction.x)
 	var ay := absf(direction.y)
+	if direction.y > 0.0:
+		# Going down at a slant shows the side pose, which reads better than
+		# the front one. The front pose is only for walking (nearly) straight down.
+		if facing == horizontal and ax >= ay * 0.3:
+			return facing
+		if facing == vertical and ax < ay * 0.5:
+			return facing
+		return horizontal if ax >= ay * 0.4 else vertical
 	if facing == horizontal and ax > 0.0 and ax * 1.5 >= ay:
 		return facing
 	if facing == vertical and ay > 0.0 and ay * 1.5 >= ax:
