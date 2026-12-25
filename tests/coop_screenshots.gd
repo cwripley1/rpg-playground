@@ -17,9 +17,34 @@ func _initialize() -> void:
 	look[1][2] = 9 * 1 + 3          # walk sheet row 1 (left), column 3
 	level.on_friend_hero(player.position + Vector2(20, 2), look)
 	await shot("coop_two_heroes")
-	level.show_notice("Your friend left. You're playing alone now.")
+	level._together.show()
+	await shot("coop_playing_together")
 	level._on_friend_left()
 	await shot("coop_friend_left")
+	level._notice.hide()
+
+	# The Play together screens.
+	var coop = root.get_node("Coop")
+	var hud = current_scene.get_node("HUD")
+	hud.open_settings()
+	await shot("coop_settings_button")
+	hud._on_play_together_pressed()
+	var menu = level.menu
+	await shot("coop_menu")
+	menu.show_hosting()
+	await shot("coop_hosting")
+	menu.show_join()
+	coop.stop_browsing()        # show made-up games instead of listening
+	menu._view = "join"
+	coop.games = {"192.168.1.40": {"name": "Pixel 8", "version": coop.version(), "seen": 1e9},
+			"192.168.1.52": {"name": "Galaxy S24", "version": "1.0.20", "seen": 1e9}}
+	menu._on_games_changed()
+	await shot("coop_join_list")
+	coop.games = {}
+	menu.show_join("Both phones need the same version of the game. This one has 1.0.21 and the host has 1.0.20. Update both, then try again.")
+	await shot("coop_join_refused")
+	menu.show_playing()
+	await shot("coop_menu_playing")
 	quit()
 
 

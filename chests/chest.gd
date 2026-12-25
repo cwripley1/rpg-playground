@@ -17,6 +17,7 @@ const OPEN := preload("res://art/world/chest_open.png")
 
 
 func _ready() -> void:
+	add_to_group(Coop.SHARED_GROUP)  # in co-op the host decides, so it opens once for both
 	hide()
 	monitoring = false
 	sprite.texture = OPEN if is_open() else CLOSED
@@ -33,7 +34,12 @@ func appear() -> void:
 
 
 func _on_body_entered(_body: Node2D) -> void:
-	if is_open() or not visible:
+	if not is_open() and visible:
+		Coop.shared(self, &"open")
+
+
+func open() -> void:
+	if is_open():
 		return
 	Progress.open_chest(name)
 	if item:

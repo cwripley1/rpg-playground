@@ -42,7 +42,10 @@ item to make it active. Items you haven't found yet show as empty slots.
 
 ## Co-op
 
-Two phones on the same Wi-Fi can play together. `net/coop.gd` (the `Coop` autoload)
+Two phones on the same Wi-Fi can play together. On the first phone, tap the cog, then
+**Play together**, then **Host a game**. On the second, tap the cog, **Play together**,
+**Join a game**, and pick the first phone from the list (or type the address the host
+screen shows). The screens are in `net/coop_menu.gd`. `net/coop.gd` (the `Coop` autoload)
 does the connecting: one phone hosts on UDP port 24680 and says "a game is here" on
 the Wi-Fi about once a second on port 24681, and the other phone lists what it hears
 and joins. Typing the host's address also works, for Wi-Fi that hides phones from each
@@ -53,9 +56,20 @@ this phone's hero (place, facing and look) about 20 times a second, and shows th
 friend's hero, with their phone's name over it, gliding between updates. The friend's
 hero has no collision: guards and pickups on each phone only see that phone's own hero.
 
+The host phone owns everything shared. Guards walk on the host, and the joiner's
+guards follow them (they're in the `Coop.FOLLOW_GROUP` group). Winning, getting caught
+and Play again happen on both phones together, and in co-op the item wheel and settings
+don't pause the game. A one-time change, like picking up a book, goes through
+`Coop.shared(node, method)`: alone it just calls the method; in co-op the host decides
+and it happens once on both phones. To share a new thing, like a chest, put it in the
+`Coop.SHARED_GROUP` group and call `Coop.shared(self, &"open")` where it would have
+called `open()` itself. It must sit in `main.tscn`, so it has the same path on both
+phones.
+
 `tools/coop_test.sh` (run by `tools/test.sh`) starts two copies of the game on one
 computer and checks that they find each other, connect, refuse a different version,
-see each other's heroes walk, and notice leaving. `tests/coop_screenshots.gd` records
+see each other's heroes walk, share guards and books, end and restart together, and
+notice leaving. `tests/coop_screenshots.gd` records
 the co-op screenshots (run it under `xvfb-run`, like the settings ones).
 
 ## Shipping

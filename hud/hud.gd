@@ -108,7 +108,7 @@ func open_wheel() -> void:
 	show_items()
 	$ActionButtons.hide()
 	wheel.show()
-	get_tree().paused = true
+	get_tree().paused = not Coop.in_session()      # your friend keeps playing in co-op
 
 
 func close_wheel() -> void:
@@ -140,6 +140,8 @@ func show_message(text: String) -> void:
 
 
 func _on_play_again_pressed() -> void:
+	if Coop.play_again():
+		return                  # in co-op the host starts it again on both phones
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
@@ -155,10 +157,11 @@ func open_settings() -> void:
 		return
 	$UpdateNotice.hide()
 	_paused_before_settings = get_tree().paused
-	get_tree().paused = true
+	get_tree().paused = _paused_before_settings or not Coop.in_session()
 	for control in [$Joystick, $ActionButtons, $WheelButtonSpot]:
 		control.hide()
 	_show_update_state()
+	$Settings/Panel/Box/PlayTogether.text = "Playing together" if Coop.in_session() else "Play together"
 	$Settings.show()
 	var get_update: Button = $Settings/Panel/Box/GetUpdate
 	(get_update if get_update.visible else $Settings/Panel/Box/CheckUpdates).grab_focus()
@@ -171,6 +174,11 @@ func close_settings() -> void:
 		$Joystick.show()
 		$WheelButtonSpot.show()
 		$ActionButtons.visible = not wheel.visible
+
+
+func _on_play_together_pressed() -> void:
+	close_settings()
+	Coop.open_menu()
 
 
 func _on_check_updates_pressed() -> void:
