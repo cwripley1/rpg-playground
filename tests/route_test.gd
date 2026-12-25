@@ -24,36 +24,37 @@ func run() -> void:
 	await new_level()
 
 	await test_shrine_needs_every_gem()
+	await test_sword_is_needed_for_gale_cliffs()
 
 	# Stone Grove: the books bring out the sword; the sword cuts the bush to the Stone gem.
 	await collect_books("StoneGrove")
-	await go_to(chest("StoneGroveItem"))
+	await open_chest("StoneGroveItem")
 	check(Progress.has_item(&"sword"), "Stone Grove's chest gives the sword")
 	await clear("StoneGroveShrub")
-	await go_to(chest("StoneGroveGem"))
+	await open_chest("StoneGroveGem")
 	check(Progress.has_gem(&"stone"), "the Stone gem is behind the bush")
 
 	# Gale Cliffs: cut the bush on the path, then the boots jump the hole to the Gale gem.
 	await clear("Shrub")
 	await collect_books("GaleCliffs")
-	await go_to(chest("GaleCliffsItem"))
+	await open_chest("GaleCliffsItem")
 	check(Progress.has_item(&"boots"), "Gale Cliffs' chest gives the jump boots")
-	await go_to(chest("GaleCliffsGem"))
+	await open_chest("GaleCliffsGem")
 	check(Progress.has_gem(&"gale"), "the Gale gem is over a hole")
 
 	# Tide Lake: jump the hole on the path; the flippers swim to the Tide gem.
 	await collect_books("TideLake")
-	await go_to(chest("TideLakeItem"))
+	await open_chest("TideLakeItem")
 	check(Progress.has_item(&"flippers"), "Tide Lake's chest gives the flippers")
-	await go_to(chest("TideLakeGem"))
+	await open_chest("TideLakeGem")
 	check(Progress.has_gem(&"tide"), "the Tide gem is across deep water")
 
 	# Ember Caves: swim in; a bomb breaks the rock to the Ember gem.
 	await collect_books("EmberCaves")
-	await go_to(chest("EmberCavesItem"))
+	await open_chest("EmberCavesItem")
 	check(Progress.has_item(&"bombs"), "Ember Caves' chest gives the bombs")
 	await clear("EmberCavesRock")
-	await go_to(chest("EmberCavesGem"))
+	await open_chest("EmberCavesGem")
 	check(Progress.has_gem(&"ember"), "the Ember gem is behind cracked rock")
 	check(Progress.has_all_gems(), "the hero has all four Spirit Gems")
 
@@ -92,8 +93,37 @@ func test_shrine_needs_every_gem() -> void:
 	await frames(4)
 
 
+## A new game starts with nothing, and the bush on the path north is the only way into
+## Gale Cliffs: without the sword there's no way there, and walking into it doesn't pass.
+func test_sword_is_needed_for_gale_cliffs() -> void:
+	check(Progress.items.is_empty() and Progress.gems.is_empty(), "a new game starts with no items")
+	var grid := walk_grid()          # the bush is solid until it's cut
+	var gale_books: Array = main.get_node("Books/GaleCliffs").get_children()
+	var cut_off := true
+	for book: Node2D in gale_books:
+		if not grid.get_id_path(map_cell(player.position), map_cell(book.position)).is_empty():
+			cut_off = false
+	check(cut_off, "there's no way around the bush into Gale Cliffs")
+	var bush: Node2D = main.get_node("Blockers/Shrub")
+	var start := player.position
+	await go_to(bush.position + Vector2(0, 16))
+	await hold(Vector2.UP, 40)
+	check(player.position.y > bush.position.y + 8, "the bush stops the hero without the sword")
+	await press_key(KEY_J)
+	await frames(25)
+	check(is_instance_valid(bush), "without the sword the bush can't be cut")
+	await go_to(start)
+
+
 func chest(chest_name: String) -> Vector2:
 	return main.get_node("Chests/" + chest_name).position
+
+
+## Walks to a chest and opens it with the action button (E).
+func open_chest(chest_name: String) -> void:
+	await go_to(chest(chest_name))
+	await press_key(KEY_E)
+	await frames(3)
 
 
 func collect_books(area: String) -> void:
