@@ -251,10 +251,17 @@ func test_map() -> void:
 	check(map.still_blocks(hole) == not Progress.has_item(&"boots") and map.still_blocks(shrub) == not Progress.is_cleared(&"Shrub"),
 		"a blocker shows as in the way until it's cleared or the hero has its item")
 	var start_point: Vector2 = map.hero_point()
-	await tap(map.get_global_rect().get_center() * root.get_final_transform().get_scale())
+	var books_left: int = map.remaining_books().size()
+	var books_in_level := 0
+	for group in current_scene.get_node("Books").get_children():
+		for book in group.get_children():
+			if not Progress.has_book(book.id()):
+				books_in_level += 1
+	check(books_left > 0 and books_left == books_in_level, "the map shows a book for each book still to find")
+	await tap(root.get_final_transform() * (map.map_rect.position + Vector2(2, 2)))
 	await frames(3)
 	check(not paused and not map.visible and hud.get_node("Joystick").visible and button.visible,
-		"tapping the map closes it and goes back to the game")
+		"tapping outside the areas closes the map and goes back to the game")
 
 	player.position += Vector2(48, 0)
 	press(KEY_M, true)
@@ -267,14 +274,98 @@ func test_map() -> void:
 	press(KEY_TAB, false)
 	await frames(2)
 	check(not hud.wheel.visible, "the item wheel stays shut while the map is open")
+	await test_area_map(map)
+	await press_escape()
+	check(not paused and not map.visible, "Escape closes the map")
+	player.position -= Vector2(48, 0)
+
+
+## Tapping an area on the map opens its own map, which pinches, drags and goes back.
+func test_area_map(map: Control) -> void:
+	var grove: Rect2 = map.area_world_rect("StoneGrove")
+	await tap(root.get_final_transform() * map.to_map(grove.get_center()))
+	await frames(2)
+	check(map.area == "StoneGrove" and map.get_node("Back").visible and map.view_scale == map.fit_scale,
+		"tapping an area opens its own map, fitted to the screen")
+	var middle: Vector2 = map.view_rect().get_center()
+	var to_window := func(p: Vector2) -> Vector2: return root.get_final_transform() * p
+	# Two fingers move apart, then back together.
+	touch_at(to_window.call(middle - Vector2(20, 0)), true, 0)
+	touch_at(to_window.call(middle + Vector2(20, 0)), true, 1)
+	await frames(2)
+	for step in 4:
+		drag_to(to_window.call(middle + Vector2(20 + 10 * (step + 1), 0)), 1, Vector2(10, 0) * root.get_final_transform().get_scale())
+		await frames(1)
+	var zoomed_in: float = map.view_scale
+	check(zoomed_in > map.fit_scale * 1.5, "spreading two fingers zooms the area map in")
+	for step in 4:
+		drag_to(to_window.call(middle + Vector2(60 - 10 * (step + 1), 0)), 1, Vector2(-10, 0) * root.get_final_transform().get_scale())
+		await frames(1)
+	check(map.view_scale < zoomed_in, "pinching two fingers together zooms back out")
+	touch_at(to_window.call(middle + Vector2(20, 0)), false, 1)
+	touch_at(to_window.call(middle - Vector2(20, 0)), false, 0)
+	await frames(2)
+	# One finger drags the map along.
+	var before: Vector2 = map.view_center
+	touch_at(to_window.call(middle), true, 0)
+	await frames(1)
+	drag_to(to_window.call(middle - Vector2(30, 0)), 0, Vector2(-30, 0) * root.get_final_transform().get_scale())
+	await frames(1)
+	touch_at(to_window.call(middle - Vector2(30, 0)), false, 0)
+	await frames(2)
+	check(map.view_center.x > before.x and map.area == "StoneGrove", "dragging one finger moves the area map")
+	# A computer's mouse wheel zooms too.
+	var scale_before: float = map.view_scale
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.position = to_window.call(middle)
+	Input.parse_input_event(wheel)
+	await frames(2)
+	check(map.view_scale > scale_before, "the mouse wheel zooms the area map in")
+	# A found book leaves the map.
+	var grove_books: Array = map.remaining_books("StoneGrove")
+	var book: Node = grove_books[0]
+	Progress.collect_book(book.id())
+	check(map.remaining_books("StoneGrove").size() == grove_books.size() - 1, "a found book's icon leaves the map")
+	Progress.books.erase(book.id())
+	Progress.save_game()
+	await press_escape()
+	check(map.visible and map.area == "" and not map.get_node("Back").visible, "Escape on an area map goes back to the whole map")
+	await tap(root.get_final_transform() * map.to_map(grove.get_center()))
+	await frames(2)
+	await tap_button_control(map.get_node("Back"))
+	check(map.visible and map.area == "", "the Back button goes back to the whole map")
+
+
+func press_escape() -> void:
 	for down in [true, false]:
 		var escape := InputEventKey.new()
 		escape.keycode = KEY_ESCAPE       # ui_cancel listens for the key, not its place
 		escape.pressed = down
 		Input.parse_input_event(escape)
 		await frames(2)
-	check(not paused and not map.visible, "Escape closes the map")
-	player.position -= Vector2(48, 0)
+
+
+func tap_button_control(control: Control) -> void:
+	await tap(screen_center(control))
+	await frames(2)
+
+
+func touch_at(at: Vector2, down: bool, index: int) -> void:
+	var event := InputEventScreenTouch.new()
+	event.position = at
+	event.pressed = down
+	event.index = index
+	Input.parse_input_event(event)
+
+
+func drag_to(at: Vector2, index: int, relative: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.position = at
+	event.relative = relative
+	event.index = index
+	Input.parse_input_event(event)
 
 
 ## The download itself needs the network, so this hands the updater a made-up

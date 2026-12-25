@@ -12,8 +12,10 @@ The round buttons on the right swing the sword (J or Space) and use the active i
 The button on the left opens the item wheel (Tab or I), which pauses the game: tap an
 item to make it active. Items you haven't found yet show as empty slots.
 The map button under the settings cog (or M) pauses the game and shows the whole map, with a
-blinking red dot where the hero is, each area's gem once it's found, and a red X on each blocker
-still in the way. Tap anywhere (or M, Escape) to go back.
+blinking red dot where the hero is, a small book for each book still to find, each area's gem once
+it's found, and a red X on each blocker still in the way. Tap an area to open its own map, drawn
+with the real tiles: pinch (or use the mouse wheel) to zoom in and out, drag to move around, and
+press Back (or Escape) for the whole map. Tap outside the areas (or M) to go back to the game.
 
 ## Open it
 1. Get Godot 4.8 (standard version): https://godotengine.org/download
