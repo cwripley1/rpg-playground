@@ -257,9 +257,9 @@ anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -150.0
-offset_top = 6.0
+offset_top = 26.0
 offset_right = -28.0
-offset_bottom = 22.0
+offset_bottom = 42.0
 theme = SubResource("small")
 theme_override_styles/normal = SubResource("panel")
 theme_override_styles/hover = SubResource("panel")
@@ -331,7 +331,7 @@ text = "Check for updates"
 visible = false
 custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
-text = "Get the update"
+text = "Update now"
 
 [node name="PlayTogether" type="Button" parent="Settings/Panel/Box"]
 custom_minimum_size = Vector2(0, 16)
