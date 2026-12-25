@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Everything drawn on top of the game: hearts, book count, touch stick, the sword and
-## item buttons, the item wheel, the end message, and the settings cog.
+## item buttons, the item wheel, the end message, the settings cog and the map.
 
 const FULL_HEART := 4           # frames in heart.png, from empty (0) to full (4)
 const EMPTY_HEART := 0
@@ -43,11 +43,16 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if Input.is_action_just_pressed("item_wheel") and not $Settings.visible:
+	if Input.is_action_just_pressed("item_wheel") and not $Settings.visible and not $MapScreen.visible:
 		if wheel.visible:
 			close_wheel()
 		else:
 			open_wheel()
+	if $MapScreen.visible:
+		if Input.is_action_just_pressed("map") or Input.is_action_just_pressed("ui_cancel"):
+			close_map()
+	elif Input.is_action_just_pressed("map"):
+		open_map()
 
 
 func show_health(health: int) -> void:
@@ -112,9 +117,11 @@ func _on_wheel_background_input(event: InputEvent) -> void:
 func show_message(text: String) -> void:
 	if wheel.visible:
 		close_wheel()
+	close_map()
 	$Joystick.hide()
 	$ActionButtons.hide()
 	$WheelButtonSpot.hide()
+	$MapButton.hide()
 	$Message/Box/Label.text = text
 	$Message.show()
 	$Message/Box/PlayAgain.grab_focus()    # so Enter works too
@@ -125,6 +132,33 @@ func _on_play_again_pressed() -> void:
 		return                  # in co-op the host starts it again on both phones
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+
+# --- Map ----------------------------------------------------------------------
+
+var _paused_before_map := false
+
+
+## Pauses the game and shows the whole map with the hero's place on it. While playing
+## together the game keeps going, as with the wheel and settings.
+func open_map() -> void:
+	if $MapScreen.visible or $Message.visible or $Settings.visible or wheel.visible:
+		return
+	_paused_before_map = get_tree().paused
+	get_tree().paused = _paused_before_map or not Coop.in_session()   # co-op keeps playing
+	for control in [$Joystick, $ActionButtons, $WheelButtonSpot, $MapButton, $UpdateNotice]:
+		control.hide()
+	$MapScreen.open(get_parent())
+
+
+func close_map() -> void:
+	if not $MapScreen.visible:
+		return
+	$MapScreen.hide()
+	get_tree().paused = _paused_before_map
+	if not $Message.visible:
+		for control in [$Joystick, $ActionButtons, $WheelButtonSpot, $MapButton]:
+			control.show()
 
 
 # --- Settings and updates ---------------------------------------------------
@@ -139,7 +173,7 @@ func open_settings() -> void:
 	$UpdateNotice.hide()
 	_paused_before_settings = get_tree().paused
 	get_tree().paused = _paused_before_settings or not Coop.in_session()
-	for control in [$Joystick, $ActionButtons, $WheelButtonSpot]:
+	for control in [$Joystick, $ActionButtons, $WheelButtonSpot, $MapButton]:
 		control.hide()
 	_show_update_state()
 	$Settings/Panel/Box/PlayTogether.text = "Playing together" if Coop.in_session() else "Play together"
@@ -154,6 +188,7 @@ func close_settings() -> void:
 	if not $Message.visible:
 		$Joystick.show()
 		$WheelButtonSpot.show()
+		$MapButton.show()
 		$ActionButtons.visible = not wheel.visible
 
 

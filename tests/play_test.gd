@@ -23,6 +23,7 @@ func run() -> void:
 	await test_sword_and_item_buttons()
 	await test_item_wheel()
 	await test_settings_and_updates()
+	await test_map()
 	await test_losing_and_restarting()
 	await test_progress_is_saved()
 	await test_blockers()
@@ -205,6 +206,66 @@ func test_settings_and_updates() -> void:
 	ProjectSettings.set_setting("application/config/version", "dev")
 	updates.state = updates.State.NOT_CHECKED
 	updates.checked.emit(updates.state)
+
+
+func test_map() -> void:
+	var hud := current_scene.get_node("HUD")
+	var player := current_scene.get_node("Player")
+	var map = hud.get_node("MapScreen")
+	var button: Control = hud.get_node("MapButton")
+	var rect := button.get_global_rect()
+	var view := button.get_viewport_rect()
+	check(rect.end.x <= view.end.x and rect.position.x > view.size.x * 0.8 and rect.end.y < view.size.y * 0.4
+		and not rect.intersects(hud.get_node("Cog").get_global_rect()), "the map button sits at the top right, under the cog")
+	await tap(screen_center(button))
+	await frames(3)
+	check(paused and map.visible and not hud.get_node("Joystick").visible and not hud.get_node("ActionButtons").visible,
+		"the map button opens the map and pauses the game")
+	var ground: TileMapLayer = current_scene.get_node("Ground")
+	check(map.cells == ground.get_used_rect() and map.map_texture.get_size() == Vector2(ground.get_used_rect().size),
+		"the map is drawn from the level's own tiles, one dot per tile")
+	var image: Image = map.map_texture.get_image()
+	var water := Vector2i(-1, -1)
+	for cell in ground.get_used_cells():
+		if ground.get_cell_atlas_coords(cell) == Vector2i(1, 22):      # deep water
+			water = cell
+			break
+	var blue := image.get_pixelv(water - map.cells.position)
+	check(water.x >= 0 and blue.b > blue.r and blue.b > blue.g, "deep water shows blue on the map")
+	var shrine: Area2D = current_scene.get_node("Areas/Shrine")
+	var half: Vector2 = shrine.get_node("Shape").shape.size / 2
+	var shrine_on_map := Rect2(map.to_map(shrine.position - half), Vector2.ZERO).expand(map.to_map(shrine.position + half))
+	check(map.map_rect.has_point(map.hero_point()) and shrine_on_map.has_point(map.hero_point()),
+		"the hero's marker is on the map, inside the shrine where the hero stands")
+	var hole := current_scene.get_node("Blockers/Hole")
+	var shrub := current_scene.get_node("Blockers/Shrub")
+	check(map.still_blocks(hole) == not Progress.has_item(&"boots") and map.still_blocks(shrub) == not Progress.is_cleared(&"Shrub"),
+		"a blocker shows as in the way until it's cleared or the hero has its item")
+	var start_point: Vector2 = map.hero_point()
+	await tap(map.get_global_rect().get_center() * root.get_final_transform().get_scale())
+	await frames(3)
+	check(not paused and not map.visible and hud.get_node("Joystick").visible and button.visible,
+		"tapping the map closes it and goes back to the game")
+
+	player.position += Vector2(48, 0)
+	press(KEY_M, true)
+	await frames(2)
+	press(KEY_M, false)
+	await frames(2)
+	check(paused and map.visible and map.hero_point().x > start_point.x, "the M key opens the map, and the marker follows the hero")
+	press(KEY_TAB, true)
+	await frames(2)
+	press(KEY_TAB, false)
+	await frames(2)
+	check(not hud.wheel.visible, "the item wheel stays shut while the map is open")
+	for down in [true, false]:
+		var escape := InputEventKey.new()
+		escape.keycode = KEY_ESCAPE       # ui_cancel listens for the key, not its place
+		escape.pressed = down
+		Input.parse_input_event(escape)
+		await frames(2)
+	check(not paused and not map.visible, "Escape closes the map")
+	player.position -= Vector2(48, 0)
 
 
 func test_losing_and_restarting() -> void:
