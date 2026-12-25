@@ -22,6 +22,7 @@ item to make it active. Items you haven't found yet show as empty slots.
 - `book/`: the pickup
 - `hud/`: hearts, count, touch stick, sword and item buttons, item wheel, end message, settings cog
 - `items/`: the item list (`items.gd`) and the bomb
+- `progress/`: what the hero has found (items, Spirit Gems, opened chests, cleared blockers), saved on the phone after every change and kept through Play again
 - `updates/`: asks GitHub for the newest release when the game opens and from settings
 - `world/tileset.tres`: the tiles you paint with
 - `world/map_layout.txt`: the map as a text picture, one character per tile. `tools/build_map.gd` turns it into the map in `main.tscn` (the key is at the top of that script). The shrine is in the middle, Stone Grove to the west, Gale Cliffs to the north, Tide Lake to the east and Ember Caves to the south, as in `LORE.md`
