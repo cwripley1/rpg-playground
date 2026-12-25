@@ -2,16 +2,33 @@ extends CharacterBody2D
 ## The hero. Reads the move actions, walks, and animates.
 
 signal health_changed(health: int)
+signal items_changed            # something was picked up, or the active item changed
+
+const FACING_VECTORS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
+const BOMB := preload("res://items/bomb.tscn")
 
 @export var speed := 80.0       # pixels per second
 @export var max_health := 3
+## What the hero carries at the start. Clear this once chests hand the items out.
+@export var start_items: Array[StringName] = [&"sword", &"boots"]
 
 var health := max_health
 var facing := 2                 # sprite sheet row: 0 up, 1 left, 2 down, 3 right
 var walk_time := 0.0
+var owned: Array[StringName] = []
+var active_item: StringName = &""   # the wheel item the item button uses
+var jump_time := -1.0           # seconds into a jump, or -1 when on the ground
+var swing_time := -1.0          # seconds into a sword swing, or -1
 
 @onready var sprite: Sprite2D = $Sprite
 @onready var safe_timer: Timer = $SafeTimer
+@onready var swing: Sprite2D = $Swing
+@onready var sprite_y := sprite.position.y
+
+
+func _ready() -> void:
+	for id in start_items:
+		give_item(id)
 
 
 func _physics_process(delta: float) -> void:
@@ -20,6 +37,86 @@ func _physics_process(delta: float) -> void:
 	velocity = direction * speed
 	move_and_slide()            # moves us, and slides along walls
 	animate(direction, delta)
+	# The keyboard and the on-screen buttons both press these actions too.
+	if Input.is_action_just_pressed("attack"):
+		swing_sword()
+	if Input.is_action_just_pressed("use_item"):
+		use_item()
+	update_jump(delta)
+	update_swing(delta)
+
+
+## Chests call this. The first wheel item picked up becomes the active one.
+func give_item(id: StringName) -> void:
+	if id in owned:
+		return
+	owned.append(id)
+	if active_item == &"" and id in Items.WHEEL:
+		active_item = id
+	items_changed.emit()
+
+
+func has_item(id: StringName) -> bool:
+	return id in owned
+
+
+func choose_item(id: StringName) -> void:
+	if has_item(id) and id in Items.WHEEL:
+		active_item = id
+		items_changed.emit()
+
+
+func swing_sword() -> void:
+	if not has_item(Items.SWORD) or swing_time >= 0.0:
+		return
+	swing_time = 0.0
+	var forward: Vector2 = FACING_VECTORS[facing]
+	swing.position = Vector2(0, -6) + forward * 12
+	swing.rotation = forward.angle()
+	swing.show()
+	# Anything in the "cuttable" group that the blade reaches gets cut(), like a shrub.
+	for node in get_tree().get_nodes_in_group("cuttable"):
+		if node is Node2D and node.global_position.distance_to(global_position + forward * 12) <= 14:
+			node.cut()
+
+
+func use_item() -> void:
+	match active_item:
+		&"boots":
+			if jump_time < 0.0:
+				jump_time = 0.0
+		&"bombs":
+			var bomb := BOMB.instantiate()
+			bomb.position = position + FACING_VECTORS[facing] * 8
+			get_parent().add_child(bomb)
+		_:
+			pass                # flippers work by themselves in deep water, so there's nothing to press
+
+
+func is_jumping() -> bool:
+	return jump_time >= 0.0
+
+
+func update_jump(delta: float) -> void:
+	if jump_time < 0.0:
+		return
+	jump_time += delta
+	const LENGTH := 0.4         # seconds in the air
+	if jump_time >= LENGTH:
+		jump_time = -1.0
+		sprite.position.y = sprite_y
+	else:
+		sprite.position.y = sprite_y - sin(jump_time / LENGTH * PI) * 10
+
+
+func update_swing(delta: float) -> void:
+	if swing_time < 0.0:
+		return
+	swing_time += delta
+	swing.modulate.a = 1.0 - swing_time / 0.2
+	if swing_time >= 0.2:
+		swing_time = -1.0
+		swing.hide()
 
 
 func animate(direction: Vector2, delta: float) -> void:

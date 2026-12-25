@@ -11,6 +11,9 @@ func _ready() -> void:
 		total += 1
 		book.collected.connect(_on_book_collected)
 	$HUD.show_books(found, total)
+	$HUD.player = $Player
+	$Player.items_changed.connect($HUD.show_items)
+	$HUD.show_items()
 
 
 func _on_book_collected() -> void:

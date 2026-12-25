@@ -6,6 +6,10 @@ made from Liberated Pixel Cup (LPC) art.
 Collect all 5 books. Each touch from a guard costs a heart, and you have 3.
 Move with the on-screen stick, the arrow keys, or WASD.
 
+The round buttons on the right swing the sword (J or Space) and use the active item (K).
+The button on the left opens the item wheel (Tab or I), which pauses the game: tap an
+item to make it active. Items you haven't found yet show as empty slots.
+
 ## Open it
 1. Get Godot 4.8 (standard version): https://godotengine.org/download
 2. Clone or download this repository, then in Godot choose Import and pick `project.godot`.
@@ -16,9 +20,10 @@ Move with the on-screen stick, the arrow keys, or WASD.
 - `player/`: walking, animation, hearts
 - `enemy/`: guards that walk back and forth
 - `book/`: the pickup
-- `hud/`: hearts, count, touch stick, end message
+- `hud/`: hearts, count, touch stick, sword and item buttons, item wheel, end message
+- `items/`: the item list (`items.gd`) and the bomb
 - `world/tileset.tres`: the tiles you paint with
-- `art/`: images, font and music, with credits
+- `art/`: images, font and music, with credits. `art/ui/` is drawn by `tools/make_ui_art.py`
 
 ## Three easy first changes
 1. Click `Player` in `main.tscn` and change Speed in the Inspector.
