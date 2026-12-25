@@ -39,7 +39,10 @@ item to make it active. Items you haven't found yet show as empty slots.
 
 ## Co-op
 
-Two phones on the same Wi-Fi can play together. `net/coop.gd` (the `Coop` autoload)
+Two phones on the same Wi-Fi can play together. On the first phone, tap the cog, then
+**Play together**, then **Host a game**. On the second, tap the cog, **Play together**,
+**Join a game**, and pick the first phone from the list (or type the address the host
+screen shows). The screens are in `net/coop_menu.gd`. `net/coop.gd` (the `Coop` autoload)
 does the connecting: one phone hosts on UDP port 24680 and says "a game is here" on
 the Wi-Fi about once a second on port 24681, and the other phone lists what it hears
 and joins. Typing the host's address also works, for Wi-Fi that hides phones from each

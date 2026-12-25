@@ -283,6 +283,12 @@ func _restart() -> void:
 		get_tree().reload_current_scene()
 
 
+## Opens the Play together screens, from the settings screen.
+func open_menu() -> void:
+	if _level():
+		level.open_menu()
+
+
 ## The level's helper sends this phone's hero about 20 times a second.
 func send_hero(at: Vector2, look: Array) -> void:
 	if in_session():

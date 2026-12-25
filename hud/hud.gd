@@ -142,6 +142,7 @@ func open_settings() -> void:
 	for control in [$Joystick, $ActionButtons, $WheelButtonSpot]:
 		control.hide()
 	_show_update_state()
+	$Settings/Panel/Box/PlayTogether.text = "Playing together" if Coop.in_session() else "Play together"
 	$Settings.show()
 	var get_update: Button = $Settings/Panel/Box/GetUpdate
 	(get_update if get_update.visible else $Settings/Panel/Box/CheckUpdates).grab_focus()
@@ -154,6 +155,11 @@ func close_settings() -> void:
 		$Joystick.show()
 		$WheelButtonSpot.show()
 		$ActionButtons.visible = not wheel.visible
+
+
+func _on_play_together_pressed() -> void:
+	close_settings()
+	Coop.open_menu()
 
 
 func _on_check_updates_pressed() -> void:
