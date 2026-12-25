@@ -51,10 +51,20 @@ hair/messy1/adult/walk.png
   Licenses: CC-BY-SA 3.0,GPL 3.0
   https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles,https://opengameart.org/content/lpc-expanded-hair
 
+hat/cloth/leather_cap/adult/walk.png
+  Authors: Johannes Sjölund (wulax),Matthew Krohn (Makrohn),JaidynReiman
+  Licenses: OGA-BY 3.0,CC-BY-SA 3.0,GPL 3.0
+  https://opengameart.org/content/lpc-medieval-fantasy-character-sprites,https://opengameart.org/content/lpc-expanded-hats-facial-helmets
+
+hat/cloth/leather_cap/feather/adult/walk.png
+  Authors: Johannes Sjölund (wulax),Matthew Krohn (Makrohn),JaidynReiman
+  Licenses: OGA-BY 3.0,CC-BY-SA 3.0,GPL 3.0
+  https://opengameart.org/content/lpc-medieval-fantasy-character-sprites,https://opengameart.org/content/lpc-expanded-hats-facial-helmets
+
 Generator: https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator
 Each part may be used under any one of the licences listed for it. Credit to the
 authors above is required. Changes: the parts were stacked into one walk sheet and
-the hair, cape, pants and boots were recoloured with the generator's own palettes.
+the hair (light brown), cape, pants and boots were recoloured with the generator's own palettes.
 
 
 ui/
