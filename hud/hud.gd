@@ -52,7 +52,9 @@ func _process(_delta: float) -> void:
 		else:
 			open_wheel()
 	if $MapScreen.visible:
-		if Input.is_action_just_pressed("map") or Input.is_action_just_pressed("ui_cancel"):
+		if Input.is_action_just_pressed("ui_cancel") and $MapScreen.area != "":
+			$MapScreen.show_whole_map()     # Escape on an area map goes back to the whole map
+		elif Input.is_action_just_pressed("map") or Input.is_action_just_pressed("ui_cancel"):
 			close_map()
 	elif Input.is_action_just_pressed("map"):
 		open_map()

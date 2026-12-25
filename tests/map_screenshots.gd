@@ -25,6 +25,13 @@ func _initialize() -> void:
 	for i in 6: await process_frame
 	hud.open_map()
 	await shot("map_screen_later")
+	# The Tide Lake map, fitted, then pinched in close.
+	var map = hud.get_node("MapScreen")
+	map.open_area("TideLake")
+	await shot("map_area")
+	map.zoom_at(map.to_screen(current_scene.get_node("Player").position), 2.5)
+	await shot("map_area_zoomed")
+	map.show_whole_map()
 	progress.reset()
 	quit()
 

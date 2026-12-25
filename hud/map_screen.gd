@@ -7,7 +7,11 @@ extends Control
 ## the map shows up by itself. Area names come from the level's Areas, a gem shows next
 ## to each area whose Spirit Gem is found, and a red mark shows on each blocker that is
 ## still in the way (see still_blocks). Any node in the "map_marker" group (a co-op friend's hero, later)
-## gets a blue marker too.
+## gets a blue marker too, and a small book shows for each book still to find.
+##
+## Tapping an area opens its own map, drawn with the real tiles, which can be pinched
+## (or mouse-wheeled) to zoom in and out and dragged to move around. Back returns to
+## the whole map.
 
 const AREA_NAMES := {
 	"Shrine": "Shrine", "StoneGrove": "Stone Grove", "GaleCliffs": "Gale Cliffs",
@@ -23,6 +27,9 @@ const MARKER_COLOR := Color(0.3, 0.6, 1.0)
 const BLOCKER_COLOR := Color(0.85, 0.15, 0.15)
 const INK := Color(0.08, 0.11, 0.11)
 const PAPER := Color(0.91, 0.89, 0.83)
+const BOOK := preload("res://art/book.png")
+const MAX_ZOOM := 2.0           # screen pixels per world pixel, zoomed all the way in
+const WHEEL_STEP := 1.25        # how much one mouse wheel notch zooms
 
 signal closed
 
@@ -35,17 +42,35 @@ var _colors := {}               # [layer, source, atlas] -> the tile's color
 var _images := {}               # source id -> its texture's image
 var _time := 0.0
 
+# The area map: "" while the whole map shows, else the area's name, like "TideLake".
+var area := ""
+var view_center := Vector2.ZERO # the place in the world at the middle of the area map
+var view_scale := 1.0           # screen pixels per world pixel on the area map
+var fit_scale := 1.0            # the scale that fits the whole area in view
+var _touches := {}              # finger index -> where it is, for dragging and pinching
+var _back: Button
+
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	gui_input.connect(_on_gui_input)
 	resized.connect(queue_redraw)
+	_back = Button.new()
+	_back.name = "Back"
+	_back.text = "< Whole map"
+	_back.position = Vector2(4, 3)
+	_back.custom_minimum_size = Vector2(0, 14)
+	_back.hide()
+	_back.pressed.connect(show_whole_map)
+	add_child(_back)
 
 
 func open(for_level: Node2D) -> void:
 	level = for_level
 	build()
+	layout_whole_map()
 	_time = 0.0
+	show_whole_map()
 	show()
 	queue_redraw()
 
@@ -133,29 +158,150 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-func _draw() -> void:
-	if not level or not map_texture:
-		return
-	var font := get_theme_font("font", "Label")
-	var font_size := get_theme_font_size("font_size", "Label")
-	draw_rect(Rect2(Vector2.ZERO, size), INK)
-	# The biggest whole number of screen pixels per tile that fits.
+## Sets map_rect: the biggest whole number of screen pixels per tile that fits.
+func layout_whole_map() -> void:
 	var room := size - Vector2(16, TOP + BOTTOM)
 	var scale_by: float = max(1.0, floor(min(room.x / cells.size.x, room.y / cells.size.y)))
 	var map_size := Vector2(cells.size) * scale_by
 	map_rect = Rect2(Vector2((size.x - map_size.x) / 2, TOP + (room.y - map_size.y) / 2), map_size)
-	draw_rect(map_rect.grow(1), PAPER, false, 1.0)
-	draw_texture_rect(map_texture, map_rect, false)
 
-	# Area names, and the gem of each area once it is found.
+
+# --- The area map -------------------------------------------------------------
+
+## The screen box that the area map is drawn in.
+func view_rect() -> Rect2:
+	return Rect2(Vector2(8, TOP), size - Vector2(16, TOP + BOTTOM))
+
+
+## An area's box in the world, from its zone in the level's Areas.
+func area_world_rect(area_name: String) -> Rect2:
+	var zone := level.get_node_or_null("Areas/" + area_name) as Node2D
+	var shape := zone.get_node_or_null("Shape") as CollisionShape2D if zone else null
+	if not shape or not shape.shape is RectangleShape2D:
+		return Rect2()
+	var half: Vector2 = shape.shape.size / 2
+	return Rect2(zone.position - half, half * 2)
+
+
+## The area under a point on the whole map, or "".
+func area_at(point: Vector2) -> String:
 	var areas := level.get_node_or_null("Areas")
 	if areas:
 		for zone in areas.get_children():
-			var shape := zone.get_node_or_null("Shape") as CollisionShape2D
-			if not shape or not shape.shape is RectangleShape2D:
+			var box := area_world_rect(zone.name)
+			if box.has_area() and Rect2(to_map(box.position), Vector2.ZERO).expand(to_map(box.end)).has_point(point):
+				return zone.name
+	return ""
+
+
+func open_area(area_name: String) -> void:
+	var box := area_world_rect(area_name)
+	if not box.has_area():
+		return
+	area = area_name
+	_touches.clear()
+	var view := view_rect()
+	fit_scale = min(view.size.x / box.size.x, view.size.y / box.size.y)
+	view_scale = fit_scale
+	view_center = box.get_center()
+	_keep_in_bounds()
+	_back.show()
+	queue_redraw()
+
+
+func show_whole_map() -> void:
+	area = ""
+	_touches.clear()
+	if _back:
+		_back.hide()
+	queue_redraw()
+
+
+func min_zoom() -> float:
+	return fit_scale * 0.5
+
+
+## Zooms the area map by factor, keeping the place under the screen point still.
+func zoom_at(point: Vector2, factor: float) -> void:
+	var world := screen_to_world(point)
+	view_scale = clamp(view_scale * factor, min_zoom(), max(MAX_ZOOM, fit_scale))
+	view_center = world - (point - view_rect().get_center()) / view_scale
+	_keep_in_bounds()
+	queue_redraw()
+
+
+## Moves the area map with a finger or the mouse, by a distance on the screen.
+func pan(by: Vector2) -> void:
+	view_center -= by / view_scale
+	_keep_in_bounds()
+	queue_redraw()
+
+
+## Keeps the area map from showing past the edges of the level where it can.
+func _keep_in_bounds() -> void:
+	var world := Rect2(Vector2(cells.position) * tile, Vector2(cells.size) * tile)
+	var half := view_rect().size / 2 / view_scale
+	for axis in 2:
+		if world.size[axis] > half[axis] * 2:
+			view_center[axis] = clamp(view_center[axis], world.position[axis] + half[axis], world.end[axis] - half[axis])
+		else:
+			view_center[axis] = world.get_center()[axis]
+
+
+func screen_to_world(point: Vector2) -> Vector2:
+	return view_center + (point - view_rect().get_center()) / view_scale
+
+
+## Where a place in the world shows on the screen, on whichever map is open.
+func to_screen(world: Vector2) -> Vector2:
+	if area == "":
+		return to_map(world)
+	return view_rect().get_center() + (world - view_center) * view_scale
+
+
+# --- Drawing ------------------------------------------------------------------
+
+func _draw() -> void:
+	if not level or not map_texture:
+		return
+	draw_rect(Rect2(Vector2.ZERO, size), INK)
+	if area == "":
+		_draw_whole_map()
+	else:
+		_draw_area_map()
+	_draw_things()
+	if area == "":
+		_draw_area_names()
+	else:
+		# Cover whatever the zoomed map drew past its box, then frame it.
+		var view := view_rect()
+		draw_rect(Rect2(0, 0, size.x, view.position.y), INK)
+		draw_rect(Rect2(0, view.end.y, size.x, size.y - view.end.y), INK)
+		draw_rect(Rect2(0, 0, view.position.x, size.y), INK)
+		draw_rect(Rect2(view.end.x, 0, size.x - view.end.x, size.y), INK)
+		draw_rect(view.grow(1), PAPER, false, 1.0)
+	_draw_hero()
+	_draw_titles()
+
+
+func _draw_whole_map() -> void:
+	layout_whole_map()
+	draw_rect(map_rect.grow(1), PAPER, false, 1.0)
+	draw_texture_rect(map_texture, map_rect, false)
+
+
+## Area names, and the gem of each area once it is found, over everything else.
+func _draw_area_names() -> void:
+	var font := get_theme_font("font", "Label")
+	var font_size := get_theme_font_size("font_size", "Label")
+	var areas := level.get_node_or_null("Areas")
+	if areas:
+		for zone in areas.get_children():
+			var box := area_world_rect(zone.name)
+			if not box.has_area():
 				continue
-			var top := to_map(zone.position - shape.shape.size / 2)
-			var center := Vector2(to_map(zone.position).x, top.y + 8)    # near the area's top
+			var top := to_map(box.position)
+			var center := Vector2(to_map(box.get_center()).x, top.y + 8)    # near the area's top
 			var title: String = AREA_NAMES.get(String(zone.name), String(zone.name).capitalize())
 			var width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 			var gem: StringName = AREA_GEMS.get(String(zone.name), &"")
@@ -168,38 +314,131 @@ func _draw() -> void:
 				var icon: Texture2D = load("res://art/ui/gem_%s.png" % (gem if found else &"empty"))
 				draw_texture(icon, Vector2(left + width + 2, center.y - 6))
 
-	# A red mark on each blocker that is still in the way.
+
+## The area map, drawn tile by tile with the level's own tile pictures, then the chests
+## and blockers with their own pictures.
+func _draw_area_map() -> void:
+	var view := view_rect()
+	var top_left := screen_to_world(view.position)
+	var bottom_right := screen_to_world(view.end)
+	for layer_name in ["Ground", "Obstacles"]:
+		var layer := level.get_node_or_null(layer_name) as TileMapLayer
+		if not layer:
+			continue
+		var from := Vector2i((top_left / tile).floor()) - Vector2i.ONE
+		var to := Vector2i((bottom_right / tile).ceil()) + Vector2i.ONE
+		for y in range(from.y, to.y + 1):
+			for x in range(from.x, to.x + 1):
+				var cell := Vector2i(x, y)
+				var source_id := layer.get_cell_source_id(cell)
+				if source_id < 0:
+					continue
+				var source := layer.tile_set.get_source(source_id) as TileSetAtlasSource
+				if not source:
+					continue
+				var corner := to_screen(Vector2(cell) * tile).floor()
+				var far := to_screen(Vector2(cell + Vector2i.ONE) * tile).floor()
+				draw_texture_rect_region(source.texture, Rect2(corner, far - corner),
+						source.get_tile_texture_region(layer.get_cell_atlas_coords(cell)))
+	for group in ["Chests", "Blockers"]:
+		var parent := level.get_node_or_null(group)
+		if parent:
+			for thing in parent.get_children():
+				if thing is Node2D and thing.visible and not thing.is_queued_for_deletion():
+					_draw_sprite_of(thing)
+
+
+## Draws a node's "Sprite" child at its place on the area map.
+func _draw_sprite_of(thing: Node2D) -> void:
+	var sprite := thing.get_node_or_null("Sprite") as Sprite2D
+	if not sprite or not sprite.texture or not sprite.visible:
+		return
+	var region := Rect2(Vector2.ZERO, sprite.texture.get_size())
+	if sprite.region_enabled:
+		region = sprite.region_rect
+	if sprite.hframes > 1 or sprite.vframes > 1:
+		var frame_size := region.size / Vector2(sprite.hframes, sprite.vframes)
+		region = Rect2(region.position + frame_size * Vector2(sprite.frame_coords), frame_size)
+	var at := to_screen(thing.global_position + sprite.position * thing.scale)
+	var draw_size := region.size * sprite.scale.abs() * thing.scale.abs() * view_scale
+	var corner := at - draw_size / 2 if sprite.centered else at
+	draw_texture_rect_region(sprite.texture, Rect2(corner, draw_size), region, sprite.modulate)
+
+
+## Books still to find, blockers still in the way and other heroes.
+func _draw_things() -> void:
+	var zoomed := area != ""
+	for book in remaining_books():
+		var icon_size: Vector2 = Vector2(5, 5) if not zoomed else BOOK.get_size() * max(view_scale, 0.8)
+		draw_texture_rect(BOOK, Rect2(to_screen(book.global_position) - icon_size / 2, icon_size), false)
+
 	var blockers := level.get_node_or_null("Blockers")
 	if blockers:
 		for blocker in blockers.get_children():
 			if blocker is Node2D and still_blocks(blocker):
-				var at := to_map(blocker.position)
-				draw_line(at + Vector2(-2, -2), at + Vector2(2, 2), BLOCKER_COLOR, 1.5)
-				draw_line(at + Vector2(2, -2), at + Vector2(-2, 2), BLOCKER_COLOR, 1.5)
+				var at := to_screen(blocker.position)
+				var arm := 2.0 if not zoomed else 3.0
+				draw_line(at + Vector2(-arm, -arm), at + Vector2(arm, arm), BLOCKER_COLOR, 1.5)
+				draw_line(at + Vector2(arm, -arm), at + Vector2(-arm, arm), BLOCKER_COLOR, 1.5)
 
 	# Other heroes, like a co-op friend, once something puts them in the group.
 	for marker in get_tree().get_nodes_in_group("map_marker"):
 		if marker is Node2D and marker.is_inside_tree():
-			var at := to_map(marker.global_position)
+			var at := to_screen(marker.global_position)
 			draw_circle(at, 3.0, INK)
 			draw_circle(at, 2.0, MARKER_COLOR)
 
-	# The hero: a dot with a ring that pulses, so it's easy to spot.
+
+
+## The hero: a dot with a ring that pulses, so it's easy to spot. Drawn last.
+func _draw_hero() -> void:
+	var zoomed := area != ""
 	var player := level.get_node_or_null("Player") as Node2D
 	if player:
-		var at := to_map(player.position)
+		var at := to_screen(player.position)
 		var pulse := fposmod(_time, 1.0)
-		draw_arc(at, 3.0 + pulse * 5.0, 0, TAU, 20, Color(HERO_COLOR, 1.0 - pulse), 1.0)
-		draw_circle(at, 3.5, INK)
-		draw_circle(at, 2.5, HERO_COLOR if fposmod(_time, 0.8) < 0.6 else PAPER)
+		var grow := 1.0 if not zoomed else 1.5
+		draw_arc(at, (3.0 + pulse * 5.0) * grow, 0, TAU, 20, Color(HERO_COLOR, 1.0 - pulse), 1.0)
+		draw_circle(at, 3.5 * grow, INK)
+		draw_circle(at, 2.5 * grow, HERO_COLOR if fposmod(_time, 0.8) < 0.6 else PAPER)
 
-	var where := ""
-	if level.has_method("current_area"):
-		where = AREA_NAMES.get(level.current_area(), "")
-	var heading := "Map: you are in %s" % where if where else "Map"
+
+func _draw_titles() -> void:
+	var font := get_theme_font("font", "Label")
+	var font_size := get_theme_font_size("font_size", "Label")
+	var heading := "Map"
+	var hint := "Tap an area for a closer look. Tap outside to close."
+	if area == "":
+		var where := ""
+		if level.has_method("current_area"):
+			where = AREA_NAMES.get(level.current_area(), "")
+		if where:
+			heading = "Map: you are in %s" % where
+	else:
+		var left := remaining_books(area).size()
+		heading = "%s: %s" % [AREA_NAMES.get(area, area),
+				"no books left" if left == 0 else "1 book left" if left == 1 else "%d books left" % left]
+		hint = "Pinch to zoom. Drag to move."
 	draw_string(font, Vector2(0, 13), heading, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, PAPER)
-	draw_string(font, Vector2(0, size.y - 4), "Tap to close", HORIZONTAL_ALIGNMENT_CENTER, size.x,
+	draw_string(font, Vector2(0, size.y - 4), hint, HORIZONTAL_ALIGNMENT_CENTER, size.x,
 			font_size, Color(PAPER, 0.7))
+
+
+## The books not picked up yet, in one area or in all of them.
+func remaining_books(in_area := "") -> Array[Node2D]:
+	var out: Array[Node2D] = []
+	var books := level.get_node_or_null("Books")
+	if not books:
+		return out
+	var groups: Array = books.get_children()
+	for group in groups:
+		if in_area and group.name != in_area:
+			continue
+		for book in group.get_children():
+			if book is Node2D and not book.is_queued_for_deletion() \
+					and not (book.has_method("id") and Progress.has_book(book.id())):
+				out.append(book)
+	return out
 
 
 ## A blocker is in the way until it's cut or broken, or for a hole or deep water,
@@ -217,10 +456,55 @@ func still_blocks(blocker: Node) -> bool:
 
 ## Where the hero is drawn now, for the tests.
 func hero_point() -> Vector2:
-	return to_map(level.get_node("Player").position)
+	return to_screen(level.get_node("Player").position)
 
+
+# --- Input --------------------------------------------------------------------
 
 func _on_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
+	if area == "":
+		# The whole map: a tap on an area opens its map, a tap anywhere else closes.
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			accept_event()
+			var hit := area_at(event.position)
+			if hit:
+				open_area(hit)
+			else:
+				closed.emit()
+		return
+	# The area map: one finger drags, two fingers pinch.
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_touches[event.index] = event.position
+		else:
+			_touches.erase(event.index)
 		accept_event()
-		closed.emit()
+	elif event is InputEventScreenDrag:
+		accept_event()
+		if event.index not in _touches:
+			_touches[event.index] = event.position
+		if _touches.size() >= 2:
+			var other: Vector2 = _touches[_touches.keys().filter(func(i): return i != event.index)[0]]
+			var before: float = (_touches[event.index] as Vector2).distance_to(other)
+			var after: float = event.position.distance_to(other)
+			_touches[event.index] = event.position
+			if before > 1.0:
+				zoom_at((event.position + other) / 2, after / before)
+		else:
+			_touches[event.index] = event.position
+			pan(event.relative)
+	elif event is InputEventMagnifyGesture:
+		accept_event()
+		zoom_at(event.position, event.factor)
+	elif event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION and event.pressed:
+		# A real mouse on a computer (a finger's own mouse copies are skipped).
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			accept_event()
+			zoom_at(event.position, WHEEL_STEP)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			accept_event()
+			zoom_at(event.position, 1.0 / WHEEL_STEP)
+	elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION \
+			and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		accept_event()
+		pan(event.relative)
