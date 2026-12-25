@@ -4,6 +4,7 @@ extends CanvasLayer
 
 const FULL_HEART := 4           # frames in heart.png, from empty (0) to full (4)
 const EMPTY_HEART := 0
+const HEART_SPACING := 17       # pixels from one heart to the next
 const WHEEL_RADIUS := 44.0      # how far the item slots sit from the wheel's center
 const SLOT := preload("res://art/ui/slot.png")
 const SLOT_PICKED := preload("res://art/ui/slot_picked.png")
@@ -13,7 +14,11 @@ var player: Node                # set by main.gd
 var slots := {}
 var _note_tween: Tween                 # item id -> its button in the wheel
 
-@onready var hearts := $Hearts.get_children()
+@onready var hearts: Array = $Hearts.get_children()
+@onready var heart_template: Sprite2D = $Hearts/Heart1
+## Where the book count and gem slots sit with 3 hearts. More hearts push them right.
+@onready var _after_hearts := {$BookIcon: $BookIcon.position.x, $BookCount: $BookCount.position.x,
+		$Gems: $Gems.position.x}
 @onready var wheel: ColorRect = $ItemWheel
 
 
@@ -61,9 +66,24 @@ func _process(_delta: float) -> void:
 		open_map()
 
 
-func show_health(health: int) -> void:
+## Shows `health` full hearts out of `most`. A heart added by a new gem pops in.
+func show_health(health: int, most: int) -> void:
+	while hearts.size() < most:
+		var heart: Sprite2D = heart_template.duplicate()
+		heart.name = "Heart%d" % (hearts.size() + 1)
+		heart.position = Vector2(hearts.size() * HEART_SPACING, 0)
+		$Hearts.add_child(heart)
+		hearts.append(heart)
+		heart.scale = Vector2(1.8, 1.8)
+		create_tween().tween_property(heart, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK)
+	while hearts.size() > most and hearts.size() > 1:
+		hearts.pop_back().free()        # a new game, with fewer gems
 	for i in hearts.size():
 		hearts[i].frame = FULL_HEART if i < health else EMPTY_HEART
+	var shift := (hearts.size() - 3) * HEART_SPACING
+	for node: Node2D in [$BookIcon, $Gems]:
+		node.position.x = _after_hearts[node] + shift
+	$BookCount.position.x = _after_hearts[$BookCount] + shift
 
 
 ## A short note across the top, like "You found the sword!". It fades by itself.

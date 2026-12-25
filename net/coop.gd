@@ -358,6 +358,49 @@ func _followed(places: Array) -> void:
 		level.on_followed(places)
 
 
+# --- Guards' strikes --------------------------------------------------------
+
+## The host's guard started a strike: the joiner hears it growl too.
+func enemy_growl(enemy: Node) -> void:
+	if in_session() and multiplayer.is_server() and _level():
+		_enemy_growl.rpc_id(friend_id, String(level.main.get_path_to(enemy)))
+
+
+@rpc("authority", "reliable")
+func _enemy_growl(path: String) -> void:
+	var enemy := _guard(path)
+	if enemy:
+		enemy.growl()
+
+
+## The host's guard landed a strike. on_friend means it hit the joiner's hero, so the
+## joiner loses the heart; otherwise it hit the host's hero, and the joiner only sees it.
+func enemy_hit(enemy: Node, on_friend: bool) -> void:
+	if in_session() and multiplayer.is_server() and _level():
+		_enemy_hit.rpc_id(friend_id, String(level.main.get_path_to(enemy)), on_friend)
+
+
+@rpc("authority", "reliable")
+func _enemy_hit(path: String, on_you: bool) -> void:
+	var enemy := _guard(path)
+	if not enemy:
+		return
+	var hero: Node2D = level.player if on_you else level.friend
+	if is_instance_valid(hero):
+		enemy.show_strike(hero)
+	if on_you:
+		level.player.hurt()
+
+
+func _guard(path: String) -> Node:
+	if not _level():
+		return null
+	var node: Node = level.main.get_node_or_null(NodePath(path))
+	if node and node.is_in_group(FOLLOW_GROUP) and node.has_method("show_strike"):
+		return node
+	return null
+
+
 ## The level calls this as the game ends. In co-op it tells the other phone too.
 ## Returns false if the game already ended, so it isn't ended twice.
 func end_game(friend_text: String) -> bool:

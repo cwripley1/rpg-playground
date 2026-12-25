@@ -1,7 +1,8 @@
 extends SceneTree
 ## Plays the whole game from a new save to the win, in the order LORE.md tells it, with
 ## pretend key presses: Stone Grove, Gale Cliffs, Tide Lake, Ember Caves, then the shrine.
-## The guards are taken away, so this checks the route itself, not dodging.
+## It starts by taking one guard's strike, then the guards are taken away, so the rest
+## checks the route itself, not dodging. Each gem must add a heart and fill them all.
 ## Run it with: godot --headless --fixed-fps 60 --path . --script tests/route_test.gd
 ## (--fixed-fps lets it run faster than real time.)
 
@@ -21,7 +22,8 @@ func run() -> void:
 	Progress = root.get_node("Progress")
 	Progress.save_path = "user://route_test_save.json"
 	Progress.reset()
-	await new_level()
+	await new_level(true)
+	await test_a_guard_strikes()
 
 	await test_shrine_needs_every_gem()
 	await test_sword_is_needed_for_gale_cliffs()
@@ -33,6 +35,7 @@ func run() -> void:
 	await clear("StoneGroveShrub")
 	await open_chest("StoneGroveGem")
 	check(Progress.has_gem(&"stone"), "the Stone gem is behind the bush")
+	check_hearts(4)
 
 	# Gale Cliffs: cut the bush on the path, then the boots jump the hole to the Gale gem.
 	await clear("Shrub")
@@ -41,6 +44,7 @@ func run() -> void:
 	check(Progress.has_item(&"boots"), "Gale Cliffs' chest gives the jump boots")
 	await open_chest("GaleCliffsGem")
 	check(Progress.has_gem(&"gale"), "the Gale gem is over a hole")
+	check_hearts(5)
 
 	# Tide Lake: jump the hole on the path; the flippers swim to the Tide gem.
 	await collect_books("TideLake")
@@ -48,6 +52,7 @@ func run() -> void:
 	check(Progress.has_item(&"flippers"), "Tide Lake's chest gives the flippers")
 	await open_chest("TideLakeGem")
 	check(Progress.has_gem(&"tide"), "the Tide gem is across deep water")
+	check_hearts(6)
 
 	# Ember Caves: swim in; a bomb breaks the rock to the Ember gem.
 	await collect_books("EmberCaves")
@@ -56,6 +61,7 @@ func run() -> void:
 	await clear("EmberCavesRock")
 	await open_chest("EmberCavesGem")
 	check(Progress.has_gem(&"ember"), "the Ember gem is behind cracked rock")
+	check_hearts(7)
 	check(Progress.has_all_gems(), "the hero has all four Spirit Gems")
 
 	# The shrine: a bomb opens its cracked wall, and the four gems light it.
@@ -70,14 +76,42 @@ func run() -> void:
 	quit(1 if failures > 0 else 0)
 
 
-func new_level() -> void:
+func new_level(keep_guards := false) -> void:
 	change_scene_to_file("res://main.tscn")
 	await frames(10)
 	main = current_scene
 	player = main.get_node("Player")
+	if not keep_guards:
+		remove_guards()
+	await frames(2)
+
+
+func remove_guards() -> void:
 	for guard in main.get_node("Enemies").get_children():
 		guard.queue_free()
-	await frames(2)
+
+
+## A guard growls and strikes a hero standing next to it, and the hero loses a heart.
+## Then the guards go, and the hero carries on with two hearts until the first gem.
+func test_a_guard_strikes() -> void:
+	var guard: Node2D = main.get_node("Enemies/Enemy1")
+	guard.speed = 0.0
+	var start := player.position
+	check(player.health == 3 and main.get_node("HUD").hearts.size() == 3, "a new game starts with three hearts")
+	player.position = guard.position + Vector2(-14, 0)
+	await frames(40)                # the growl, then the hit 0.35 s later
+	check(guard.growls == 1 and guard.hits == 1 and player.health == 2, "a guard growls, strikes and takes a heart")
+	player.position = start
+	remove_guards()
+	await frames(4)
+
+
+## After a gem, the hero holds `most` hearts, all full.
+func check_hearts(most: int) -> void:
+	var hud := main.get_node("HUD")
+	check(player.max_health == most and player.health == most and hud.hearts.size() == most
+			and hud.hearts.all(func(h): return h.frame == hud.FULL_HEART),
+			"the gem adds a heart and fills them all: %d of %d" % [player.health, most])
 
 
 ## Walking into the inner shrine without all four gems only shows a note.

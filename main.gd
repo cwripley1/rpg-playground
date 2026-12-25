@@ -28,6 +28,7 @@ func _ready() -> void:
 	$GemStands.needs_gems.connect($HUD.show_note)
 	$GemStands.lit.connect(_on_shrine_lit)
 	$HUD.player = $Player
+	$HUD.show_health($Player.health, $Player.max_health)
 	$Player.items_changed.connect($HUD.show_items)
 	$HUD.show_items()
 	# The camera stops at the edges of the map, however big it is painted.
@@ -85,7 +86,7 @@ func _on_shrine_lit() -> void:
 
 
 func _on_player_health_changed(health: int) -> void:
-	$HUD.show_health(health)
+	$HUD.show_health(health, $Player.max_health)
 	if health <= 0:
 		end_game("The guards caught you!", "The guards caught your friend!")
 

@@ -1,5 +1,5 @@
 All art, the font and the music in this folder (and icon.png), except
-hero_green_cloak.png, hero_slash.png and the ui/ and sfx/ folders, come from the Ninja Adventure asset pack by Pixel-Boy and AAA.
+hero_green_cloak.png, hero_slash.png and the ui/, sfx/ and fx/ folders, come from the Ninja Adventure asset pack by Pixel-Boy and AAA.
 https://pixel-boy.itch.io/ninja-adventure-asset-pack
 Licence: Creative Commons Zero (CC0). Credit is appreciated, not required.
 The files were copied from the author's own Godot project:
@@ -87,4 +87,11 @@ tools/make_ui_art.py. No credit needed.
 sfx/
 ----
 grunt.wav and swish.wav were made for this game from scratch by tools/make_sounds.py.
+growl.wav and hit.wav were made for this game from scratch by tools/make_combat_art.py.
 No credit needed.
+
+
+fx/
+---
+hit_burst.png (the guards' hit explosion) was drawn for this game by
+tools/make_combat_art.py. No credit needed.

@@ -11,11 +11,16 @@ const SWING_FPS := 18.0
 const WALK_FPS := 15.0          # walk frames a second, matched to the speed so feet don't slide
 
 @export var speed := 100.0      # pixels per second
-@export var max_health := 3
+## Hearts at the start. Each Spirit Gem found adds one more, so 7 with all four.
+@export var base_hearts := 3
 ## What the hero carries at the start of a new game. The chests hand out the rest.
 @export var start_items: Array[StringName] = []
 
-var health := max_health
+var health := 0                # set to max_health once the level starts
+## Hearts the hero can hold. It comes from the gems in Progress, so it is saved with them.
+var max_health: int:
+	get: return base_hearts + Progress.gems.size()
+var _gems_seen := 0
 var facing := 2                 # sprite sheet row: 0 up, 1 left, 2 down, 3 right
 var walk_time := 0.0
 ## What the hero carries lives in Progress, so it is saved and lasts through Play again.
@@ -33,14 +38,30 @@ var swing_time := -1.0          # seconds into a sword swing, or -1
 
 
 func _ready() -> void:
-	add_to_group("heroes")          # chests check that they don't turn solid on top of a hero
+	add_to_group("heroes")          # chests check that they don't turn solid on top of a hero, and guards look for heroes here
+	health = max_health
+	_gems_seen = Progress.gems.size()
 	Progress.changed.connect(items_changed.emit)
+	Progress.changed.connect(_on_progress_changed)
 	for id in start_items:
 		give_item(id)
 
 
 func _exit_tree() -> void:
 	Progress.changed.disconnect(items_changed.emit)
+	Progress.changed.disconnect(_on_progress_changed)
+
+
+## A new Spirit Gem adds a heart and fills them all again.
+func _on_progress_changed() -> void:
+	var gems := Progress.gems.size()
+	if gems > _gems_seen:
+		health = max_health
+		health_changed.emit(health)
+	elif gems < _gems_seen:
+		health = mini(health, max_health)   # a new game forgot the gems
+		health_changed.emit(health)
+	_gems_seen = gems
 
 
 func _physics_process(delta: float) -> void:
@@ -205,9 +226,9 @@ func pick_facing(direction: Vector2) -> int:
 	return horizontal if ax > ay else vertical
 
 
-## Enemies call this when they touch us.
+## A guard's strike landed: one heart less.
 func hurt() -> void:
-	if not safe_timer.is_stopped():
+	if not safe_timer.is_stopped() or health <= 0:
 		return                  # hit a moment ago, so we are safe for now
 	health -= 1
 	health_changed.emit(health)
