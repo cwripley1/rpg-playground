@@ -2,7 +2,7 @@ extends Control
 ## The map screen: a small drawing of the whole level with a blinking marker where the
 ## hero is. The HUD opens and closes it, and the game is paused while it shows.
 ##
-## The drawing is made each time it opens from the level's own tile layers (Ground and
+## The drawing is made each time it opens from the level's own tile layers (Ground, Water and
 ## Obstacles), one dot per tile in that tile's own color, so anything painted or added to
 ## the map shows up by itself. Area names come from the level's Areas, a gem shows next
 ## to each area whose Spirit Gem is found, and a red mark shows on each blocker that is
@@ -78,7 +78,7 @@ func open(for_level: Node2D) -> void:
 ## Draws the level's tiles into map_texture.
 func build() -> void:
 	var layers: Array[TileMapLayer] = []
-	for layer_name in ["Ground", "Obstacles"]:
+	for layer_name in ["Ground", "Water", "Obstacles"]:
 		var layer := level.get_node_or_null(layer_name) as TileMapLayer
 		if layer:
 			layers.append(layer)
@@ -321,7 +321,7 @@ func _draw_area_map() -> void:
 	var view := view_rect()
 	var top_left := screen_to_world(view.position)
 	var bottom_right := screen_to_world(view.end)
-	for layer_name in ["Ground", "Obstacles"]:
+	for layer_name in ["Ground", "Water", "Obstacles"]:
 		var layer := level.get_node_or_null(layer_name) as TileMapLayer
 		if not layer:
 			continue

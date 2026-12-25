@@ -44,6 +44,7 @@ press Back (or Escape) for the whole map. Tap outside the areas (or M) to go bac
 - `updates/`: asks GitHub for the newest release when the game opens and from settings
 - `net/`: co-op on the same Wi-Fi. `coop.gd` hosts, finds and joins games (see Co-op below)
 - `world/tileset.tres`: the tiles you paint with
+- `art/world/water.png`: the deep water, with foam along the shore and ripples and sparkles that move (8 frames, 4 a second). `tools/make_water_art.py` draws it (from scratch, so no credit line), `tools/build_water_tiles.gd` puts it in the tileset, and `tools/build_map.gd` paints it on the Water layer. The water is only a picture: the solid copy of the nearby ground under it is what stops the hero
 - `world/map_layout.txt`: the map as a text picture, one character per tile. `tools/build_map.gd` turns it into the map in `main.tscn` (the key is at the top of that script). The shrine is in the middle, Stone Grove to the west, Gale Cliffs to the north, Tide Lake to the east and Ember Caves to the south, as in `LORE.md`
 - `art/`: images, font, music and sounds, with credits. `art/ui/` is drawn by `tools/make_ui_art.py`,
   the sword sounds in `art/sfx/` are made by `tools/make_sounds.py`, and the hero's walk and
