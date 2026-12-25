@@ -19,6 +19,7 @@ func run() -> void:
 	await frames(10)
 	await test_keyboard()
 	await test_touch_stick()
+	await test_diagonal_walking()
 	await test_sword_and_item_buttons()
 	await test_item_wheel()
 	await test_settings_and_updates()
@@ -63,6 +64,38 @@ func test_touch_stick() -> void:
 	before = player.position
 	await frames(10)
 	check(player.position == before, "letting go of the stick stops the hero")
+
+
+func test_diagonal_walking() -> void:
+	var player := current_scene.get_node("Player")
+	var start: Vector2 = player.position
+	player.facing = 2
+	press(KEY_S, true)
+	press(KEY_D, true)
+	await frames(10)
+	check(player.facing == 2, "walking down and right keeps the hero facing down")
+	var moved: Vector2 = player.position - start
+	check(moved.x > 2 and moved.y > 2, "down and right walks diagonally")
+	press(KEY_S, false)
+	await frames(5)
+	check(player.facing == 3, "letting go of down turns the hero right")
+	press(KEY_D, false)
+	await frames(3)
+	player.position = start
+	# A stick wobbling around 45 degrees must not flip the sprite back and forth.
+	player.facing = 3
+	var flips := 0
+	var last: int = player.facing
+	for i in 20:
+		var angle := deg_to_rad(45.0 + (8.0 if i % 2 == 0 else -8.0))
+		player.animate(Vector2(cos(angle), sin(angle)), 0.016)
+		if player.facing != last:
+			flips += 1
+			last = player.facing
+	check(flips == 0, "a stick near the diagonal keeps one facing")
+	player.animate(Vector2(0.2, 1.0).normalized(), 0.016)
+	check(player.facing == 2, "a mostly-down stick turns the hero down")
+	player.animate(Vector2.ZERO, 0.016)
 
 
 func test_sword_and_item_buttons() -> void:
