@@ -9,6 +9,7 @@ const BEEP := preload("res://art/sfx/book_beep.wav")
 var books_in := {}              # area name -> how many books it has
 var shown_area := "-"           # the area whose book count the HUD shows
 var beep: AudioStreamPlayer
+var rewards_playing := 0        # reward tunes playing now; the music waits for all of them
 
 
 func _ready() -> void:
@@ -25,6 +26,7 @@ func _ready() -> void:
 			show_chests(group.name)
 	for chest in $Chests.get_children():
 		chest.opened_now.connect($HUD.show_note)
+		chest.opened_now.connect(_on_reward.bind(chest).unbind(1))
 	$GemStands.needs_gems.connect($HUD.show_note)
 	$GemStands.lit.connect(_on_shrine_lit)
 	$HUD.player = $Player
@@ -83,6 +85,17 @@ func show_chests(area: String) -> void:
 
 
 ## All four gems are on their stands and the shrine is lit: the game is won.
+## A chest gave an item or a gem: the music pauses while its reward tune plays, then
+## carries on from the same spot.
+func _on_reward(chest: Node) -> void:
+	rewards_playing += 1
+	$Music.stream_paused = true
+	await get_tree().create_timer(chest.fanfare.stream.get_length()).timeout
+	rewards_playing -= 1
+	if rewards_playing == 0:
+		$Music.stream_paused = false
+
+
 func _on_shrine_lit() -> void:
 	end_game("The shrine is lit again!")
 

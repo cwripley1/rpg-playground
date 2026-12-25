@@ -846,10 +846,15 @@ func test_books_bring_out_chests() -> void:
 	await tap_button(hud.get_node("ActionButtons/Open"))
 	check(player.has_item(&"sword") and item_chest.is_open(), "the action button opens the chest, which gives the sword")
 	check(item_chest.has_node("Reward") and item_chest.fanfare.playing, "the sword rises out of the chest with a fanfare")
+	var music: AudioStreamPlayer = current_scene.get_node("Music")
+	check(music.stream_paused, "the music pauses while the reward tune plays")
 	await frames(40)
 	check(item_chest.has_node("Reward") and item_chest.get_node("Reward").position.y <= -20,
 			"the sword floats up above the chest")
 	check(item_chest.fanfare.playing, "the fanfare is still playing a moment later")
+	check(item_chest.fanfare.stream.get_length() >= 3.0, "the reward tune lasts a few seconds")
+	await create_timer(item_chest.fanfare.stream.get_length() + 0.3).timeout
+	check(not music.stream_paused, "the music carries on once the reward tune ends")
 	check(hud.get_node("Note").text == "You found the sword!", "a note says what was found")
 	# The gem chest waits in a nook behind a shrub, so the new sword gets used straight away.
 	var shrub: Node2D = current_scene.get_node("Blockers/StoneGroveShrub")
