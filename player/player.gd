@@ -8,8 +8,9 @@ const FACING_VECTORS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
 const BOMB := preload("res://items/bomb.tscn")
 const SWING_FRAMES := 6         # columns in hero_slash.png
 const SWING_FPS := 18.0
+const WALK_FPS := 15.0          # walk frames a second, matched to the speed so feet don't slide
 
-@export var speed := 80.0       # pixels per second
+@export var speed := 100.0      # pixels per second
 @export var max_health := 3
 ## What the hero carries at the start of a new game. The chests hand out the rest.
 @export var start_items: Array[StringName] = []
@@ -175,8 +176,8 @@ func animate(direction: Vector2, delta: float) -> void:
 		walk_time += delta
 		facing = pick_facing(direction)
 	# Each row is one direction. Column 0 is standing still, and columns 1 to 8
-	# are the walk cycle, shown at 12 frames per second.
-	var step := 0 if direction == Vector2.ZERO else 1 + int(walk_time * 12) % 8
+	# are the walk cycle, shown at WALK_FPS.
+	var step := 0 if direction == Vector2.ZERO else 1 + int(walk_time * WALK_FPS) % 8
 	sprite.frame_coords = Vector2i(step, facing)
 
 

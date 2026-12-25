@@ -1,5 +1,6 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=20 format=3]
 
+[ext_resource type="Script" path="res://hud/stick_reach.gd" id="stick_reach"]
 [ext_resource type="Script" path="res://hud/hud.gd" id="1"]
 [ext_resource type="Texture2D" path="res://art/heart.png" id="2"]
 [ext_resource type="Texture2D" path="res://art/book.png" id="3"]
@@ -111,6 +112,18 @@ action_right = &"move_right"
 action_up = &"move_up"
 action_down = &"move_down"
 
+[node name="StickReach" type="Control" parent="." node_paths=PackedStringArray("stick")]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = -6.0
+offset_top = -102.0
+offset_right = 102.0
+offset_bottom = 6.0
+mouse_filter = 2
+script = ExtResource("stick_reach")
+stick = NodePath("../Joystick")
+
 [node name="ActionButtons" type="Control" parent="."]
 anchors_preset = 3
 anchor_left = 1.0
@@ -154,7 +167,7 @@ offset_bottom = -18.0
 mouse_filter = 2
 
 [node name="WheelButton" type="TouchScreenButton" parent="WheelButtonSpot"]
-position = Vector2(8, -12)
+position = Vector2(8, -22)
 texture_normal = ExtResource("6")
 action = &"item_wheel"
 
