@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the sword sounds in art/sfx/ from scratch, so they need no credit line:
     python3 tools/make_sounds.py
-grunt.wav is a short voiced "hup!" (a buzzing voice shaped into an "uh" vowel), and
+grunt.wav is a sharp, high "ahh!" like a karate shout (a voice shaped into an "ah" vowel), and
 swish.wav is a burst of hiss whose pitch sweeps up and back down, like a blade
 cutting the air."""
 import wave
@@ -47,14 +47,19 @@ def save(name, x):
 
 
 def grunt():
-    n = int(0.2 * RATE)
+    """A sharp, high "ahh!" like a karate shout."""
+    n = int(0.3 * RATE)
     t = np.arange(n) / RATE
-    pitch = 150 - 45 * (t / t[-1])                 # the voice drops as the effort ends
-    phase = np.cumsum(pitch / RATE)
-    buzz = (phase % 1.0) * 2 - 1                   # a sawtooth, like vocal folds buzzing
-    buzz += 0.25 * rng.standard_normal(n)          # some breath
-    voice = sum(g * bandpass(buzz, f, q) for f, q, g in [(640, 6, 1.0), (1190, 8, 0.5), (2390, 10, 0.25)])
-    return voice * envelope(n, 0.012, 0.11) ** 1.5
+    # The pitch jumps up fast, holds with a little shake, then falls away at the end.
+    pitch = 270 + 90 * np.clip(t / 0.04, 0, 1) - 110 * np.clip((t - 0.17) / 0.13, 0, 1)
+    pitch *= 1 + 0.015 * np.sin(2 * np.pi * 7 * t)
+    phase = np.cumsum(pitch / RATE) % 1.0
+    pulses = np.exp(-phase * 9.0) - 0.11             # sharp pulses, brighter than a buzz
+    pulses += 0.06 * rng.standard_normal(n)         # a little breath
+    voice = sum(g * bandpass(pulses, f, q) for f, q, g in
+                [(850, 5, 1.0), (1250, 7, 0.7), (2700, 9, 0.35), (3500, 10, 0.15)])  # an "ah" vowel
+    voice = np.tanh(voice / np.max(np.abs(voice)) * 2.2)   # a bit of strain, like shouting
+    return voice * envelope(n, 0.006, 0.12)
 
 
 def swish():
