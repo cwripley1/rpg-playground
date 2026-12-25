@@ -4,6 +4,9 @@ extends Node3D
 ##   sparkle when the area's books are all found, and glow while the item rises out.
 ##   (The item itself is the chest's Reward sprite, which the sprite mirror shows.)
 ## - Books float and turn (sprite_mirror.gd), and burst into sparkles when picked up.
+## - Shrubs are leafy bushes that burst into leaves when the sword cuts them; cracked
+##   rocks are split boulders that break into pieces when a bomb goes off.
+## - Bombs are round black bombs with a sparking fuse, and go off with a flash of light.
 
 const WOOD := Color(0.55, 0.34, 0.18)
 const BAND := Color(0.95, 0.75, 0.30)
@@ -11,6 +14,8 @@ const BAND := Color(0.95, 0.75, 0.30)
 var level: Node2D
 var view: Node3D                # view_3d.gd, for to_3d and the sparkle maker
 var chests := {}                # chest Area2D -> {root, lid, shown, open, light}
+var blockers := {}              # shrub or cracked rock -> its 3D model
+var bombs := {}                 # bomb Node2D -> {root, spark}
 
 
 func _ready() -> void:
@@ -19,6 +24,19 @@ func _ready() -> void:
 			add_chest(chest)
 	for book in level.get_node("Books").find_children("*", "Area2D", true, false):
 		book.tree_exiting.connect(_on_book_leaving.bind(book), CONNECT_ONE_SHOT)
+	for blocker in level.get_node("Blockers").get_children():
+		add_blocker(blocker)
+	get_tree().node_added.connect(_on_node_added)
+
+
+func _exit_tree() -> void:
+	if get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.disconnect(_on_node_added)
+
+
+func _on_node_added(node: Node) -> void:
+	if node.scene_file_path == "res://items/bomb.tscn" and level.is_ancestor_of(node):
+		add_bomb.call_deferred(node)
 
 
 func material(color: Color, metal := 0.0) -> StandardMaterial3D:
@@ -81,6 +99,11 @@ func add_chest(chest: Node2D) -> void:
 
 
 func _process(_delta: float) -> void:
+	for bomb in bombs:
+		if is_instance_valid(bomb):
+			var c: Dictionary = bombs[bomb]
+			c.root.position = view.to_3d(bomb.global_position)
+			c.root.visible = not bomb.burst
 	for chest in chests:
 		if not is_instance_valid(chest):
 			continue
@@ -136,3 +159,163 @@ func burst(at: Vector3, color: Color, amount: int) -> void:
 	add_child(p)
 	p.emitting = true
 	get_tree().create_timer(1.4).timeout.connect(p.queue_free)
+
+
+# --- Blockers ---------------------------------------------------------------------------
+
+## Which blockers get a 3D model (the rest are pits and water, which the world draws).
+func model_kind(blocker: Node) -> int:
+	if not blocker.has_method("cut"):
+		return -1
+	var kind: int = blocker.kind
+	return kind if kind == 0 or kind == 3 else -1      # SHRUB or CRACKED_ROCK in blockers/blocker.gd
+
+
+func add_blocker(blocker: Node2D) -> void:
+	var kind := model_kind(blocker)
+	if kind < 0:
+		return
+	var root := Node3D.new()
+	root.position = view.to_3d(blocker.global_position)
+	add_child(root)
+	if kind == 0:
+		var leaves := material(Color(0.30, 0.55, 0.22))
+		var light := material(Color(0.40, 0.66, 0.27))
+		for i in 4:
+			var ball := SphereMesh.new()
+			ball.radius = 0.3 - (i % 2) * 0.05
+			ball.height = ball.radius * 1.7
+			ball.radial_segments = 6
+			ball.rings = 3
+			var m := MeshInstance3D.new()
+			m.mesh = view.faceted(ball)
+			m.material_override = leaves if i % 2 == 0 else light
+			m.position = Vector3(-0.2 + (i % 3) * 0.2, 0.28 + (i / 2) * 0.12, (i - 1.5) * 0.06)
+			root.add_child(m)
+	else:
+		var stone := material(Color(0.50, 0.45, 0.43))
+		for side in [-1, 1]:
+			var half := SphereMesh.new()
+			half.radius = 0.4
+			half.height = 0.8
+			half.radial_segments = 6
+			half.rings = 3
+			var m := MeshInstance3D.new()
+			m.mesh = view.faceted(half)
+			m.material_override = stone
+			m.scale = Vector3(0.55, 0.9, 1.0)
+			m.position = Vector3(side * 0.2, 0.34, 0)
+			m.rotation.z = side * 0.12
+			root.add_child(m)
+		var crack := MeshInstance3D.new()
+		var c := BoxMesh.new()
+		c.size = Vector3(0.05, 0.7, 0.85)
+		crack.mesh = c
+		crack.material_override = material(Color(0.12, 0.10, 0.09))
+		crack.position = Vector3(0, 0.34, 0)
+		root.add_child(crack)
+	blockers[blocker] = root
+	blocker.tree_exiting.connect(_on_blocker_leaving.bind(blocker, kind), CONNECT_ONE_SHOT)
+
+
+func _on_blocker_leaving(blocker: Node2D, kind: int) -> void:
+	var root: Node3D = blockers.get(blocker)
+	blockers.erase(blocker)
+	if root == null:
+		return
+	var at := root.position
+	root.queue_free()
+	if not Progress.is_cleared(blocker.name) or not is_inside_tree():
+		return                  # the level is closing, not the blocker being cleared
+	if kind == 0:
+		pieces(at + Vector3(0, 0.4, 0), Color(0.38, 0.66, 0.25), Vector3(0.09, 0.02, 0.06), 22)
+	else:
+		pieces(at + Vector3(0, 0.4, 0), Color(0.50, 0.45, 0.43), Vector3(0.14, 0.12, 0.14), 16)
+
+
+## A one-off spray of small pieces (leaves or bits of rock) that fall and are gone.
+func pieces(at: Vector3, color: Color, size: Vector3, amount: int) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.amount = amount
+	p.lifetime = 0.9
+	var bit := BoxMesh.new()
+	bit.size = size
+	bit.material = material(color)
+	p.mesh = bit
+	p.direction = Vector3.UP
+	p.spread = 75.0
+	p.initial_velocity_min = 1.6
+	p.initial_velocity_max = 3.2
+	p.gravity = Vector3(0, -9.0, 0)
+	p.angular_velocity_min = -360.0
+	p.angular_velocity_max = 360.0
+	p.position = at
+	add_child(p)
+	p.emitting = true
+	get_tree().create_timer(1.3).timeout.connect(p.queue_free)
+
+
+# --- Bombs ------------------------------------------------------------------------------
+
+func add_bomb(bomb: Node2D) -> void:
+	if not is_instance_valid(bomb) or bombs.has(bomb):
+		return
+	var root := Node3D.new()
+	root.position = view.to_3d(bomb.global_position)
+	add_child(root)
+	var ball := SphereMesh.new()
+	ball.radius = 0.2
+	ball.height = 0.4
+	var m := MeshInstance3D.new()
+	m.mesh = ball
+	m.material_override = material(Color(0.10, 0.10, 0.13), 0.4)
+	m.position.y = 0.2
+	root.add_child(m)
+	var fuse := MeshInstance3D.new()
+	var f := CylinderMesh.new()
+	f.top_radius = 0.025
+	f.bottom_radius = 0.025
+	f.height = 0.14
+	fuse.mesh = f
+	fuse.material_override = material(Color(0.75, 0.62, 0.42))
+	fuse.position.y = 0.45
+	root.add_child(fuse)
+	var spark: CPUParticles3D = view.sparkle_particles(Color(1.0, 0.7, 0.25), 14)
+	spark.lifetime = 0.4
+	spark.position.y = 0.53
+	spark.direction = Vector3.UP
+	spark.spread = 60.0
+	spark.initial_velocity_min = 0.4
+	spark.initial_velocity_max = 0.9
+	spark.gravity = Vector3(0, -1.5, 0)
+	root.add_child(spark)
+	bombs[bomb] = {root = root, spark = spark}
+	bomb.tree_exiting.connect(_on_bomb_gone.bind(bomb), CONNECT_ONE_SHOT)
+	# Its flash: a burst of light and sparks when it goes off.
+	var watch := func():
+		if is_instance_valid(bomb) and bomb.burst:
+			boom(view.to_3d(bomb.global_position))
+	bomb.get_node("Flash").visibility_changed.connect(watch, CONNECT_ONE_SHOT)
+
+
+func _on_bomb_gone(bomb: Node2D) -> void:
+	var c: Dictionary = bombs.get(bomb, {})
+	bombs.erase(bomb)
+	if not c.is_empty():
+		c.root.queue_free()
+
+
+func boom(at: Vector3) -> void:
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.65, 0.3)
+	light.light_energy = 5.0
+	light.omni_range = 4.0
+	light.position = at + Vector3(0, 0.6, 0)
+	add_child(light)
+	var fade := create_tween()
+	fade.tween_property(light, "light_energy", 0.0, 0.4)
+	fade.tween_callback(light.queue_free)
+	burst(at + Vector3(0, 0.3, 0), Color(1.0, 0.6, 0.25), 36)
+

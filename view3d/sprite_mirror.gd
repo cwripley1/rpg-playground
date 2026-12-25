@@ -17,6 +17,7 @@ const SKIP_NAMES := ["Shadow"]
 const SKIP_UNDER := ["GemStands"]
 
 var level: Node2D
+var view: Node3D               # view_3d.gd, to know where the water is
 var twins := {}                 # Sprite2D -> Sprite3D
 
 
@@ -45,6 +46,11 @@ func wanted(s: Sprite2D) -> bool:
 		return false            # the 3D world digs a real pit there (view_3d.gd build_pits)
 	if s.name == "Sprite" and s.get_parent().is_in_group("chests"):
 		return false            # chests are 3D models (things_3d.gd); their Reward still shows
+	var owner_node := s.get_parent()
+	if s.name == "Sprite" and owner_node.has_method("cut") and owner_node.get("kind") in [0, 3]:
+		return false            # shrubs and cracked rocks are 3D models (things_3d.gd)
+	if s.name == "Sprite" and owner_node.scene_file_path == "res://items/bomb.tscn":
+		return false            # bombs are 3D bombs; their Flash still shows
 	if s.get_canvas_layer_node() != null:
 		return false            # on a canvas layer of its own, like the HUD: still drawn in 2D
 	var p := s.get_parent()
@@ -148,6 +154,8 @@ func copy(s: Sprite2D, t: Sprite3D) -> void:
 	if body.has_method("is_falling") and body.is_falling():
 		# Falling into a pit: drop down into it as the 2D picture shrinks away.
 		up -= clampf(body.fall_time / FALL_TIME, 0.0, 1.0) * 1.1
+	if body.is_in_group("heroes") and view and view.floor_of(floori(base.x / 16.0), floori(base.y / 16.0)) == "water":
+		up -= 0.38              # swimming: down in the water up to the waist
 	var turn := 0.0
 	if is_book(body):
 		# Books float, turn slowly and glow a little, so they catch the eye.
