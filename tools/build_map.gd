@@ -10,9 +10,12 @@ extends SceneTree
 ##   #  trees (solid): a whole 2x2 tree where four # fill one, a small bush elsewhere
 ##   o  boulder (solid)  F  a wooden fence (solid; its top half is drawn on the tile above)
 ##   P  where the hero starts                 A  the gem stands in the inner shrine
-##   S G T E  chest spots: Stone Grove, Gale Cliffs, Tide Lake, Ember Caves
-##   1 2 3 4  blockers: shrub, hole, deep water, cracked rock (the shrine wall)
-##   k  a book           x  a guard walking sideways     y  a guard walking up and down
+##   S G T E  item chests: Stone Grove, Gale Cliffs, Tide Lake, Ember Caves
+##   Q R U V  gem chests, in the same order. Each sits in a nook behind a blocker that the
+##            area's own item opens. Both chests stay hidden until the area's books are found.
+##   1 2 3 4  blockers on the paths: shrub, hole, deep water, cracked rock (the shrine wall)
+##   5 6 7 8  the blockers in front of the gem nooks: shrub, hole, deep water, cracked rock
+##   k  a book (it belongs to the area it's in)          x  a guard walking sideways     y  a guard walking up and down
 
 const LAYOUT := "res://world/map_layout.txt"
 const TILE := 16
@@ -26,8 +29,13 @@ const TREE := Vector2i(4, 6)        # top-left quarter of the 2x2 tree
 const BUSH_SOURCE := 2              # art/world/bush.png, one tile
 const FENCE := Vector2i(9, 10)      # bottom row of the palisade; the left end, then 10, then 11 for the right end
 const CHESTS := {"S": "StoneGrove", "G": "GaleCliffs", "T": "TideLake", "E": "EmberCaves"}
+## Each area's chests: the item that opens the next area, and the area's gem (LORE.md).
+const CHEST_ITEMS := {"StoneGrove": [&"sword", &"stone"], "GaleCliffs": [&"boots", &"gale"],
+	"TideLake": [&"flippers", &"tide"], "EmberCaves": [&"bombs", &"ember"]}
+const GEM_CHESTS := {"Q": "StoneGrove", "R": "GaleCliffs", "U": "TideLake", "V": "EmberCaves"}
 ## Blocker spot -> [its name, its kind in blockers/blocker.gd]
-const BLOCKERS := {"1": ["Shrub", 0], "2": ["Hole", 1], "3": ["DeepWater", 2], "4": ["ShrineWall", 3]}
+const BLOCKERS := {"1": ["Shrub", 0], "2": ["Hole", 1], "3": ["DeepWater", 2], "4": ["ShrineWall", 3],
+	"5": ["StoneGroveShrub", 0], "6": ["GaleCliffsHole", 1], "7": ["TideLakeWater", 2], "8": ["EmberCavesRock", 3]}
 ## Each area as a rectangle of tiles: [left, top, right, bottom].
 const AREAS := {
 	"Shrine": [20, 13, 39, 28], "StoneGrove": [3, 10, 16, 30], "GaleCliffs": [18, 2, 41, 8],
@@ -62,7 +70,7 @@ func _initialize() -> void:
 	var blockers := add_group(scene, "Blockers", chests.get_index() + 1)
 	var areas := add_group(scene, "Areas", blockers.get_index() + 1)
 
-	var books: Array[Vector2] = []
+	var books := {}                 # area name -> book spots
 	var guards: Array = []
 	for y in rows.size():
 		var row: String = rows[y]
@@ -90,11 +98,19 @@ func _initialize() -> void:
 				"A":
 					add_marker(scene, "GemStands", center)
 				"k":
-					books.append(center)
+					var area_name := area_at(cell)
+					if not books.has(area_name):
+						books[area_name] = []
+					books[area_name].append(center)
 				"x", "y":
 					guards.append([center, Vector2(96, 0) if ch == "x" else Vector2(0, 64)])
 			if ch in CHESTS:
-				add_marker(chests, CHESTS[ch], center)
+				var area_name: String = CHESTS[ch]
+				var contents: Array = CHEST_ITEMS[area_name]
+				add_chest(chests, area_name + "Item", area_name, contents[0], &"", center)
+			if ch in GEM_CHESTS:
+				var area_name: String = GEM_CHESTS[ch]
+				add_chest(chests, area_name + "Gem", area_name, &"", CHEST_ITEMS[area_name][1], center)
 			if ch in BLOCKERS:
 				var blocker: Node2D = load("res://blockers/blocker.tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
 				blocker.name = BLOCKERS[ch][0]
@@ -103,7 +119,21 @@ func _initialize() -> void:
 				blockers.add_child(blocker)
 				blocker.owner = scene
 
-	place(scene.get_node("Books"), books)
+	var book_root := scene.get_node("Books")
+	for child in book_root.get_children():
+		book_root.remove_child(child)
+		child.free()
+	for area_name in books:
+		var group := Node2D.new()
+		group.name = area_name
+		book_root.add_child(group)
+		group.owner = scene
+		for i in books[area_name].size():
+			var book: Node2D = load("res://book/book.tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
+			book.name = "Book%d" % (i + 1)
+			book.position = books[area_name][i]
+			group.add_child(book)
+			book.owner = scene
 	var enemies := scene.get_node("Enemies")
 	for i in enemies.get_child_count():
 		var guard := enemies.get_child(i)
@@ -134,6 +164,27 @@ func _initialize() -> void:
 	print("Map built: %d x %d tiles" % [rows[0].length(), rows.size()])
 	scene.free()
 	quit()
+
+
+## Which area a tile is in, from AREAS, or "" on a path.
+func area_at(cell: Vector2i) -> String:
+	for area_name in AREAS:
+		var r: Array = AREAS[area_name]
+		if cell.x >= r[0] and cell.x <= r[2] and cell.y >= r[1] and cell.y <= r[3]:
+			return area_name
+	return ""
+
+
+func add_chest(parent: Node, chest_name: String, area_name: String, item: StringName,
+		gem: StringName, at: Vector2) -> void:
+	var chest: Node2D = load("res://chests/chest.tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
+	chest.name = chest_name
+	chest.area = area_name
+	chest.item = item
+	chest.gem = gem
+	chest.position = at
+	parent.add_child(chest)
+	chest.owner = parent.owner
 
 
 ## True when this # is part of a 2x2 block of # that lines up with the tree grid.
@@ -181,19 +232,3 @@ func add_marker(parent: Node, marker_name: String, at: Vector2) -> void:
 	marker.position = at
 	parent.add_child(marker)
 	marker.owner = parent if parent.owner == null else parent.owner
-
-
-## Moves the existing children to the new spots, and adds or removes copies to match.
-func place(parent: Node, spots: Array[Vector2]) -> void:
-	while parent.get_child_count() > spots.size():
-		var extra := parent.get_child(parent.get_child_count() - 1)
-		parent.remove_child(extra)
-		extra.free()
-	var template := parent.get_child(0)
-	while parent.get_child_count() < spots.size():
-		var copy := template.duplicate()
-		copy.name = "%s%d" % [template.name.rstrip("0123456789"), parent.get_child_count() + 1]
-		parent.add_child(copy)
-		copy.owner = parent.owner
-	for i in spots.size():
-		parent.get_child(i).position = spots[i]

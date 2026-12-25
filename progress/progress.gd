@@ -1,5 +1,5 @@
 extends Node
-## What the hero has found: items, Spirit Gems, opened chests and blockers that are gone.
+## What the hero has found: items, Spirit Gems, books, opened chests and blockers that are gone.
 ## It is kept on the phone in a small save file, written after every change, so it lasts
 ## between sessions and when you press Play again.
 
@@ -12,7 +12,8 @@ const SAVE_PATH := "user://save.json"
 var save_path := SAVE_PATH      # the tests point this at a file of their own
 var items: Array[StringName] = []
 var gems: Array[StringName] = []
-var opened: Array[StringName] = []     # chest names, like "StoneGrove"
+var opened: Array[StringName] = []     # chest names, like "StoneGroveItem"
+var books: Array[StringName] = []      # books picked up, like "StoneGrove/Book3"
 var cleared: Array[StringName] = []    # blocker names, like "Shrub"
 var active_item: StringName = &""      # the wheel item the item button uses
 
@@ -65,6 +66,21 @@ func is_opened(chest: StringName) -> bool:
 	return chest in opened
 
 
+func collect_book(book: StringName) -> void:
+	if book not in books:
+		books.append(book)
+		_changed()
+
+
+func has_book(book: StringName) -> bool:
+	return book in books
+
+
+## How many books have been picked up in an area, like "StoneGrove".
+func books_found_in(area: StringName) -> int:
+	return books.filter(func(id: StringName): return String(id).begins_with(String(area) + "/")).size()
+
+
 func clear_blocker(blocker: StringName) -> void:
 	if blocker not in cleared:
 		cleared.append(blocker)
@@ -80,6 +96,7 @@ func reset() -> void:
 	items.clear()
 	gems.clear()
 	opened.clear()
+	books.clear()
 	cleared.clear()
 	active_item = &""
 	_changed()
@@ -92,7 +109,7 @@ func save_game() -> void:
 		return
 	file.store_string(JSON.stringify({
 		"version": 1,
-		"items": items, "gems": gems, "opened": opened, "cleared": cleared,
+		"items": items, "gems": gems, "opened": opened, "books": books, "cleared": cleared,
 		"active_item": active_item,
 	}, "\t"))
 
@@ -102,6 +119,7 @@ func load_game() -> void:
 	items.clear()
 	gems.clear()
 	opened.clear()
+	books.clear()
 	cleared.clear()
 	active_item = &""
 	if FileAccess.file_exists(save_path):
@@ -110,6 +128,7 @@ func load_game() -> void:
 			items = _names(data.get("items"))
 			gems = _names(data.get("gems")).filter(func(id): return id in GEMS)
 			opened = _names(data.get("opened"))
+			books = _names(data.get("books"))
 			cleared = _names(data.get("cleared"))
 			var active := StringName(str(data.get("active_item", "")))
 			active_item = active if active in items else &""

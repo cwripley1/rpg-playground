@@ -16,10 +16,13 @@ func run() -> void:
 	var main := current_scene
 	for guard in main.get_node("Enemies").get_children():
 		guard.process_mode = Node.PROCESS_MODE_DISABLED
+	for chest in main.get_node("Chests").get_children():
+		chest.show()                # the chests are hidden until their books are found
 	var player: Node2D = main.get_node("Player")
 	var spots := {"Shrine": player.position}
-	for spot: Marker2D in main.get_node("Chests").get_children():
-		spots[spot.name] = spot.position
+	for chest: Node2D in main.get_node("Chests").get_children():
+		if chest.name.ends_with("Item"):
+			spots[chest.area] = chest.position
 	# The hero standing just before each blocker, on the shrine's side of it.
 	for blocker: Node2D in main.get_node("Blockers").get_children():
 		var back: Vector2 = player.position - blocker.position

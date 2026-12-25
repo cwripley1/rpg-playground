@@ -1,20 +1,24 @@
 extends Area2D
-## A treasure chest. The first time the hero touches it, it opens and gives its item and
-## its Spirit Gem. It is saved as opened in Progress under this node's name, so it stays
-## open and gives nothing a second time.
+## A treasure chest with one item or one Spirit Gem in it. Each area has two, which stay
+## hidden until all five of the area's books are found. The first touch opens it and
+## gives what's inside. It is saved as opened in Progress, so it stays open and gives
+## nothing a second time.
 
 signal opened_now(text: String)  # the HUD shows this as a short note
 
-@export var item: StringName = &""
-@export var gem: StringName = &""
-
 const CLOSED := preload("res://art/world/chest_closed.png")
 const OPEN := preload("res://art/world/chest_open.png")
+
+@export var area: StringName = &""   # the area whose books bring it out, like "StoneGrove"
+@export var item: StringName = &""
+@export var gem: StringName = &""
 
 @onready var sprite: Sprite2D = $Sprite
 
 
 func _ready() -> void:
+	hide()
+	monitoring = false
 	sprite.texture = OPEN if is_open() else CLOSED
 
 
@@ -22,16 +26,20 @@ func is_open() -> bool:
 	return Progress.is_opened(name)
 
 
+## The area's books are all found, so the chest shows up and can be opened.
+func appear() -> void:
+	show()
+	set_deferred("monitoring", true)
+
+
 func _on_body_entered(_body: Node2D) -> void:
-	if is_open():
+	if is_open() or not visible:
 		return
-	Progress.give_item(item)
-	Progress.give_gem(gem)
 	Progress.open_chest(name)
-	sprite.texture = OPEN
-	var found: Array[String] = []
 	if item:
-		found.append("the " + Items.NAMES.get(item, String(item)).to_lower())
+		Progress.give_item(item)
 	if gem:
-		found.append("the " + Progress.GEM_NAMES.get(gem, String(gem)))
-	opened_now.emit("You found %s!" % " and ".join(found))
+		Progress.give_gem(gem)
+	sprite.texture = OPEN
+	var what: String = "the " + Items.NAMES.get(item, "").to_lower() if item else "the " + Progress.GEM_NAMES.get(gem, "")
+	opened_now.emit("You found %s!" % what)

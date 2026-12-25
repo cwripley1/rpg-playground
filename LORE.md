@@ -28,8 +28,8 @@ The hero sets out from the dark shrine to bring all four gems home.
 
 ## The areas, in play order
 
-Each area has one treasure chest. The chest holds the area's gem and an item.
-The item opens the way to the next area.
+Each area hides five old books. Once all five are found, two treasure chests appear
+there: one holds the area's gem, the other an item. The item opens the way to the next area.
 
 | # | Area | Element | Blocked by | Chest item | What the item does |
 |---|---|---|---|---|---|
@@ -73,7 +73,8 @@ gets bigger:
 - **One map:** the shrine as a hub in the middle, with one path out to each area.
 - **One blocker per item:** a shrub tile, a hole tile, a deep water tile and a
   cracked rock tile, each placed where it seals the next area.
-- **One chest per area**, holding that area's item and gem. A chest opens once.
+- **Five books per area.** Finding all five brings out two chests: one with the area's
+  gem, one with its item. A chest opens once.
 - **A small save:** which items and gems the hero has, kept between sessions.
 - **The shrine ending:** the cracked wall, the four gem stands and the win.
 - **Guards stay** as they are, walking the roads.

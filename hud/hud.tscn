@@ -78,6 +78,19 @@ theme_override_constants/outline_size = 4
 text = "0 / 5"
 vertical_alignment = 1
 
+[node name="Note" type="Label" parent="."]
+visible = false
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 26.0
+offset_bottom = 44.0
+grow_horizontal = 2
+theme = SubResource("theme")
+theme_override_colors/font_outline_color = Color(0.08, 0.11, 0.11, 1)
+theme_override_constants/outline_size = 4
+horizontal_alignment = 1
+vertical_alignment = 1
+
 [node name="Joystick" type="VirtualJoystick" parent="."]
 anchors_preset = 2
 anchor_top = 1.0

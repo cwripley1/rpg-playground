@@ -3,7 +3,9 @@
 A small top-down game made with Godot 4.8, the Ninja Adventure art, and a hero
 made from Liberated Pixel Cup (LPC) art.
 
-Collect all 5 books. Each touch from a guard costs a heart, and you have 3.
+Each area has 5 books. Find all 5 and two chests appear there: one holds the area's Spirit Gem,
+the other the item that opens the next area (see `LORE.md`). Each touch from a guard costs a
+heart, and you have 3.
 Move with the on-screen stick, the arrow keys, or WASD.
 
 The round buttons on the right swing the sword (J or Space) and use the active item (K).
@@ -19,7 +21,8 @@ item to make it active. Items you haven't found yet show as empty slots.
 - `main.tscn`, `main.gd`: the level, and the win and lose rules
 - `player/`: walking, animation, hearts
 - `enemy/`: guards that walk back and forth
-- `book/`: the pickup
+- `book/`: the pickup, grouped by area under `Books/` in `main.tscn`, with a reward beep (`art/sfx/book_beep.wav`, made by `tools/make_reward_sound.py`)
+- `chests/`: the item and gem chests, two per area, hidden until the area's books are found
 - `hud/`: hearts, count, touch stick, sword and item buttons, item wheel, end message, settings cog
 - `items/`: the item list (`items.gd`) and the bomb
 - `blockers/`: the shrub (the sword cuts it), the hole (the jump boots jump it), deep water (the flippers swim it) and cracked rock (a bomb breaks it) that close the paths, from `LORE.md`. Their art in `art/world/`, and the small bush that fills gaps too small for a whole tree, is drawn by `tools/make_world_art.py`

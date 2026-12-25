@@ -1,17 +1,29 @@
 extends Node2D
-## The level. It counts books and decides when the game is won or lost.
+## The level. Each area has five books; finding all five brings out that area's two
+## chests, one with its Spirit Gem and one with the item that opens the next area.
 ## The map itself is drawn from world/map_layout.txt by tools/build_map.gd.
 
-var found := 0
-var total := 0
+const BEEP := preload("res://art/sfx/book_beep.wav")
+
+var books_in := {}              # area name -> how many books it has
+var shown_area := "-"           # the area whose book count the HUD shows
+var beep: AudioStreamPlayer
 
 
 func _ready() -> void:
-	# Every book placed under "Books" is counted, so you can add more in the editor.
-	for book in $Books.get_children():
-		total += 1
-		book.collected.connect(_on_book_collected)
-	$HUD.show_books(found, total)
+	beep = AudioStreamPlayer.new()
+	beep.name = "BookBeep"
+	beep.stream = BEEP
+	add_child(beep)
+	# Every book under Books/<Area> is counted, so you can add more in the editor.
+	for group in $Books.get_children():
+		books_in[group.name] = group.get_child_count()
+		for book in group.get_children():
+			book.collected.connect(_on_book_collected.bind(group.name))
+		if Progress.books_found_in(group.name) >= books_in[group.name]:
+			show_chests(group.name)
+	for chest in $Chests.get_children():
+		chest.opened_now.connect($HUD.show_note)
 	$HUD.player = $Player
 	$Player.items_changed.connect($HUD.show_items)
 	$HUD.show_items()
@@ -35,11 +47,33 @@ func current_area() -> String:
 	return ""
 
 
-func _on_book_collected() -> void:
-	found += 1
-	$HUD.show_books(found, total)
-	if found == total:
-		end_game("You found every book!")
+func _physics_process(_delta: float) -> void:
+	var area := current_area()
+	if area != shown_area:
+		shown_area = area
+		update_book_count()
+
+
+## The HUD shows the books of the area the hero is in, and nothing between areas.
+func update_book_count() -> void:
+	if books_in.has(shown_area):
+		$HUD.show_books(Progress.books_found_in(shown_area), books_in[shown_area])
+	else:
+		$HUD.show_books(-1, -1)
+
+
+func _on_book_collected(area: String) -> void:
+	beep.play()
+	update_book_count()
+	if Progress.books_found_in(area) == books_in[area]:
+		show_chests(area)
+		$HUD.show_note("Two chests appeared!")
+
+
+func show_chests(area: String) -> void:
+	for chest in $Chests.get_children():
+		if chest.area == area:
+			chest.appear()
 
 
 func _on_player_health_changed(health: int) -> void:
