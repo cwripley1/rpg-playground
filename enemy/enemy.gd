@@ -68,7 +68,7 @@ func _physics_process(delta: float) -> void:
 func hero_in_reach() -> Node2D:
 	var nearest: Node2D = null
 	for hero in get_tree().get_nodes_in_group(&"heroes"):
-		if hero is Node2D and hero.is_inside_tree() and hero.health > 0:
+		if hero is Node2D and hero.is_inside_tree() and hero.health > 0 and not hero.is_falling():
 			var gap: float = hero.global_position.distance_to(global_position)
 			if gap <= REACH and (nearest == null or gap < nearest.global_position.distance_to(global_position)):
 				nearest = hero

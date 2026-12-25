@@ -28,6 +28,7 @@ func run() -> void:
 	await test_map()
 	await test_gems_add_hearts()
 	await test_guards_attack()
+	await test_last_heart_fall()
 	await test_progress_is_saved()
 	await test_blockers()
 	await test_books_bring_out_chests()
@@ -559,7 +560,9 @@ func test_blockers() -> void:
 		var blocker: Node2D = blockers.get_node(blocker_name)
 		var into := blocker_direction(blocker)
 		player.position = blocker.position - into * 24
-		await hold(into, 50)
+		await hold(into, 50 if blocker_name != "Hole" else 20)
+		if blocker_name == "Hole":
+			await test_falling(player, blocker, into)
 		check(passed(player, blocker, into) == false, "the %s stops the hero without its item" % blocker_name)
 
 	Progress.give_item(&"sword")
@@ -574,8 +577,9 @@ func test_blockers() -> void:
 	Progress.give_item(&"boots")
 	Progress.choose_item(&"boots")
 	var hole: Node2D = blockers.get_node("Hole")
-	await stand_before(player, hole)
 	var into := blocker_direction(hole)
+	player.position = hole.position - into * 24     # walking up to it now would fall in
+	await frames(2)
 	press(KEY_D, true)
 	await press_key(KEY_K)
 	await frames(40)
@@ -627,6 +631,35 @@ func test_water_still_blocks(player: Node2D, blocker: Node2D) -> void:
 	player.position = spot - into * 24
 	await hold(into, 50)
 	check((player.position - spot).dot(into) < -8, "deep water still stops the hero, even with the flippers")
+
+
+## Walking into a hole without jumping: the hero falls with a sound, loses a heart, and
+## starts again at the hole's edge on the side he came from. Losing the last heart in a
+## fall ends the run.
+func test_falling(player: Node2D, hole: Node2D, into: Vector2) -> void:
+	check(player.is_falling() and player.get_node("Fall").playing, "walking into a hole falls in, with a falling sound")
+	check(player.health == 3, "the heart goes when the fall ends")
+	await frames(45)
+	check(not player.is_falling() and player.health == 2, "the fall costs one heart")
+	check((player.position - hole.position).dot(into) < -10 and player.get_node("Sprite").modulate.a == 1.0,
+			"the hero starts again at the edge, on the side he walked in from")
+	await frames(30)                # see-through for a moment after the fall
+
+
+## Falling with the last heart ends the run, and Play again starts with full hearts.
+func test_last_heart_fall() -> void:
+	var player := current_scene.get_node("Player")
+	var pit: Node2D = current_scene.get_node("Blockers/Pit1")
+	player.position = pit.position + Vector2(-24, 0)
+	player.health = 1
+	player.health_changed.emit(1)
+	await frames(2)
+	await hold(Vector2.RIGHT, 20)
+	await frames(45)
+	check(paused and current_scene.get_node("HUD/Message").visible, "falling with the last heart ends the run")
+	current_scene.get_node("HUD")._on_play_again_pressed()
+	await frames(10)
+	check(not paused and current_scene.get_node("Player").health == 3, "Play again after a fall starts with full hearts")
 
 
 ## Which way the hero walks into a blocker: away from the shrine's middle.

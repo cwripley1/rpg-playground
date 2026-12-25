@@ -8,7 +8,9 @@ the other the item that opens the next area (see `LORE.md`). Bring all four gems
 shrine in the middle to light it and win. Guards are solid, so you bump into them. A guard
 with you in reach growls and strikes once a second, and each strike that lands takes a heart.
 You start with 3 hearts, and each Spirit Gem adds one more and fills them all again (7 with all
-four). Losing the last heart ends the run; Play again starts back at the shrine, keeping
+four). Walking into a hole drops you in: you lose a heart and start again at its edge, on the
+side you came from, so the jump boots are still the way across. A few pits sit off the paths
+too. Losing the last heart ends the run; Play again starts back at the shrine, keeping
 everything found.
 Move with the on-screen stick, the arrow keys, or WASD.
 
@@ -37,7 +39,8 @@ press Back (or Escape) for the whole map. Tap outside the areas (or M) to go bac
 - `player/`: walking, animation, hearts
 - `enemy/`: guards that walk back and forth, and growl and strike when a hero is in reach
   (`art/sfx/growl.wav`, `art/sfx/hit.wav` and the hit burst `art/fx/hit_burst.png`, made by
-  `tools/make_combat_art.py`; the burst itself is `fx/hit_burst.tscn`)
+  `tools/make_combat_art.py`, which also makes the hero's falling sound `art/sfx/fall.wav`;
+  the burst itself is `fx/hit_burst.tscn`)
 - `book/`: the pickup, grouped by area under `Books/` in `main.tscn`, with a reward beep (`art/sfx/book_beep.wav`, made by `tools/make_reward_sound.py`)
 - `shrine/`: the inner shrine with its four gem stands; it lights up and wins the game once the hero walks in with all four gems
 - `chests/`: the item and gem chests, two per area, hidden until the area's books are found. They're solid; opening one raises what's inside into the air with a fanfare (`art/sfx/chest_fanfare.wav`, made by `tools/make_reward_sound.py`)

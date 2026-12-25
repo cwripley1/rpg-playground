@@ -47,195 +47,225 @@ tile_map_data = PackedByteArray("AAAeAAUAAQAJAAkAAAAfAAUAAQAKAAkAAAAgAAUAAQAKAAk
 tile_set = ExtResource("2_dg77c")
 collision_enabled = false
 
-[node name="Chests" type="Node2D" parent="." unique_id=949372132]
+[node name="Chests" type="Node2D" parent="." unique_id=1459758919]
 
-[node name="GaleCliffsGem" parent="Chests" unique_id=76861219 instance=ExtResource("3_kek77")]
+[node name="GaleCliffsGem" parent="Chests" unique_id=1041453489 instance=ExtResource("3_kek77")]
 position = Vector2(296, 40)
 area = &"GaleCliffs"
 gem = &"gale"
 
-[node name="GaleCliffsItem" parent="Chests" unique_id=1155556824 instance=ExtResource("3_kek77")]
+[node name="GaleCliffsItem" parent="Chests" unique_id=361408360 instance=ExtResource("3_kek77")]
 position = Vector2(616, 56)
 area = &"GaleCliffs"
 item = &"boots"
 
-[node name="StoneGroveItem" parent="Chests" unique_id=2142829418 instance=ExtResource("3_kek77")]
+[node name="StoneGroveItem" parent="Chests" unique_id=51673781 instance=ExtResource("3_kek77")]
 position = Vector2(104, 232)
 area = &"StoneGrove"
 item = &"sword"
 
-[node name="TideLakeItem" parent="Chests" unique_id=1270473429 instance=ExtResource("3_kek77")]
+[node name="TideLakeItem" parent="Chests" unique_id=1780120906 instance=ExtResource("3_kek77")]
 position = Vector2(808, 264)
 area = &"TideLake"
 item = &"flippers"
 
-[node name="StoneGroveGem" parent="Chests" unique_id=1072890849 instance=ExtResource("3_kek77")]
+[node name="StoneGroveGem" parent="Chests" unique_id=783548108 instance=ExtResource("3_kek77")]
 position = Vector2(56, 488)
 area = &"StoneGrove"
 gem = &"stone"
 
-[node name="TideLakeGem" parent="Chests" unique_id=873184303 instance=ExtResource("3_kek77")]
+[node name="TideLakeGem" parent="Chests" unique_id=1582667173 instance=ExtResource("3_kek77")]
 position = Vector2(920, 488)
 area = &"TideLake"
 gem = &"tide"
 
-[node name="EmberCavesItem" parent="Chests" unique_id=1271951440 instance=ExtResource("3_kek77")]
+[node name="EmberCavesItem" parent="Chests" unique_id=983499759 instance=ExtResource("3_kek77")]
 position = Vector2(632, 584)
 area = &"EmberCaves"
 item = &"bombs"
 
-[node name="EmberCavesGem" parent="Chests" unique_id=106344114 instance=ExtResource("3_kek77")]
+[node name="EmberCavesGem" parent="Chests" unique_id=1851360706 instance=ExtResource("3_kek77")]
 position = Vector2(296, 600)
 area = &"EmberCaves"
 gem = &"ember"
 
-[node name="Blockers" type="Node2D" parent="." unique_id=1289733875]
+[node name="Blockers" type="Node2D" parent="." unique_id=836725857]
 
-[node name="GaleCliffsHole" parent="Blockers" unique_id=401523359 instance=ExtResource("3_5vw27")]
+[node name="GaleCliffsHole" parent="Blockers" unique_id=790229240 instance=ExtResource("3_5vw27")]
 position = Vector2(312, 56)
 kind = 1
 
-[node name="Shrub" parent="Blockers" unique_id=1954356240 instance=ExtResource("3_5vw27")]
+[node name="Pit1" parent="Blockers" unique_id=1526079058 instance=ExtResource("3_5vw27")]
+position = Vector2(488, 120)
+kind = 1
+pit = true
+
+[node name="Shrub" parent="Blockers" unique_id=1609328452 instance=ExtResource("3_5vw27")]
 position = Vector2(472, 184)
 
-[node name="ShrineWall" parent="Blockers" unique_id=1858247563 instance=ExtResource("3_5vw27")]
+[node name="Pit2" parent="Blockers" unique_id=1522789485 instance=ExtResource("3_5vw27")]
+position = Vector2(152, 264)
+kind = 1
+pit = true
+
+[node name="ShrineWall" parent="Blockers" unique_id=714391463 instance=ExtResource("3_5vw27")]
 position = Vector2(472, 328)
 kind = 3
 
-[node name="Hole" parent="Blockers" unique_id=1537274491 instance=ExtResource("3_5vw27")]
+[node name="Hole" parent="Blockers" unique_id=356042046 instance=ExtResource("3_5vw27")]
 position = Vector2(664, 328)
 kind = 1
 
-[node name="DeepWater" parent="Blockers" unique_id=896075267 instance=ExtResource("3_5vw27")]
+[node name="Pit3" parent="Blockers" unique_id=102461439 instance=ExtResource("3_5vw27")]
+position = Vector2(760, 344)
+kind = 1
+pit = true
+
+[node name="Pit4" parent="Blockers" unique_id=885160607 instance=ExtResource("3_5vw27")]
+position = Vector2(792, 392)
+kind = 1
+pit = true
+
+[node name="Pit5" parent="Blockers" unique_id=753846767 instance=ExtResource("3_5vw27")]
+position = Vector2(152, 408)
+kind = 1
+pit = true
+
+[node name="DeepWater" parent="Blockers" unique_id=2049788393 instance=ExtResource("3_5vw27")]
 position = Vector2(472, 456)
 kind = 2
 
-[node name="StoneGroveShrub" parent="Blockers" unique_id=464811194 instance=ExtResource("3_5vw27")]
+[node name="StoneGroveShrub" parent="Blockers" unique_id=1261498962 instance=ExtResource("3_5vw27")]
 position = Vector2(72, 472)
 
-[node name="TideLakeWater" parent="Blockers" unique_id=42091083 instance=ExtResource("3_5vw27")]
+[node name="TideLakeWater" parent="Blockers" unique_id=1373816335 instance=ExtResource("3_5vw27")]
 position = Vector2(904, 472)
 kind = 2
 
-[node name="EmberCavesRock" parent="Blockers" unique_id=1272014857 instance=ExtResource("3_5vw27")]
+[node name="Pit6" parent="Blockers" unique_id=1660354574 instance=ExtResource("3_5vw27")]
+position = Vector2(488, 552)
+kind = 1
+pit = true
+
+[node name="EmberCavesRock" parent="Blockers" unique_id=1787649759 instance=ExtResource("3_5vw27")]
 position = Vector2(312, 584)
 kind = 3
 
-[node name="Areas" type="Node2D" parent="." unique_id=1489337316]
+[node name="Areas" type="Node2D" parent="." unique_id=2139204646]
 
-[node name="Shrine" type="Area2D" parent="Areas" unique_id=779409845]
+[node name="Shrine" type="Area2D" parent="Areas" unique_id=914705540]
 position = Vector2(480, 336)
 collision_layer = 0
 collision_mask = 2
 monitorable = false
 
-[node name="Shape" type="CollisionShape2D" parent="Areas/Shrine" unique_id=1694138500]
+[node name="Shape" type="CollisionShape2D" parent="Areas/Shrine" unique_id=1119679457]
 shape = SubResource("RectangleShape2D_4c57u")
 
-[node name="StoneGrove" type="Area2D" parent="Areas" unique_id=996425211]
+[node name="StoneGrove" type="Area2D" parent="Areas" unique_id=155768993]
 position = Vector2(160, 328)
 collision_layer = 0
 collision_mask = 2
 monitorable = false
 
-[node name="Shape" type="CollisionShape2D" parent="Areas/StoneGrove" unique_id=1956917366]
+[node name="Shape" type="CollisionShape2D" parent="Areas/StoneGrove" unique_id=1533985540]
 shape = SubResource("RectangleShape2D_efxa6")
 
-[node name="GaleCliffs" type="Area2D" parent="Areas" unique_id=1077771492]
+[node name="GaleCliffs" type="Area2D" parent="Areas" unique_id=966173816]
 position = Vector2(480, 88)
 collision_layer = 0
 collision_mask = 2
 monitorable = false
 
-[node name="Shape" type="CollisionShape2D" parent="Areas/GaleCliffs" unique_id=580629275]
+[node name="Shape" type="CollisionShape2D" parent="Areas/GaleCliffs" unique_id=952177089]
 shape = SubResource("RectangleShape2D_dg77c")
 
-[node name="TideLake" type="Area2D" parent="Areas" unique_id=1639862363]
+[node name="TideLake" type="Area2D" parent="Areas" unique_id=756781458]
 position = Vector2(816, 328)
 collision_layer = 0
 collision_mask = 2
 monitorable = false
 
-[node name="Shape" type="CollisionShape2D" parent="Areas/TideLake" unique_id=99066787]
+[node name="Shape" type="CollisionShape2D" parent="Areas/TideLake" unique_id=2126183917]
 shape = SubResource("RectangleShape2D_ycdy4")
 
-[node name="EmberCaves" type="Area2D" parent="Areas" unique_id=1828664324]
+[node name="EmberCaves" type="Area2D" parent="Areas" unique_id=895174320]
 position = Vector2(480, 552)
 collision_layer = 0
 collision_mask = 2
 monitorable = false
 
-[node name="Shape" type="CollisionShape2D" parent="Areas/EmberCaves" unique_id=1389895606]
+[node name="Shape" type="CollisionShape2D" parent="Areas/EmberCaves" unique_id=574461878]
 shape = SubResource("RectangleShape2D_w48qg")
 
 [node name="Books" type="Node2D" parent="." unique_id=1453343264]
 
-[node name="GaleCliffs" type="Node2D" parent="Books" unique_id=1711489815]
+[node name="GaleCliffs" type="Node2D" parent="Books" unique_id=874422249]
 
-[node name="Book1" parent="Books/GaleCliffs" unique_id=2061545516 instance=ExtResource("3_ycdy4")]
+[node name="Book1" parent="Books/GaleCliffs" unique_id=703804439 instance=ExtResource("3_ycdy4")]
 position = Vector2(488, 72)
 
-[node name="Book2" parent="Books/GaleCliffs" unique_id=855787818 instance=ExtResource("3_ycdy4")]
+[node name="Book2" parent="Books/GaleCliffs" unique_id=783578575 instance=ExtResource("3_ycdy4")]
 position = Vector2(344, 104)
 
-[node name="Book3" parent="Books/GaleCliffs" unique_id=1102324119 instance=ExtResource("3_ycdy4")]
+[node name="Book3" parent="Books/GaleCliffs" unique_id=1833378908 instance=ExtResource("3_ycdy4")]
 position = Vector2(392, 120)
 
-[node name="Book4" parent="Books/GaleCliffs" unique_id=1108428564 instance=ExtResource("3_ycdy4")]
+[node name="Book4" parent="Books/GaleCliffs" unique_id=80030275 instance=ExtResource("3_ycdy4")]
 position = Vector2(584, 120)
 
-[node name="Book5" parent="Books/GaleCliffs" unique_id=729226358 instance=ExtResource("3_ycdy4")]
+[node name="Book5" parent="Books/GaleCliffs" unique_id=1839616187 instance=ExtResource("3_ycdy4")]
 position = Vector2(648, 120)
 
-[node name="StoneGrove" type="Node2D" parent="Books" unique_id=849195192]
+[node name="StoneGrove" type="Node2D" parent="Books" unique_id=2026534494]
 
-[node name="Book1" parent="Books/StoneGrove" unique_id=1103117095 instance=ExtResource("3_ycdy4")]
+[node name="Book1" parent="Books/StoneGrove" unique_id=226490824 instance=ExtResource("3_ycdy4")]
 position = Vector2(72, 184)
 
-[node name="Book2" parent="Books/StoneGrove" unique_id=306428651 instance=ExtResource("3_ycdy4")]
+[node name="Book2" parent="Books/StoneGrove" unique_id=719940706 instance=ExtResource("3_ycdy4")]
 position = Vector2(248, 216)
 
-[node name="Book3" parent="Books/StoneGrove" unique_id=2101957843 instance=ExtResource("3_ycdy4")]
+[node name="Book3" parent="Books/StoneGrove" unique_id=1886048429 instance=ExtResource("3_ycdy4")]
 position = Vector2(152, 312)
 
-[node name="Book4" parent="Books/StoneGrove" unique_id=610698892 instance=ExtResource("3_ycdy4")]
+[node name="Book4" parent="Books/StoneGrove" unique_id=436196413 instance=ExtResource("3_ycdy4")]
 position = Vector2(232, 408)
 
-[node name="Book5" parent="Books/StoneGrove" unique_id=474165210 instance=ExtResource("3_ycdy4")]
+[node name="Book5" parent="Books/StoneGrove" unique_id=1087999564 instance=ExtResource("3_ycdy4")]
 position = Vector2(104, 456)
 
-[node name="TideLake" type="Node2D" parent="Books" unique_id=278447728]
+[node name="TideLake" type="Node2D" parent="Books" unique_id=788001297]
 
-[node name="Book1" parent="Books/TideLake" unique_id=141571572 instance=ExtResource("3_ycdy4")]
+[node name="Book1" parent="Books/TideLake" unique_id=52254791 instance=ExtResource("3_ycdy4")]
 position = Vector2(728, 184)
 
-[node name="Book2" parent="Books/TideLake" unique_id=1375986502 instance=ExtResource("3_ycdy4")]
+[node name="Book2" parent="Books/TideLake" unique_id=566854398 instance=ExtResource("3_ycdy4")]
 position = Vector2(904, 184)
 
-[node name="Book3" parent="Books/TideLake" unique_id=1331691227 instance=ExtResource("3_ycdy4")]
+[node name="Book3" parent="Books/TideLake" unique_id=1045297632 instance=ExtResource("3_ycdy4")]
 position = Vector2(840, 392)
 
-[node name="Book4" parent="Books/TideLake" unique_id=1006393550 instance=ExtResource("3_ycdy4")]
+[node name="Book4" parent="Books/TideLake" unique_id=1375836242 instance=ExtResource("3_ycdy4")]
 position = Vector2(728, 456)
 
-[node name="Book5" parent="Books/TideLake" unique_id=1233878357 instance=ExtResource("3_ycdy4")]
+[node name="Book5" parent="Books/TideLake" unique_id=1933222922 instance=ExtResource("3_ycdy4")]
 position = Vector2(856, 456)
 
-[node name="EmberCaves" type="Node2D" parent="Books" unique_id=724269709]
+[node name="EmberCaves" type="Node2D" parent="Books" unique_id=1071203716]
 
-[node name="Book1" parent="Books/EmberCaves" unique_id=322305313 instance=ExtResource("3_ycdy4")]
+[node name="Book1" parent="Books/EmberCaves" unique_id=778342709 instance=ExtResource("3_ycdy4")]
 position = Vector2(392, 520)
 
-[node name="Book2" parent="Books/EmberCaves" unique_id=123165445 instance=ExtResource("3_ycdy4")]
+[node name="Book2" parent="Books/EmberCaves" unique_id=2101357572 instance=ExtResource("3_ycdy4")]
 position = Vector2(312, 536)
 
-[node name="Book3" parent="Books/EmberCaves" unique_id=961853896 instance=ExtResource("3_ycdy4")]
+[node name="Book3" parent="Books/EmberCaves" unique_id=1105920912 instance=ExtResource("3_ycdy4")]
 position = Vector2(648, 536)
 
-[node name="Book4" parent="Books/EmberCaves" unique_id=1149265351 instance=ExtResource("3_ycdy4")]
+[node name="Book4" parent="Books/EmberCaves" unique_id=1742386212 instance=ExtResource("3_ycdy4")]
 position = Vector2(488, 568)
 
-[node name="Book5" parent="Books/EmberCaves" unique_id=1797597696 instance=ExtResource("3_ycdy4")]
+[node name="Book5" parent="Books/EmberCaves" unique_id=462806210 instance=ExtResource("3_ycdy4")]
 position = Vector2(568, 600)
 
 [node name="Enemies" type="Node2D" parent="." unique_id=391290480]
@@ -263,7 +293,7 @@ autoplay = true
 
 [node name="HUD" parent="." unique_id=1747292390 instance=ExtResource("10_82xsv")]
 
-[node name="GemStands" parent="." unique_id=40263156 instance=ExtResource("10_4c57u")]
+[node name="GemStands" parent="." unique_id=1599782566 instance=ExtResource("10_4c57u")]
 position = Vector2(472, 280)
 
 [connection signal="health_changed" from="Player" to="." method="_on_player_health_changed"]

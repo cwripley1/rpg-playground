@@ -1,18 +1,21 @@
 extends StaticBody2D
 ## Something on a path that one item opens (see LORE.md):
-##   Shrub: the sword cuts it down.         Hole: the jump boots jump over it.
+##   Shrub: the sword cuts it down.         Hole: the jump boots jump over it; walking
+##                                           in, the hero falls and loses a heart.
 ##   Deep water: the flippers swim it.       Cracked rock: a bomb breaks it.
 ## A cut shrub or broken rock is saved in Progress under this node's name, so it stays gone.
 
 enum Kind { SHRUB, HOLE, DEEP_WATER, CRACKED_ROCK }
 
-## Physics layers (see Project Settings > Layer Names). The hero turns off the hole
-## layer while jumping, and the deep water layer once it has the flippers.
+## Physics layers (see Project Settings > Layer Names). The hero doesn't collide with
+## holes (it falls in instead), and turns off the deep water layer once it has the flippers.
 const WALLS := 1
 const HOLES := 4
 const DEEP_WATER := 8
 
 @export var kind := Kind.SHRUB
+## A hole off the paths, there only to fall into. The map doesn't mark it as in the way.
+@export var pit := false
 
 @onready var sprite: Sprite2D = $Sprite
 
