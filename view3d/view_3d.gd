@@ -89,6 +89,11 @@ func _ready() -> void:
 	mirror = preload("res://view3d/sprite_mirror.gd").new()
 	mirror.level = level
 	add_child(mirror)
+	var things: Node3D = preload("res://view3d/things_3d.gd").new()
+	things.name = "Things"
+	things.level = level
+	things.view = self
+	add_child(things)
 
 	camera = Camera3D.new()
 	camera.fov = 42.0

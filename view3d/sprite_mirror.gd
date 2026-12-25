@@ -43,6 +43,8 @@ func wanted(s: Sprite2D) -> bool:
 		return false
 	if ground_node(s).is_in_group("holes"):
 		return false            # the 3D world digs a real pit there (view_3d.gd build_pits)
+	if s.name == "Sprite" and s.get_parent().is_in_group("chests"):
+		return false            # chests are 3D models (things_3d.gd); their Reward still shows
 	if s.get_canvas_layer_node() != null:
 		return false            # on a canvas layer of its own, like the HUD: still drawn in 2D
 	var p := s.get_parent()
@@ -146,6 +148,17 @@ func copy(s: Sprite2D, t: Sprite3D) -> void:
 	if body.has_method("is_falling") and body.is_falling():
 		# Falling into a pit: drop down into it as the 2D picture shrinks away.
 		up -= clampf(body.fall_time / FALL_TIME, 0.0, 1.0) * 1.1
+	var turn := 0.0
+	if is_book(body):
+		# Books float, turn slowly and glow a little, so they catch the eye.
+		var t_now := Time.get_ticks_msec() / 1000.0 + base.x * 0.13
+		up += 0.18 + sin(t_now * 2.2) * 0.07
+		turn = sin(t_now * 1.3) * 0.9
+		t.modulate = colour * Color(1.3, 1.3, 1.3)
 	t.position = Vector3(middle.x / 16.0, up, base.y / 16.0 + 0.02 * s.z_index)
-	t.rotation = Vector3(deg_to_rad(LEAN), 0, -s.global_rotation)
+	t.rotation = Vector3(deg_to_rad(LEAN), turn, -s.global_rotation)
 	t.render_priority = clampi(s.z_index, -10, 10)
+
+
+func is_book(body: Node) -> bool:
+	return body.scene_file_path == "res://book/book.tscn"
