@@ -2,6 +2,7 @@
 
 [ext_resource type="Texture2D" path="res://art/tileset_floor.png" id="1_rj6qb"]
 [ext_resource type="Texture2D" path="res://art/tileset_village_abandoned.png" id="2_uvsqm"]
+[ext_resource type="Texture2D" path="res://art/world/bush.png" id="3_bush"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_atgrj"]
 resource_name = "Ground"
@@ -938,8 +939,15 @@ texture = ExtResource("2_uvsqm")
 19:11/0 = 0
 19:11/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_bush"]
+resource_name = "Bushes"
+texture = ExtResource("3_bush")
+0:0/0 = 0
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+
 [resource]
 physics_layer_0/collision_layer = 1
 physics_layer_0/collision_mask = 0
 sources/0 = SubResource("TileSetAtlasSource_atgrj")
 sources/1 = SubResource("TileSetAtlasSource_oh0i7")
+sources/2 = SubResource("TileSetAtlasSource_bush")

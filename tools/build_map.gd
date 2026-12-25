@@ -7,7 +7,8 @@ extends SceneTree
 ## One character is one 16-pixel tile:
 ##   .  grass            :  dark grass        =  dirt path        s  sand
 ##   c  cave floor       f  shrine floor      w  deep water (solid)
-##   #  trees (solid)    o  boulder (solid)
+##   #  trees (solid): a whole 2x2 tree where four # fill one, a small bush elsewhere
+##   o  boulder (solid)  F  a wooden fence (solid; its top half is drawn on the tile above)
 ##   P  where the hero starts                 A  the gem stands in the inner shrine
 ##   S G T E  chest spots: Stone Grove, Gale Cliffs, Tide Lake, Ember Caves
 ##   1 2 3 4  blockers: shrub, hole, deep water, cracked rock (the shrine wall)
@@ -22,6 +23,8 @@ const GROUND := {
 }
 const BOULDER := Vector2i(7, 4)
 const TREE := Vector2i(4, 6)        # top-left quarter of the 2x2 tree
+const BUSH_SOURCE := 2              # art/world/bush.png, one tile
+const FENCE := Vector2i(9, 10)      # bottom row of the palisade; the left end, then 10, then 11 for the right end
 const CHESTS := {"S": "StoneGrove", "G": "GaleCliffs", "T": "TideLake", "E": "EmberCaves"}
 ## Blocker spot -> [its name, its kind in blockers/blocker.gd]
 const BLOCKERS := {"1": ["Shrub", 0], "2": ["Hole", 1], "3": ["DeepWater", 2], "4": ["ShrineWall", 3]}
@@ -37,8 +40,19 @@ func _initialize() -> void:
 	var scene: Node2D = load("res://main.tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
 	var ground: TileMapLayer = scene.get_node("Ground")
 	var obstacles: TileMapLayer = scene.get_node("Obstacles")
+	var decor: TileMapLayer = scene.get_node_or_null("Decor")
+	if decor == null:
+		# Drawn over the walls but under the hero, and never solid: the tops of fences.
+		decor = TileMapLayer.new()
+		decor.name = "Decor"
+		decor.tile_set = obstacles.tile_set
+		decor.collision_enabled = false
+		scene.add_child(decor)
+		scene.move_child(decor, obstacles.get_index() + 1)
+		decor.owner = scene
 	ground.clear()
 	obstacles.clear()
+	decor.clear()
 	for group in ["Chests", "Blockers", "Areas", "GemStands"]:
 		var old := scene.get_node_or_null(group)
 		if old:
@@ -59,7 +73,16 @@ func _initialize() -> void:
 			ground.set_cell(cell, 0, GROUND.get(ch, ground_near(rows, x, y)))
 			match ch:
 				"#":
-					obstacles.set_cell(cell, 1, TREE + Vector2i(x % 2, y % 2))
+					if whole_tree(rows, x, y):
+						obstacles.set_cell(cell, 1, TREE + Vector2i(x % 2, y % 2))
+					else:
+						obstacles.set_cell(cell, BUSH_SOURCE, Vector2i.ZERO)
+				"F":
+					var left := x > 0 and row[x - 1] == "F"
+					var right := x + 1 < row.length() and row[x + 1] == "F"
+					var column := FENCE.x + (1 if left and right else (2 if left else 0))
+					obstacles.set_cell(cell, 1, Vector2i(column, FENCE.y))
+					decor.set_cell(cell + Vector2i.UP, 1, Vector2i(column, FENCE.y - 1))
 				"o":
 					obstacles.set_cell(cell, 1, BOULDER)
 				"P":
@@ -111,6 +134,17 @@ func _initialize() -> void:
 	print("Map built: %d x %d tiles" % [rows[0].length(), rows.size()])
 	scene.free()
 	quit()
+
+
+## True when this # is part of a 2x2 block of # that lines up with the tree grid.
+func whole_tree(rows: PackedStringArray, x: int, y: int) -> bool:
+	var left := x - x % 2
+	var top := y - y % 2
+	for yy in [top, top + 1]:
+		for xx in [left, left + 1]:
+			if yy >= rows.size() or xx >= rows[yy].length() or rows[yy][xx] != "#":
+				return false
+	return true
 
 
 ## Tiles under walls, markers and guards take the most common ground around them.
