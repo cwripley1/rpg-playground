@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bwel85odw46lr"
-path="res://.godot/imported/swing.png-8d91d714f92099710eec5985980cc697.ctex"
+uid="uid://dltvdqhfjgpye"
+path="res://.godot/imported/hero_slash.png-ab219156753940073ff7f4d4b7a57238.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui/swing.png"
-dest_files=["res://.godot/imported/swing.png-8d91d714f92099710eec5985980cc697.ctex"]
+source_file="res://art/hero_slash.png"
+dest_files=["res://.godot/imported/hero_slash.png-ab219156753940073ff7f4d4b7a57238.ctex"]
 
 [params]
 

@@ -1,9 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://player/player.gd" id="1"]
 [ext_resource type="Texture2D" path="res://art/hero_green_cloak.png" id="2"]
 [ext_resource type="Texture2D" path="res://art/shadow.png" id="3"]
-[ext_resource type="Texture2D" path="res://art/ui/swing.png" id="4"]
+[ext_resource type="Texture2D" path="res://art/hero_slash.png" id="4"]
+[ext_resource type="AudioStream" path="res://art/sfx/grunt.wav" id="5"]
+[ext_resource type="AudioStream" path="res://art/sfx/swish.wav" id="6"]
 
 [sub_resource type="CircleShape2D" id="shape"]
 radius = 5.0
@@ -27,9 +29,22 @@ hframes = 9
 vframes = 4
 frame = 18
 
-[node name="Swing" type="Sprite2D" parent="."]
+[node name="Slash" type="Sprite2D" parent="."]
 visible = false
+position = Vector2(0, -9)
+scale = Vector2(0.5, 0.5)
 texture = ExtResource("4")
+hframes = 6
+vframes = 4
+frame = 12
+
+[node name="Grunt" type="AudioStreamPlayer2D" parent="."]
+stream = ExtResource("5")
+volume_db = -4.0
+
+[node name="Swish" type="AudioStreamPlayer2D" parent="."]
+stream = ExtResource("6")
+volume_db = -2.0
 
 [node name="Shape" type="CollisionShape2D" parent="."]
 shape = SubResource("shape")
