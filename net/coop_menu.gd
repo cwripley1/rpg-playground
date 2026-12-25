@@ -13,6 +13,7 @@ var _games: VBoxContainer
 var _address: LineEdit
 var _view := ""
 var _paused_before := false
+var join_only := false          # opened from the start screen: only joining, and Back closes it
 
 
 func _init() -> void:
@@ -61,6 +62,15 @@ func open() -> void:
 		show_hosting()
 	else:
 		show_choose()
+
+
+## Opens straight on Join a game, for the start screen, where there's no game to host.
+func open_join() -> void:
+	join_only = true
+	if not visible:
+		_paused_before = get_tree().paused
+	show()
+	show_join()
 
 
 func close() -> void:
@@ -140,7 +150,10 @@ func _on_stop_hosting_pressed() -> void:
 
 func _on_join_back_pressed() -> void:
 	Coop.stop_browsing()
-	show_choose()
+	if join_only:
+		close()
+	else:
+		show_choose()
 
 
 func _on_join_address_pressed() -> void:
@@ -182,7 +195,7 @@ func _on_games_changed() -> void:
 func _on_failed(reason: String) -> void:
 	if not visible:
 		return
-	if _view in ["joining", "join"]:
+	if _view in ["joining", "join"] or join_only:
 		show_join(reason)
 	else:
 		show_choose(reason)

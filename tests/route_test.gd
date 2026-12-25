@@ -1,5 +1,5 @@
 extends SceneTree
-## Plays the whole game from a new save to the win, in the order LORE.md tells it, with
+## Plays the whole game from a new save file to the win, in the order LORE.md tells it, with
 ## pretend key presses: Stone Grove, Gale Cliffs, Tide Lake, Ember Caves, then the shrine.
 ## It starts by taking one guard's strike, then the guards are taken away, so the rest
 ## checks the route itself, not dodging. Each gem must add a heart and fill them all.
@@ -20,9 +20,13 @@ func _initialize() -> void:
 
 func run() -> void:
 	Progress = root.get_node("Progress")
-	Progress.save_path = "user://route_test_save.json"
-	Progress.reset()
-	await new_level(true)
+	# Three save files of the test's own. File 1 holds another game, which must stay as it is.
+	Progress.slot_pattern = "user://route_test_save_%d.json"
+	for number in range(1, 4):
+		Progress.delete_slot(number)
+	Progress.use_slot(1)
+	Progress.give_item(&"sword")
+	await start_from_file(2, true)
 	await test_a_guard_strikes()
 
 	await test_shrine_needs_every_gem()
@@ -71,13 +75,54 @@ func run() -> void:
 	check(main.get_node("GemStands").is_lit, "the four gems light the shrine")
 	check(paused and main.get_node("HUD/Message/Box/Label").text == "The shrine is lit again!",
 			"lighting the shrine wins the game")
+	await test_the_win_is_in_its_save_file()
 
 	print("%d failed" % failures)
 	quit(1 if failures > 0 else 0)
 
 
+## Opens the game on the start screen and taps save file `number`, like a player.
+func start_from_file(number: int, keep_guards := false) -> void:
+	change_scene_to_file("res://start/start_screen.tscn")
+	await frames(5)
+	var slot: Node = current_scene.get_node("Box/Slots/Slot%d" % number)
+	check(slot.get_node("Play/Inside/Status").text == "New game", "save file %d starts empty" % number)
+	slot.get_node("Play").pressed.emit()
+	await level_ready(keep_guards)
+	check(Progress.slot == number and Progress.save_path == Progress.slot_path(number),
+			"the game plays from save file %d" % number)
+
+
+## The whole route was saved in file 2, file 1 still has its own game, file 3 is empty,
+## and the start screen shows all three that way.
+func test_the_win_is_in_its_save_file() -> void:
+	var two: Dictionary = Progress.slot_summary(2)
+	check(not two.empty and two.gems == 4 and two.books == 20 and two.items == 4,
+			"save file 2 holds the whole route: 4 gems, 20 books, 4 items")
+	var one: Dictionary = Progress.slot_summary(1)
+	check(not one.empty and one.gems == 0 and one.items == 1, "save file 1 keeps its own game")
+	check(Progress.slot_summary(3).empty, "save file 3 stays empty")
+	var hud: Node = main.get_node("HUD")
+	hud.get_node("Message").hide()
+	hud.open_settings()
+	hud.get_node("Settings/Panel/Box/SaveFiles").pressed.emit()
+	await frames(5)
+	check(current_scene.name == "StartScreen" and not paused, "Save files in settings goes back to the start screen")
+	var shown: Node = current_scene.get_node("Box/Slots/Slot2/Play/Inside")
+	check(shown.get_node("Counts/Books/Count").text == "20/20" and shown.get_node("Items").text == "4 of 4 items",
+			"the start screen shows save file 2's books and items")
+	check(shown.get_node("Gems").get_children().all(func(gem): return not "empty" in gem.texture.resource_path),
+			"and all four of its gems")
+	check(current_scene.has_node("Box/Slots/Slot3/Play/Inside/Status"), "save file 3 still says New game")
+
+
 func new_level(keep_guards := false) -> void:
 	change_scene_to_file("res://main.tscn")
+	await level_ready(keep_guards)
+
+
+## Waits for the level to open, then takes the guards away unless keep_guards.
+func level_ready(keep_guards := false) -> void:
 	await frames(10)
 	main = current_scene
 	player = main.get_node("Player")

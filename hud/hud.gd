@@ -46,6 +46,7 @@ func _ready() -> void:
 	show_gems()
 	Updates.checked.connect(_on_update_checked)
 	_on_update_checked(Updates.state)    # the check at launch may already be done
+	_add_save_files_button()
 
 
 func _process(_delta: float) -> void:
@@ -236,6 +237,29 @@ func close_settings() -> void:
 		$WheelButtonSpot.show()
 		$MapButton.show()
 		$ActionButtons.visible = not wheel.visible
+
+
+## Settings has a Save files button, just above Close, back to the start screen.
+func _add_save_files_button() -> void:
+	var box := $Settings/Panel/Box
+	var button: Button = box.get_node("Close").duplicate(0)
+	button.name = "SaveFiles"
+	button.text = "Save files"
+	button.pressed.connect(_on_save_files_pressed)
+	box.add_child(button)
+	box.move_child(button, box.get_node("Close").get_index())
+
+
+## Back to the start screen. Your game is already saved. It ends co-op first: a joiner
+## goes back on its own, and a host stops hosting.
+func _on_save_files_pressed() -> void:
+	close_settings()
+	var was_friends_game := not Progress.saving
+	Coop.leave()
+	if was_friends_game:
+		return                  # leaving takes a joiner back to the start screen
+	get_tree().paused = false
+	get_tree().change_scene_to_file(Coop.START_SCREEN)
 
 
 func _on_play_together_pressed() -> void:

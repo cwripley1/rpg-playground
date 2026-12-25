@@ -12,6 +12,11 @@ four). Losing the last heart ends the run; Play again starts back at the shrine,
 everything found.
 Move with the on-screen stick, the arrow keys, or WASD.
 
+The game opens on a start screen with three save files. Each shows its Spirit Gems, books
+found and items, or "New game" if it's empty: tap one to play it. A used one has a Delete
+button that asks first. The cog's **Save files** button goes back to the start screen. Games
+saved before there were three files are in save file 1.
+
 The round buttons on the right swing the sword (J or Space), use the active item (K), and open
 a chest you're standing next to (the chest button, or E). It lights up when a chest is in reach.
 The button on the left opens the item wheel (Tab or I), which pauses the game: tap an
@@ -40,7 +45,8 @@ press Back (or Escape) for the whole map. Tap outside the areas (or M) to go bac
   and the map screen (`map_screen.gd`, drawn from the level's own tiles each time it opens)
 - `items/`: the item list (`items.gd`) and the bomb
 - `blockers/`: the shrub (the sword cuts it), the hole (the jump boots jump it), deep water (the flippers swim it) and cracked rock (a bomb breaks it) that close the paths, from `LORE.md`. Their art in `art/world/`, and the small bush that fills gaps too small for a whole tree, is drawn by `tools/make_world_art.py`
-- `progress/`: what the hero has found (items, Spirit Gems, opened chests, cleared blockers), saved on the phone after every change and kept through Play again
+- `start/`: the start screen with the three save files (`start_screen.gd`)
+- `progress/`: what the hero has found (items, Spirit Gems, opened chests, cleared blockers), saved after every change in save file 1, 2 or 3 (`user://save_<n>.json`) and kept through Play again
 - `updates/`: asks GitHub for the newest release when the game opens and from settings
 - `net/`: co-op on the same Wi-Fi. `coop.gd` hosts, finds and joins games (see Co-op below)
 - `world/tileset.tres`: the tiles you paint with
@@ -66,6 +72,11 @@ the Wi-Fi about once a second on port 24681, and the other phone lists what it h
 and joins. Typing the host's address also works, for Wi-Fi that hides phones from each
 other. Both phones must run the same version of the game.
 
+The host plays from one of its save files. The friend can join from the start screen's
+**Join a friend**, with no save file: the host sends what it has found, the friend plays
+that, and nothing is written to the friend's own save files. When the friend leaves co-op
+(or the host goes), the friend goes back to the start screen.
+
 When a friend joins, both phones start the level fresh. `net/coop_level.gd` then sends
 this phone's hero (place, facing and look) about 20 times a second, and shows the
 friend's hero, with their phone's name over it, gliding between updates. The friend's
@@ -88,7 +99,7 @@ phones.
 `tools/coop_test.sh` (run by `tools/test.sh`) starts two copies of the game on one
 computer and checks that they find each other, connect, refuse a different version,
 see each other's heroes walk, share guards and books, end and restart together, and
-notice leaving. `tests/coop_screenshots.gd` records
+notice leaving. `tests/coop_screenshots.gd` and `tests/start_screenshots.gd` record
 the co-op screenshots (run it under `xvfb-run`, like the settings ones).
 
 ## Shipping
