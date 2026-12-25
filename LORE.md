@@ -1,0 +1,86 @@
+# Lore: the four Spirit Gems
+
+This is the story and the map plan for RPG Playground. It sets up a small
+metroidvania: four areas, and each one holds an item that opens the next.
+It starts as a skeleton build with one area of each kind, to be filled in later.
+Names here are working names and can change.
+
+## The story
+
+Four Spirit Gems once kept the valley in balance:
+
+| Gem | Element | What it kept |
+|---|---|---|
+| **Stone** | Earth | The ground firm and the trees growing |
+| **Gale** | Wind | The air moving and the weather kind |
+| **Tide** | Water | The rivers clear and the lake full |
+| **Ember** | Fire | The hearths warm and the caves lit |
+
+The gems sat together in the shrine at the center of the valley. One night they
+were scattered, one to each corner of the valley, and the shrine went dark.
+Without the gems the wild crept back: shrubs choked the paths, the cliff
+trails cracked open, the lake rose over the roads, and the caves sealed
+themselves behind rock.
+
+Guards still walk the old roads, but they no longer know what they guard.
+
+The hero sets out from the dark shrine to bring all four gems home.
+
+## The areas, in play order
+
+Each area has one treasure chest. The chest holds the area's gem and an item.
+The item opens the way to the next area.
+
+| # | Area | Element | Blocked by | Chest item | What the item does |
+|---|---|---|---|---|---|
+| 1 | **Stone Grove** | Earth | Nothing, open from the start | Sword | Cuts shrubs |
+| 2 | **Gale Cliffs** | Wind | Shrubs | Jump boots | Jumps over holes |
+| 3 | **Tide Lake** | Water | Holes | Flippers | Swims through deep water |
+| 4 | **Ember Caves** | Fire | Deep water at the entrance | Bombs | Break cracked rock |
+
+### 1. Stone Grove (earth)
+A quiet wood of mossy standing stones, close to the shrine. It's the first place
+the hero can reach. The chest waits in a clearing ringed by stones, and holds the
+**sword** and the **Stone gem**.
+
+### 2. Gale Cliffs (wind)
+High, windy ledges reached by a path that shrubs have grown over. The sword
+cuts through them. The chest sits on the highest ledge, with the **jump boots**
+and the **Gale gem**.
+
+### 3. Tide Lake (water)
+A flooded shore past a broken bridge, where the path drops into holes. The jump
+boots clear them. The chest is on a small island, with the **flippers** and the
+**Tide gem**.
+
+### 4. Ember Caves (fire)
+Warm caves whose mouth sits behind deep water. The flippers get the hero across.
+The chest is in the deepest cave, with the **bombs** and the **Ember gem**.
+
+## The ending
+
+A cracked wall has sealed the inner shrine since the night the gems were lost.
+Bombs break it open. Inside, the hero places all four gems on their stands,
+the shrine lights up again, and the game is won.
+
+The four gems replace the old goal of collecting books.
+
+## The skeleton build
+
+The first build keeps everything small, so the whole loop works before any area
+gets bigger:
+
+- **One map:** the shrine as a hub in the middle, with one path out to each area.
+- **One blocker per item:** a shrub tile, a hole tile, a deep water tile and a
+  cracked rock tile, each placed where it seals the next area.
+- **One chest per area**, holding that area's item and gem. A chest opens once.
+- **A small save:** which items and gems the hero has, kept between sessions.
+- **The shrine ending:** the cracked wall, the four gem stands and the win.
+- **Guards stay** as they are, walking the roads.
+
+## Later ideas (not in the skeleton)
+
+- More rooms in each area, with small puzzles that use the items in new ways.
+- A boss or guardian at each gem.
+- Old items that open shortcuts back to the shrine.
+- Signs and a shrine keeper who tells the story in the game.
