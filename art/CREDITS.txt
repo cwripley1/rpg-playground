@@ -1,6 +1,57 @@
-All art, the font and the music in this folder (and icon.png) come from the
-Ninja Adventure asset pack by Pixel-Boy and AAA.
+All art, the font and the music in this folder (and icon.png), except
+hero_green_cloak.png, come from the Ninja Adventure asset pack by Pixel-Boy and AAA.
 https://pixel-boy.itch.io/ninja-adventure-asset-pack
 Licence: Creative Commons Zero (CC0). Credit is appreciated, not required.
 The files were copied from the author's own Godot project:
 https://github.com/pixel-boy/NinjaAdventure
+
+
+hero_green_cloak.png
+--------------------
+Built from Universal LPC Spritesheet Character Generator art.
+Credit is required. Licenses as listed per part.
+
+cape/solid/bg/walk.png
+  Authors: Nila122,JaidynReiman
+  Licenses: OGA-BY 3.0,CC-BY-SA 3.0,GPL 3.0
+  https://opengameart.org/content/lpc-curly-hair-elven-ears-white-cape-with-blue-trim-and-more,https://opengameart.org/content/lpc-roman-armor
+
+cape/solid/fg/walk.png
+  Authors: bluecarrot16,JaidynReiman
+  Licenses: OGA-BY 3.0,CC-BY-SA 3.0,GPL 3.0
+  https://opengameart.org/content/lpc-curly-hair-elven-ears-white-cape-with-blue-trim-and-more,https://opengameart.org/content/lpc-roman-armor,http://opengameart.org/content/lpc-clothing-updates
+
+body/bodies/male/walk.png
+  Authors: bluecarrot16,JaidynReiman,Benjamin K. Smith (BenCreating),Evert,Eliza Wyatt (ElizaWy),TheraHedwig,MuffinElZangano,Durrani,Johannes Sjölund (wulax),Stephen Challener (Redshrike)
+  Licenses: OGA-BY 3.0,CC-BY-SA 3.0,GPL 3.0
+  https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles,https://opengameart.org/content/lpc-medieval-fantasy-character-sprites,https://opengameart.org/content/lpc-male-jumping-animation-by-durrani,https://opengameart.org/content/lpc-runcycle-and-diagonal-walkcycle,https://opengameart.org/content/lpc-revised-character-basics,https://opengameart.org/content/lpc-be-seated,https://opengameart.org/content/lpc-runcycle-for-male-muscular-and-pregnant-character-bases-with-modular-heads,https://opengameart.org/content/lpc-jump-expanded,https://opengameart.org/content/lpc-character-bases
+
+head/heads/human/male/walk.png
+  Authors: bluecarrot16,Benjamin K. Smith (BenCreating),Stephen Challener (Redshrike)
+  Licenses: OGA-BY 3.0,CC-BY-SA 3.0,GPL 3.0
+  https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles,https://opengameart.org/content/lpc-character-bases
+
+legs/pants/male/walk.png
+  Authors: bluecarrot16,JaidynReiman,ElizaWy,Matthew Krohn (makrohn),Johannes Sjölund (wulax),Stephen Challener (Redshrike)
+  Licenses: OGA-BY 3.0,GPL 3.0,CC-BY-SA 3.0
+  https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles,https://opengameart.org/content/lpc-medieval-fantasy-character-sprites,https://opengameart.org/content/lpc-expanded-pants
+
+feet/boots/basic/male/walk.png
+  Authors: JaidynReiman,bluecarrot16,Nila122
+  Licenses: OGA-BY 3.0,CC-BY-SA 3.0,GPL 2.0,GPL 3.0
+  https://opengameart.org/content/lpc-clothes-and-hair,https://opengameart.org/content/lpc-expanded-socks-shoes
+
+torso/clothes/longsleeve/laced/male/walk/forest.png
+  Authors: bluecarrot16,JaidynReiman,Stephen Challener (Redshrike),Johannes Sjölund (wulax)
+  Licenses: CC-BY-SA 3.0,GPL 3.0
+  https://opengameart.org/content/lpc-medieval-fantasy-character-sprites,https://opengameart.org/content/lpc-pirates
+
+hair/messy1/adult/walk.png
+  Authors: JaidynReiman,Manuel Riecke (MrBeast)
+  Licenses: CC-BY-SA 3.0,GPL 3.0
+  https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles,https://opengameart.org/content/lpc-expanded-hair
+
+Generator: https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator
+Each part may be used under any one of the licences listed for it. Credit to the
+authors above is required. Changes: the parts were stacked into one walk sheet and
+the hair, cape, pants and boots were recoloured with the generator's own palettes.

@@ -1,6 +1,7 @@
 # RPG Playground
 
-A small top-down game made with Godot 4.8 and the Ninja Adventure art.
+A small top-down game made with Godot 4.8, the Ninja Adventure art, and a hero
+made from Liberated Pixel Cup (LPC) art.
 
 Collect all 5 books. Each touch from a guard costs a heart, and you have 3.
 Move with the on-screen stick, the arrow keys, or WASD.
@@ -22,7 +23,7 @@ Move with the on-screen stick, the arrow keys, or WASD.
 ## Three easy first changes
 1. Click `Player` in `main.tscn` and change Speed in the Inspector.
 2. Select a book under `Books`, press Ctrl+D, and drag the copy somewhere. The count updates itself.
-3. Select `Obstacles` and paint more trees. Everything on that layer's "Solid things" tiles blocks the ninja.
+3. Select `Obstacles` and paint more trees. Everything on that layer's "Solid things" tiles blocks the hero.
 
 ## Shipping
 
