@@ -1,7 +1,7 @@
 extends SceneTree
 ## Saves the 2D hub and the 2.5D hub test from the same spot, to compare them.
 ## Needs a screen, so on Linux run it under xvfb-run:
-##   xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 --script tools/screenshot_hub_25d.gd -- <output folder>
+##   xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1600x720 --script tools/screenshot_hub_25d.gd -- <output folder>
 
 
 func _initialize() -> void:
@@ -34,8 +34,9 @@ func run() -> void:
 	hero.facing = 2
 	for i in 40: await process_frame
 	await shot(out, "hub_25d_grass")
-	hero.position = Vector3(29.5, 0, 13.6)
-	hero.facing = 0
+	# South by the pond, with trees between him and the camera: they should fade.
+	hero.position = Vector3(30.0, 0, 27.4)
+	hero.facing = 2
 	for i in 40: await process_frame
 	await shot(out, "hub_25d_north")
 	quit()

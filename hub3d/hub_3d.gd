@@ -30,6 +30,7 @@ var rng := RandomNumberGenerator.new()
 var hero: CharacterBody3D
 var camera: Camera3D
 var grass_material: ShaderMaterial
+var foliage_material: ShaderMaterial
 var windmill_blades: Node3D
 var crystals: Array[Node3D] = []
 var walls: StaticBody3D
@@ -39,6 +40,11 @@ var hud: CanvasLayer
 func _ready() -> void:
 	rng.seed = 2525             # the same trees and grass every time
 	rows = FileAccess.get_file_as_string(LAYOUT).strip_edges().split("\n")
+	if rows.size() < BOTTOM + 1:
+		# The map text has to be packed with the app (include_filter in export_presets.cfg).
+		push_error("Couldn't read %s" % LAYOUT)
+	foliage_material = ShaderMaterial.new()
+	foliage_material.shader = load("res://hub3d/foliage.gdshader")
 	walls = StaticBody3D.new()
 	walls.name = "Walls"
 	walls.collision_layer = 1
@@ -89,6 +95,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	update_camera(delta)
 	grass_material.set_shader_parameter("hero_pos", hero.global_position)
+	foliage_material.set_shader_parameter("hero_pos", hero.global_position)
 	if windmill_blades:
 		windmill_blades.rotate_object_local(Vector3.FORWARD, delta * 0.9)
 	var t := Time.get_ticks_msec() / 1000.0
@@ -100,9 +107,9 @@ func _process(delta: float) -> void:
 ## The camera floats behind and above the hero and catches up smoothly.
 func update_camera(delta: float) -> void:
 	var target := hero.global_position + Vector3(0, 0.6, 0)
-	var wanted := target + Vector3(0, 9.0, 7.6)
+	var wanted := target + Vector3(0, 7.4, 6.8)
 	camera.position = camera.position.lerp(wanted, clampf(delta * 5.0, 0.0, 1.0))
-	camera.look_at(camera.position - Vector3(0, 9.0, 7.6), Vector3.UP)
+	camera.look_at(camera.position - Vector3(0, 7.4, 6.8), Vector3.UP)
 
 
 # --- The map --------------------------------------------------------------------
@@ -111,12 +118,12 @@ func char_at(x: int, y: int) -> String:
 	if x < LEFT or x > RIGHT or y < TOP or y > BOTTOM:
 		return "#"
 	if y >= rows.size() or x >= rows[y].length():
-		return "#"
+		return "."
 	return rows[y][x]
 
 
 func find_cell(ch: String) -> Vector2i:
-	for y in range(TOP, BOTTOM + 1):
+	for y in range(TOP, mini(BOTTOM + 1, rows.size())):
 		var x := rows[y].find(ch, LEFT)
 		if x >= 0 and x <= RIGHT:
 			return Vector2i(x, y)
@@ -223,6 +230,13 @@ func colored(roughness := 0.9, emission := 0.0) -> StandardMaterial3D:
 	return mat
 
 
+func ground(kind: int) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://hub3d/ground.gdshader")
+	mat.set_shader_parameter("kind", kind)
+	return mat
+
+
 func box(size: Vector3) -> BoxMesh:
 	var b := BoxMesh.new()
 	b.size = size
@@ -264,19 +278,18 @@ func build_ground() -> void:
 					# A dark bed with a slightly smaller paving stone on top, so the gaps show.
 					tiles.grout.append(Transform3D(Basis(), c + Vector3(0, -0.15, 0)))
 					tints.grout.append(GROUT)
-					var turn := Basis(Vector3.UP, rng.randf_range(-0.03, 0.03))
-					tiles.stone.append(Transform3D(turn, c + Vector3(0, 0.03, 0)))
-					tints.stone.append(jitter(STONE, 0.04))
+					tiles.stone.append(Transform3D(Basis(), c + Vector3(0, 0.03, 0)))
+					tints.stone.append(jitter(STONE, 0.015))
 				"water":
 					tiles.bed.append(Transform3D(Basis(), c + Vector3(0, -0.5, 0)))
 					tints.bed.append(Color(0.30, 0.36, 0.30))
 	var slab := box(Vector3(1, 0.3, 1))
-	multimesh(slab, tiles.grass, tints.grass, colored(), false)
-	multimesh(slab, tiles.dark, tints.dark, colored(), false)
-	multimesh(slab, tiles.dirt, tints.dirt, colored(), false)
+	multimesh(slab, tiles.grass, tints.grass, ground(0), false)
+	multimesh(slab, tiles.dark, tints.dark, ground(0), false)
+	multimesh(slab, tiles.dirt, tints.dirt, ground(1), false)
 	multimesh(slab, tiles.grout, tints.grout, colored(), false)
 	multimesh(slab, tiles.bed, tints.bed, colored(), false)
-	multimesh(box(Vector3(0.92, 0.07, 0.92)), tiles.stone, tints.stone, colored(0.75), false)
+	multimesh(box(Vector3(1.0, 0.07, 1.0)), tiles.stone, tints.stone, ground(2), false)
 	# Little pebbles along the dirt paths.
 	var pebbles := []
 	var pebble_tints := []
@@ -332,20 +345,20 @@ func build_trees() -> void:
 	trunk.height = 0.7
 	trunk.radial_segments = 6
 	trunk.rings = 1
-	multimesh(faceted(trunk), trunks, trunk_tints, colored())
+	multimesh(faceted(trunk), trunks, trunk_tints, foliage_material)
 	var crown := SphereMesh.new()
 	crown.radius = 0.62
 	crown.height = 1.1
 	crown.radial_segments = 7
 	crown.rings = 4
-	multimesh(faceted(crown), crowns, crown_tints, colored())
+	multimesh(faceted(crown), crowns, crown_tints, foliage_material)
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.0
 	cone.bottom_radius = 0.6
 	cone.height = 0.95
 	cone.radial_segments = 7
 	cone.rings = 1
-	multimesh(faceted(cone), cones, cone_tints, colored())
+	multimesh(faceted(cone), cones, cone_tints, foliage_material)
 
 
 func build_rocks_and_fences() -> void:
@@ -420,17 +433,12 @@ func build_grass() -> void:
 	for y in range(TOP - 1, BOTTOM + 2):
 		for x in range(LEFT - 1, RIGHT + 2):
 			var kind := floor_of(x, y)
-			if kind != "grass" and kind != "dark" and kind != "stone":
+			if kind != "grass" and kind != "dark":
 				continue
 			var ch := char_at(x, y)
 			var count := BLADES_PER_TILE if ch == "." or ch == "x" else BLADES_PER_TILE / 3
-			if kind == "stone":
-				count = 6 if rng.randf() < 0.18 else 0     # a few tufts in the gaps of the paving
 			for i in count:
 				var p := Vector3(x + rng.randf(), 0, y + rng.randf())
-				if kind == "stone":
-					# Along the edge of the stone, where the gap is.
-					p = Vector3(x + (0.04 if i % 2 == 0 else rng.randf()), 0.05, y + (rng.randf() if i % 2 == 0 else 0.04))
 				var h := rng.randf_range(0.55, 1.15)
 				var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1, h, 1))
 				blades.append(Transform3D(b, p))

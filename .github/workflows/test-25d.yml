@@ -94,6 +94,8 @@ jobs:
             exit 1
           fi
           "$ANDROID_HOME/build-tools/36.1.0/aapt2" dump badging build/RpgPlayground25D.apk | grep -q "package: name='io.github.cwripley1.rpgplayground25d'"
+          # The hub is built from the map text at runtime, so it has to be inside the app.
+          unzip -l build/RpgPlayground25D.apk | grep -q "map_layout.txt" || { echo "::error::world/map_layout.txt is missing from the APK."; exit 1; }
 
       - name: Publish prerelease
         env:
