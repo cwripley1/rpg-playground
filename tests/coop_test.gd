@@ -23,8 +23,10 @@ func run() -> void:
 	var role: String = OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else ""
 	# Each copy keeps its own save file and starts from a new game.
 	progress = root.get_node("Progress")
-	progress.save_path = "user://coop_test_%s.json" % role
-	progress.reset()
+	progress.slot_pattern = "user://coop_test_%s_%%d.json" % role
+	for number in range(1, 4):
+		progress.delete_slot(number)
+	progress.use_slot(1)
 	match role:
 		"host":
 			await play_host()
@@ -40,6 +42,7 @@ func run() -> void:
 
 func play_host() -> void:
 	await start_game()
+	progress.give_item(&"boots")    # the joiner should get this from the host's save file
 	var menu := await open_play_together()
 	check(menu.visible and paused, "Play together opens its screen, and the game waits")
 	tap(menu.get_node("Panel/Box/Host"))
@@ -72,10 +75,14 @@ func play_host() -> void:
 	check(coop.state == coop.State.SOLO, "leaving goes back to playing alone")
 
 
+## The joiner joins from the start screen, with no save file of its own.
 func play_join() -> void:
-	await start_game()
-	var menu := await open_play_together()
-	tap(menu.get_node("Panel/Box/Join"))
+	coop.level_started.connect(func(): starts += 1)
+	change_scene_to_file("res://start/start_screen.tscn")
+	await frames(5)
+	tap(current_scene.get_node("Box/Join"))
+	var menu: ColorRect = current_scene.get_node("CoopMenu")
+	check(menu.visible and menu.get_node("Panel/Box/Title").text == "Join a game", "Join a friend on the start screen opens Join a game")
 	check(coop.is_browsing(), "Join a game listens for games")
 	check(await until(func(): return coop.games.has("127.0.0.1"), 10.0), "the joiner hears the host's announcement")
 	if coop.games.has("127.0.0.1"):
@@ -91,7 +98,9 @@ func play_join() -> void:
 	check(not coop.is_host() and coop.follows_host(), "the joiner follows the host")
 	check(errors.is_empty(), "joining gives no error")
 	check(not coop.is_browsing(), "the joiner stops listening once joined")
-	check(await until(func(): return starts >= 2, 5.0), "the level starts fresh on the joiner too")
+	check(await until(func(): return starts >= 1, 5.0), "the level starts on the joiner too")
+	check(not progress.saving and progress.slot == 0 and progress.has_item(&"boots"),
+			"the joiner plays the host's save file")
 	check(await until(func(): return friend() != null, 10.0), "the host's hero appears on the joiner's screen")
 	check(current_scene.get_node("CoopLevel/Notes/Together").visible, "the top of the screen says you're playing together")
 	if friend():
@@ -107,8 +116,11 @@ func play_join() -> void:
 	menu = await open_play_together()
 	check(menu.get_node("Panel/Box/Title").text == "Playing together", "Play together shows you're playing together")
 	tap(menu.get_node("Panel/Box/Leave"))
-	check(left[0] and coop.state == coop.State.SOLO, "Leave co-op leaves, and the joiner plays alone")
-	check(not menu.visible and not paused, "and goes back to the game")
+	check(left[0] and coop.state == coop.State.SOLO, "Leave co-op leaves")
+	check(await until(func(): return current_scene and current_scene.name == "StartScreen", 5.0) and not paused,
+			"and the joiner goes back to the start screen to pick a save file")
+	check(range(1, 4).all(func(n): return progress.slot_summary(n).empty),
+			"the joiner's own save files were never written")
 
 
 ## The host's part of the shared-world checks (T13). The joiner does its part at the same time.

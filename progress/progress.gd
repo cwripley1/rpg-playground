@@ -1,19 +1,27 @@
 extends Node
 ## What the hero has found: items, Spirit Gems, books, opened chests and blockers that are gone.
-## It is kept on the phone in a small save file, written after every change, so it lasts
-## between sessions and when you press Play again.
+## It is kept on the phone in one of three save files, picked on the start screen and
+## written after every change, so it lasts between sessions and when you press Play again.
+## A friend who joins a co-op game plays the host's progress instead and saves nothing.
 
 signal changed                  # something was found, opened, cleared or picked
 
 const GEMS: Array[StringName] = [&"stone", &"gale", &"tide", &"ember"]
 const GEM_NAMES := {&"stone": "Stone gem", &"gale": "Gale gem", &"tide": "Tide gem", &"ember": "Ember gem"}
-const SAVE_PATH := "user://save.json"
+const SLOT_COUNT := 3
+const SLOT_PATH := "user://save_%d.json"   # save file 1, 2 or 3
+const OLD_SAVE_PATH := "user://save.json"  # the one save file before there were three
+const BOOKS_IN_GAME := 20       # five in each area, for the start screen's count
+const BASE_HEARTS := 3          # as Player.base_hearts, for the start screen's count
 ## Bump this when old saves no longer fit the game. A save from an older version is
 ## read as a new game. Version 2: early builds handed out the sword and boots at the
 ## start, which the chests do now.
 const SAVE_VERSION := 2
 
-var save_path := SAVE_PATH      # the tests point this at a file of their own
+var slot := 1                   # the save file in use, or 0 for a joiner playing the host's game
+var slot_pattern := SLOT_PATH   # the tests point the three save files somewhere of their own
+var save_path := SLOT_PATH % 1  # the tests point this at a file of their own
+var saving := true              # false while playing a friend's game: nothing is written
 var items: Array[StringName] = []
 var gems: Array[StringName] = []
 var opened: Array[StringName] = []     # chest names, like "StoneGroveItem"
@@ -23,7 +31,76 @@ var active_item: StringName = &""      # the wheel item the item button uses
 
 
 func _ready() -> void:
+	move_old_save()
 	load_game()
+
+
+# --- Save files -------------------------------------------------------------
+
+## Before there were three save files there was one. It becomes save file 1, once.
+func move_old_save(old_path := OLD_SAVE_PATH, new_path := SLOT_PATH % 1) -> void:
+	if FileAccess.file_exists(old_path) and not FileAccess.file_exists(new_path):
+		var dir := DirAccess.open(old_path.get_base_dir())
+		if dir == null or dir.rename(old_path, new_path) != OK:
+			push_warning("Couldn't move %s to %s" % [old_path, new_path])
+
+
+func slot_path(number: int) -> String:
+	return slot_pattern % number
+
+
+## Plays from save file 1, 2 or 3: loads it, or starts a new game if it's empty.
+func use_slot(number: int) -> void:
+	slot = clampi(number, 1, SLOT_COUNT)
+	save_path = slot_path(slot)
+	saving = true
+	load_game()
+
+
+## What a save file holds, for the start screen, without loading it: empty, or how
+## many gems, books and items it has found, and how many hearts the hero has.
+func slot_summary(number: int) -> Dictionary:
+	var data := _read(slot_path(number))
+	if data.is_empty():
+		return {"empty": true}
+	var gem_list := _names(data.get("gems")).filter(func(id): return id in GEMS)
+	var summary := {
+		"empty": false,
+		"gems": gem_list.size(),
+		"found_gems": gem_list,
+		"books": _names(data.get("books")).size(),
+		"items": _names(data.get("items")).size(),
+	}
+	# Hearts aren't saved: the hero has three, and one more for each gem (Player.max_health).
+	summary["hearts"] = BASE_HEARTS + gem_list.size()
+	return summary
+
+
+## Deletes a save file. If it's the one in use, that game starts over too.
+func delete_slot(number: int) -> void:
+	var path := slot_path(number)
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if saving and path == save_path:
+		_clear()
+		changed.emit()
+
+
+## Joining a friend's game: play what the host has found, and write nothing to this
+## phone's save files. use_slot() goes back to saving.
+func play_friends_game(data: Dictionary) -> void:
+	slot = 0
+	saving = false
+	_apply(data if _fits(data) else {})
+
+
+## Everything found so far, as it is saved. The host sends this to a joining friend.
+func to_data() -> Dictionary:
+	return {
+		"version": SAVE_VERSION,
+		"items": items, "gems": gems, "opened": opened, "books": books, "cleared": cleared,
+		"active_item": active_item,
+	}
 
 
 ## Chests call this. The first wheel item found becomes the active one.
@@ -97,46 +174,58 @@ func is_cleared(blocker: StringName) -> bool:
 
 ## Forgets everything, as for a new game, and saves that.
 func reset() -> void:
-	items.clear()
-	gems.clear()
-	opened.clear()
-	books.clear()
-	cleared.clear()
-	active_item = &""
+	_clear()
 	_changed()
 
 
 func save_game() -> void:
+	if not saving:
+		return
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
 		push_warning("Couldn't save to %s" % save_path)
 		return
-	file.store_string(JSON.stringify({
-		"version": SAVE_VERSION,
-		"items": items, "gems": gems, "opened": opened, "books": books, "cleared": cleared,
-		"active_item": active_item,
-	}, "\t"))
+	file.store_string(JSON.stringify(to_data(), "\t"))
 
 
 ## Reads the save file, if there is one. A missing or broken file means a new game.
 func load_game() -> void:
+	_apply(_read(save_path))
+
+
+## A save file's contents, or {} if it's missing, broken or from an older version.
+func _read(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return data if _fits(data) else {}
+
+
+func _fits(data) -> bool:
+	return data is Dictionary and int(data.get("version", 0)) >= SAVE_VERSION
+
+
+## Takes everything found from saved data ({} is a new game) and tells the game.
+func _apply(data: Dictionary) -> void:
+	_clear()
+	if not data.is_empty():
+		items = _names(data.get("items"))
+		gems = _names(data.get("gems")).filter(func(id): return id in GEMS)
+		opened = _names(data.get("opened"))
+		books = _names(data.get("books"))
+		cleared = _names(data.get("cleared"))
+		var active := StringName(str(data.get("active_item", "")))
+		active_item = active if active in items else &""
+	changed.emit()
+
+
+func _clear() -> void:
 	items.clear()
 	gems.clear()
 	opened.clear()
 	books.clear()
 	cleared.clear()
 	active_item = &""
-	if FileAccess.file_exists(save_path):
-		var data = JSON.parse_string(FileAccess.get_file_as_string(save_path))
-		if data is Dictionary and int(data.get("version", 0)) >= SAVE_VERSION:
-			items = _names(data.get("items"))
-			gems = _names(data.get("gems")).filter(func(id): return id in GEMS)
-			opened = _names(data.get("opened"))
-			books = _names(data.get("books"))
-			cleared = _names(data.get("cleared"))
-			var active := StringName(str(data.get("active_item", "")))
-			active_item = active if active in items else &""
-	changed.emit()
 
 
 func _names(list) -> Array[StringName]:

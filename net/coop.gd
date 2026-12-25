@@ -23,6 +23,8 @@ const ANNOUNCE_EVERY := 1.0     # seconds between broadcasts
 const FORGET_AFTER := 3.5       # a game not heard from for this long leaves the list
 const MAX_NAME := 24
 const LEVEL := preload("res://net/coop_level.gd")
+const START_SCREEN := "res://start/start_screen.tscn"
+const MAIN_LEVEL := "res://main.tscn"
 ## Things that change once for both phones (books now; chests, gems and blockers can
 ## join) are in this group, and change only through Coop.shared().
 const SHARED_GROUP := &"coop_shared"
@@ -146,6 +148,7 @@ func _hello(their_version: String, their_name: String) -> void:
 		friend_name = their_name.left(MAX_NAME)
 		state = State.PLAYING
 		_welcome.rpc_id(id, phone_name())
+		_host_progress.rpc_id(id, Progress.to_data())    # the friend plays this phone's save file
 		friend_joined.emit()
 		_restart.rpc()          # both phones start the level fresh, together
 
@@ -211,6 +214,12 @@ func _welcome(host_name: String) -> void:
 	friend_joined.emit()
 
 
+## The joiner plays what the host has found, and writes nothing to its own save files.
+@rpc("authority", "reliable")
+func _host_progress(data: Dictionary) -> void:
+	Progress.play_friends_game(data)
+
+
 @rpc("authority", "reliable")
 func _refused(reason: String) -> void:
 	_close()
@@ -227,6 +236,7 @@ func _on_server_disconnected() -> void:
 	_close()
 	if was_playing:
 		friend_left.emit()
+		_back_to_start()
 	else:
 		failed.emit("The host closed the game.")
 
@@ -239,6 +249,17 @@ func leave() -> void:
 	_close()
 	if was_playing:
 		friend_left.emit()
+		_back_to_start()
+
+
+## A joiner played the host's save file, so once co-op ends it goes back to the start
+## screen to pick one of its own. The host keeps playing its own save file.
+func _back_to_start() -> void:
+	if Progress.saving:
+		return
+	Progress.use_slot(1)        # keep the game's state sensible until a file is picked
+	get_tree().paused = false
+	get_tree().change_scene_to_file.call_deferred(START_SCREEN)
 
 
 func _close() -> void:
@@ -278,9 +299,11 @@ func _level() -> Node:
 ## Starts the level again on both phones. Only the host decides this.
 @rpc("authority", "call_local", "reliable")
 func _restart() -> void:
+	get_tree().paused = false
 	if get_tree().current_scene and get_tree().current_scene.has_node("Player"):
-		get_tree().paused = false
 		get_tree().reload_current_scene()
+	else:
+		get_tree().change_scene_to_file(MAIN_LEVEL)    # a friend joined from the start screen
 
 
 ## Opens the Play together screens, from the settings screen.

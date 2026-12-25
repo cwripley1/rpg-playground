@@ -33,6 +33,8 @@ func run() -> void:
 	await test_books_bring_out_chests()
 	await test_every_area_can_be_reached()
 	await test_every_book_can_be_reached()
+	await test_save_files()
+	await test_start_screen()
 	print("%d failed" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -854,6 +856,87 @@ func tap(at: Vector2) -> void:
 	await frames(2)
 	touch(at, false)
 	await frames(2)
+
+
+## Three save files keep three games apart, the old single save becomes file 1, and
+## deleting a file empties it.
+func test_save_files() -> void:
+	Progress.slot_pattern = "user://test_slot_%d.json"
+	for number in range(1, 4):
+		Progress.delete_slot(number)
+	check(range(1, 4).all(func(n): return Progress.slot_summary(n).empty), "three empty save files to start")
+
+	# A save from before there were three files becomes save file 1.
+	var old_path := "user://test_old_save.json"
+	var old := FileAccess.open(old_path, FileAccess.WRITE)
+	old.store_string(JSON.stringify({"version": Progress.SAVE_VERSION, "items": ["sword", "boots"],
+			"gems": ["stone"], "books": ["StoneGrove/Book1", "StoneGrove/Book2"], "opened": [], "cleared": []}))
+	old.close()
+	Progress.move_old_save(old_path, Progress.slot_path(1))
+	check(not FileAccess.file_exists(old_path), "the old save file is moved")
+	var one: Dictionary = Progress.slot_summary(1)
+	check(not one.empty and one.gems == 1 and one.books == 2 and one.items == 2, "and becomes save file 1 with everything in it")
+	Progress.move_old_save(old_path, Progress.slot_path(1))
+	check(Progress.slot_summary(1).books == 2, "moving it again changes nothing")
+
+	Progress.use_slot(2)
+	check(Progress.items.is_empty() and Progress.books.is_empty(), "an empty save file is a new game")
+	Progress.give_item(&"flippers")
+	Progress.give_gem(&"tide")
+	Progress.use_slot(1)
+	check(Progress.has_item(&"boots") and Progress.has_gem(&"stone") and not Progress.has_item(&"flippers"),
+			"save file 1 loads its own game")
+	Progress.use_slot(2)
+	check(Progress.has_item(&"flippers") and Progress.has_gem(&"tide") and not Progress.has_gem(&"stone"),
+			"save file 2 keeps its own game")
+	check(Progress.slot_summary(3).empty, "save file 3 stays empty")
+	Progress.delete_slot(2)
+	check(Progress.slot_summary(2).empty and Progress.items.is_empty(), "deleting the save file in use empties it")
+	check(Progress.slot_summary(1).books == 2, "and leaves the others alone")
+
+	# Playing a friend's game writes nothing to this phone's files.
+	Progress.use_slot(3)
+	Progress.play_friends_game({"version": Progress.SAVE_VERSION, "items": ["bombs"], "gems": ["ember"]})
+	Progress.give_item(&"sword")
+	check(Progress.has_item(&"bombs") and Progress.has_item(&"sword") and Progress.slot == 0,
+			"a friend's game plays the host's progress")
+	check(Progress.slot_summary(3).empty, "and writes nothing to a save file")
+	Progress.use_slot(3)
+	check(Progress.saving and Progress.items.is_empty(), "picking a save file goes back to saving")
+
+
+## The start screen shows the three files, asks before deleting one, and plays the one tapped.
+func test_start_screen() -> void:
+	change_scene_to_file("res://start/start_screen.tscn")
+	await frames(5)
+	check(current_scene.name == "StartScreen" and not paused, "the start screen opens")
+	var slots: Node = current_scene.get_node("Box/Slots")
+	check(slots.get_child_count() == 3, "it shows three save files")
+	var one: Node = slots.get_node("Slot1")
+	check(one.get_node("Play/Inside/Counts/Books/Count").text == "2/20" and one.get_node("Play/Inside/Items").text == "2 of 4 items",
+			"save file 1 shows its books and items")
+	check(one.get_node("Play/Inside/Counts/Hearts/Count").text == "4", "and its hearts: three, and one for its gem")
+	check(one.get_node("Play/Inside/Gems/stone").texture.resource_path.ends_with("gem_stone.png")
+			and one.get_node("Play/Inside/Gems/tide").texture.resource_path.ends_with("gem_empty.png"),
+			"and which gems it has")
+	check(slots.get_node("Slot2/Play/Inside/Status").text == "New game" and not slots.has_node("Slot2/Delete"),
+			"an empty file says New game and has nothing to delete")
+	var confirm: Control = current_scene.get_node("Confirm")
+	one.get_node("Delete").pressed.emit()
+	check(confirm.visible and "Delete save file 1?" in confirm.get_node("Panel/Box/Question").text, "Delete asks first")
+	confirm.get_node("Panel/Box/Buttons/Keep").pressed.emit()
+	check(not confirm.visible and not Progress.slot_summary(1).empty, "Keep it keeps the file")
+	Progress.use_slot(2)
+	Progress.give_item(&"sword")
+	current_scene.show_slots()
+	slots.get_node("Slot2/Delete").pressed.emit()
+	confirm.get_node("Panel/Box/Buttons/Delete").pressed.emit()
+	await frames(2)
+	check(Progress.slot_summary(2).empty and slots.has_node("Slot2/Play/Inside/Status"), "Delete empties the file")
+	slots.get_node("Slot1/Play").pressed.emit()
+	await frames(10)
+	check(current_scene.has_node("Player") and Progress.slot == 1 and Progress.has_gem(&"stone"),
+			"tapping a file plays its game")
 
 
 func check(passed: bool, what: String) -> void:
