@@ -610,6 +610,25 @@ func walk_path(player: Node2D, grid: AStarGrid2D, goal: Vector2) -> bool:
 	return true
 
 
+## Walks to the open tile beside a chest that's closest to walk to.
+func walk_next_to(player: Node2D, grid: AStarGrid2D, chest: Node2D) -> void:
+	var cell := map_cell(chest.position)
+	var best: Array[Vector2i] = []
+	for dir: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+		var side := cell + dir
+		if grid.is_in_boundsv(side) and not grid.is_point_solid(side):
+			var path := grid.get_id_path(map_cell(player.position), side)
+			if not path.is_empty() and (best.is_empty() or path.size() < best.size()):
+				best = path
+	if best.is_empty():
+		return
+	await walk_path(player, grid, Vector2(best[-1] * 16) + Vector2(8, 8))
+
+
+func map_cell(at: Vector2) -> Vector2i:
+	return Vector2i(floori(at.x / 16), floori(at.y / 16))
+
+
 ## A new game starts with nothing. Picking up an area's five books beeps each time, and
 ## brings out its two chests only after the fifth. Each chest gives what's in it once,
 ## and stays open after a reload.
@@ -644,11 +663,19 @@ func test_books_bring_out_chests() -> void:
 	check(hud.get_node("Note").visible and hud.get_node("Note").text == "Two chests appeared!",
 			"a note says the chests appeared")
 
-	await walk_path(player, grid, item_chest.position)
+	await frames(3)                 # the chests turn solid
+	await walk_next_to(player, grid, item_chest)
+	await hold(Vector2(map_cell(item_chest.position) - map_cell(player.position)), 20)
+	check(player.position.distance_to(item_chest.position) >= 11, "a chest is solid: the hero stops at it")
 	check(not item_chest.is_open(), "walking into a chest doesn't open it")
 	check(hud.get_node("ActionButtons/Open/Icon").modulate.a > 0.9, "the action button lights up next to a chest")
 	await tap_button(hud.get_node("ActionButtons/Open"))
 	check(player.has_item(&"sword") and item_chest.is_open(), "the action button opens the chest, which gives the sword")
+	check(item_chest.has_node("Reward") and item_chest.fanfare.playing, "the sword rises out of the chest with a fanfare")
+	await frames(40)
+	check(item_chest.has_node("Reward") and item_chest.get_node("Reward").position.y <= -20,
+			"the sword floats up above the chest")
+	check(item_chest.fanfare.playing, "the fanfare is still playing a moment later")
 	check(hud.get_node("Note").text == "You found the sword!", "a note says what was found")
 	# The gem chest waits in a nook behind a shrub, so the new sword gets used straight away.
 	var shrub: Node2D = current_scene.get_node("Blockers/StoneGroveShrub")
@@ -660,7 +687,7 @@ func test_books_bring_out_chests() -> void:
 	await frames(3)
 	check(not is_instance_valid(shrub), "the sword from the chest cuts that shrub")
 	await frames(20)                # the swing ends
-	await walk_path(player, grid, gem_chest.position)
+	await walk_next_to(player, grid, gem_chest)
 	await press_key(KEY_E)
 	await frames(2)
 	check(Progress.has_gem(&"stone") and gem_chest.is_open(), "the E key opens the gem chest, which gives the Stone gem")
@@ -672,7 +699,7 @@ func test_books_bring_out_chests() -> void:
 	check(item_chest.visible and item_chest.is_open() and current_scene.get_node("Books/StoneGrove").get_child_count() == 0,
 			"after a reload the books stay found and the chests stay open")
 	Progress.items.erase(&"sword")  # if the chest gave twice, the sword would come back
-	current_scene.get_node("Player").position = item_chest.position + Vector2(0, 8)
+	current_scene.get_node("Player").position = item_chest.position + Vector2(0, 16)
 	await frames(2)
 	await press_key(KEY_E)
 	await frames(2)

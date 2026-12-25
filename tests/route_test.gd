@@ -119,9 +119,22 @@ func chest(chest_name: String) -> Vector2:
 	return main.get_node("Chests/" + chest_name).position
 
 
-## Walks to a chest and opens it with the action button (E).
+## Walks up beside a chest (it's solid) and opens it with the action button (E).
 func open_chest(chest_name: String) -> void:
-	await go_to(chest(chest_name))
+	await frames(3)                 # a chest that just appeared turns solid
+	var cell := map_cell(chest(chest_name))
+	var grid := walk_grid()
+	var best: Array[Vector2i] = []
+	for dir: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+		var side := cell + dir
+		if grid.is_in_boundsv(side) and not grid.is_point_solid(side):
+			var path := grid.get_id_path(map_cell(player.position), side)
+			if not path.is_empty() and (best.is_empty() or path.size() < best.size()):
+				best = path
+	if best.is_empty():
+		check(false, "a way up to %s" % chest_name)
+		return
+	await go_to(cell_center(best[-1]))
 	await press_key(KEY_E)
 	await frames(3)
 
@@ -220,6 +233,9 @@ func walk_grid() -> AStarGrid2D:
 			2:                      # deep water
 				solid = not Progress.has_item(&"flippers")
 		grid.set_point_solid(map_cell(blocker.position), solid)
+	for box in main.get_node("Chests").get_children():
+		if box.visible:
+			grid.set_point_solid(map_cell(box.position))     # chests are solid once they're out
 	return grid
 
 
