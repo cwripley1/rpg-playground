@@ -29,7 +29,7 @@ press Back (or Escape) for the whole map. Tap outside the areas (or M) to go bac
 - `enemy/`: guards that walk back and forth
 - `book/`: the pickup, grouped by area under `Books/` in `main.tscn`, with a reward beep (`art/sfx/book_beep.wav`, made by `tools/make_reward_sound.py`)
 - `shrine/`: the inner shrine with its four gem stands; it lights up and wins the game once the hero walks in with all four gems
-- `chests/`: the item and gem chests, two per area, hidden until the area's books are found
+- `chests/`: the item and gem chests, two per area, hidden until the area's books are found. They're solid; opening one raises what's inside into the air with a fanfare (`art/sfx/chest_fanfare.wav`, made by `tools/make_reward_sound.py`)
 - `hud/`: hearts, count, touch stick, sword and item buttons, item wheel, end message, settings cog,
   and the map screen (`map_screen.gd`, drawn from the level's own tiles each time it opens)
 - `items/`: the item list (`items.gd`) and the bomb

@@ -33,6 +33,7 @@ var swing_time := -1.0          # seconds into a sword swing, or -1
 
 
 func _ready() -> void:
+	add_to_group("heroes")          # chests check that they don't turn solid on top of a hero
 	Progress.changed.connect(items_changed.emit)
 	for id in start_items:
 		give_item(id)
