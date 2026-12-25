@@ -2,7 +2,7 @@ extends SceneTree
 ## Records the combat screenshots in tests/screenshots. Needs a screen, e.g.:
 ## xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 --script tests/combat_screenshots.gd
 ## With -- --view3d on the command line it records the 2.5D view into tests/screenshots/view3d.
-var out := ProjectSettings.globalize_path("res://tests/screenshots/" + ("view3d/" if View3D.enabled() else ""))
+var out := ProjectSettings.globalize_path("res://tests/screenshots/" + ("view3d/" if "--view3d" in OS.get_cmdline_user_args() else ""))
 
 
 func _initialize() -> void:

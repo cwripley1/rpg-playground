@@ -37,6 +37,33 @@ func _exit_tree() -> void:
 func _on_node_added(node: Node) -> void:
 	if node.scene_file_path == "res://items/bomb.tscn" and level.is_ancestor_of(node):
 		add_bomb.call_deferred(node)
+	elif node is Label and node.name == "NameTag" and level.is_ancestor_of(node):
+		add_name_tag.call_deferred(node)
+
+
+## The friend's phone name floats over their hero in co-op, as in 2D.
+func add_name_tag(tag: Label) -> void:
+	if not is_instance_valid(tag):
+		return
+	var hero: Node2D = tag.get_parent()
+	var text := Label3D.new()
+	text.text = tag.text
+	text.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	text.pixel_size = 0.006
+	text.font_size = 40
+	text.outline_size = 12
+	text.outline_modulate = Color(0.08, 0.11, 0.11)
+	text.no_depth_test = true
+	add_child(text)
+	var follow := func():
+		if is_instance_valid(hero) and is_instance_valid(text):
+			text.position = view.to_3d(hero.global_position) + Vector3(0, 2.05, 0)
+			text.text = tag.text
+			text.visible = hero.is_visible_in_tree()
+	get_tree().process_frame.connect(follow)
+	tag.tree_exiting.connect(func():
+		get_tree().process_frame.disconnect(follow)
+		text.queue_free(), CONNECT_ONE_SHOT)
 
 
 func material(color: Color, metal := 0.0) -> StandardMaterial3D:
