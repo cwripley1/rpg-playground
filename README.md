@@ -24,6 +24,7 @@ item to make it active. Items you haven't found yet show as empty slots.
 - `items/`: the item list (`items.gd`) and the bomb
 - `progress/`: what the hero has found (items, Spirit Gems, opened chests, cleared blockers), saved on the phone after every change and kept through Play again
 - `updates/`: asks GitHub for the newest release when the game opens and from settings
+- `net/`: co-op on the same Wi-Fi. `coop.gd` hosts, finds and joins games (see Co-op below)
 - `world/tileset.tres`: the tiles you paint with
 - `world/map_layout.txt`: the map as a text picture, one character per tile. `tools/build_map.gd` turns it into the map in `main.tscn` (the key is at the top of that script). The shrine is in the middle, Stone Grove to the west, Gale Cliffs to the north, Tide Lake to the east and Ember Caves to the south, as in `LORE.md`
 - `art/`: images, font, music and sounds, with credits. `art/ui/` is drawn by `tools/make_ui_art.py`,
@@ -34,6 +35,18 @@ item to make it active. Items you haven't found yet show as empty slots.
 1. Click `Player` in `main.tscn` and change Speed in the Inspector.
 2. Select a book under `Books`, press Ctrl+D, and drag the copy somewhere. The count updates itself.
 3. Select `Obstacles` and paint more trees. Everything on that layer's "Solid things" tiles blocks the hero, and so does deep water. For bigger changes, edit `world/map_layout.txt` and run `godot --headless --path . --script tools/build_map.gd`, which repaints the map.
+
+## Co-op
+
+Two phones on the same Wi-Fi can play together. `net/coop.gd` (the `Coop` autoload)
+does the connecting: one phone hosts on UDP port 24680 and says "a game is here" on
+the Wi-Fi about once a second on port 24681, and the other phone lists what it hears
+and joins. Typing the host's address also works, for Wi-Fi that hides phones from each
+other. Both phones must run the same version of the game.
+
+`tools/coop_test.sh` (run by `tools/test.sh`) starts two copies of the game on one
+computer and checks that they find each other, connect, refuse a different version and
+notice leaving.
 
 ## Shipping
 

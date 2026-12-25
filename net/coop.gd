@@ -1,0 +1,292 @@
+extends Node
+## Two-player co-op on the same Wi-Fi. One phone hosts a game, the other finds it
+## and joins. This autoload only makes and keeps the connection; what is shared
+## over it (heroes, guards, books) lives in the level's co-op code.
+##
+## How phones find each other: while hosting, this phone says "a game is here"
+## on the Wi-Fi about once a second (a small UDP broadcast). A phone on the join
+## screen listens for that and lists what it hears. Some Wi-Fi hides phones from
+## each other, so joining by the host's typed address always works too.
+
+signal friend_joined            # both phones: the other player is connected and accepted
+signal friend_left              # both phones: the other player left or dropped
+signal failed(reason: String)   # the joiner: couldn't connect, or the host refused
+signal games_changed            # the list of games heard on the Wi-Fi changed
+
+enum State { SOLO, HOSTING, JOINING, PLAYING }
+
+const PORT := 24680             # the game itself (ENet, over UDP)
+const ANNOUNCE_PORT := 24681    # "a game is here" broadcasts
+const GAME_ID := "rpg-playground"
+const ANNOUNCE_EVERY := 1.0     # seconds between broadcasts
+const FORGET_AFTER := 3.5       # a game not heard from for this long leaves the list
+const MAX_NAME := 24
+
+var state := State.SOLO
+var friend_id := 0              # the other player's peer id while playing together
+var friend_name := ""
+## Games heard on the Wi-Fi: address -> {"name", "version", "port", "seen"}.
+var games := {}
+## Tests set these: more places to announce to, and a pretend version.
+var extra_announce_targets: Array[String] = []
+var version_override := ""
+var refused_count := 0          # joiners the host turned away, for tests
+
+var _peer: ENetMultiplayerPeer
+var _announcer: PacketPeerUDP
+var _listener: PacketPeerUDP
+var _announce_wait := 0.0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS     # keep talking while the game is paused
+	# Co-op gets its own connection object for this node, so it never depends on the
+	# rest of the game's setup, and the level talks through Coop's functions.
+	get_tree().set_multiplayer(SceneMultiplayer.new(), get_path())
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.connected_to_server.connect(_on_connected_to_server)
+	multiplayer.connection_failed.connect(_on_connection_failed)
+	multiplayer.server_disconnected.connect(_on_server_disconnected)
+
+
+## True once both phones are connected and the host has accepted the joiner.
+func in_session() -> bool:
+	return state == State.PLAYING
+
+
+func is_host() -> bool:
+	return state == State.HOSTING or (state == State.PLAYING and multiplayer.is_server())
+
+
+## The joiner, while playing together: shared things follow the host's phone.
+func follows_host() -> bool:
+	return state == State.PLAYING and not multiplayer.is_server()
+
+
+func version() -> String:
+	if version_override != "":
+		return version_override
+	return Updates.current_version()
+
+
+## A short name for this phone, shown in the other phone's list.
+func phone_name() -> String:
+	var model := OS.get_model_name()
+	if model == "" or model == "GenericDevice":
+		model = OS.get_name()
+	return model.left(MAX_NAME)
+
+
+## This phone's addresses on the local network, to show on the host screen.
+func local_addresses() -> Array[String]:
+	var found: Array[String] = []
+	for address in IP.get_local_addresses():
+		if address.count(".") == 3 and not address.begins_with("127.") and not address.begins_with("169.254."):
+			found.append(address)
+	found.sort_custom(func(a, b): return _is_private(a) and not _is_private(b))
+	return found
+
+
+# --- Hosting ----------------------------------------------------------------
+
+## Starts a game on this phone and announces it. Returns false if the port is taken.
+func host() -> bool:
+	leave()
+	_peer = ENetMultiplayerPeer.new()
+	if _peer.create_server(PORT, 1) != OK:
+		_peer = null
+		failed.emit("Couldn't start a game on this phone. Is another game already hosting?")
+		return false
+	multiplayer.multiplayer_peer = _peer
+	_announcer = PacketPeerUDP.new()
+	_announcer.set_broadcast_enabled(true)
+	_announce_wait = 0.0
+	state = State.HOSTING
+	return true
+
+
+func _announce() -> void:
+	var message := JSON.stringify({"game": GAME_ID, "version": version(), "name": phone_name(),
+			"port": PORT, "open": friend_id == 0}).to_utf8_buffer()
+	var targets: Array[String] = ["255.255.255.255"]
+	# Some phones drop the all-networks broadcast, so also send to each network's own one.
+	for address in local_addresses():
+		var parts := address.split(".")
+		targets.append("%s.%s.%s.255" % [parts[0], parts[1], parts[2]])
+	targets.append_array(extra_announce_targets)
+	for target in targets:
+		_announcer.set_dest_address(target, ANNOUNCE_PORT)
+		_announcer.put_packet(message)
+
+
+func _on_peer_connected(_id: int) -> void:
+	pass                        # the joiner says hello first; see _hello
+
+
+@rpc("any_peer", "reliable")
+func _hello(their_version: String, their_name: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if friend_id != 0:
+		_turn_away(id, "That game already has two players.")
+	elif their_version != version():
+		_turn_away(id, "Both phones need the same version of the game. This one has %s and the host has %s. Update both, then try again." % [their_version, version()])
+	else:
+		friend_id = id
+		friend_name = their_name.left(MAX_NAME)
+		state = State.PLAYING
+		_welcome.rpc_id(id, phone_name())
+		friend_joined.emit()
+
+
+func _turn_away(id: int, reason: String) -> void:
+	refused_count += 1
+	_refused.rpc_id(id, reason)
+	# Give the message a moment to arrive before hanging up.
+	get_tree().create_timer(0.5).timeout.connect(func():
+		if _peer and _peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
+			_peer.disconnect_peer(id))
+
+
+# --- Joining ----------------------------------------------------------------
+
+## Starts listening for games announced on the Wi-Fi. They appear in `games`.
+func start_browsing() -> void:
+	stop_browsing()
+	_listener = PacketPeerUDP.new()
+	if _listener.bind(ANNOUNCE_PORT) != OK:
+		_listener = null        # another app has the port; typing an address still works
+
+
+func stop_browsing() -> void:
+	if _listener:
+		_listener.close()
+		_listener = null
+	if not games.is_empty():
+		games.clear()
+		games_changed.emit()
+
+
+func is_browsing() -> bool:
+	return _listener != null
+
+
+## Joins the game at a typed or listed address, like "192.168.1.23".
+func join(address: String) -> void:
+	address = address.strip_edges()
+	leave()
+	if not address.is_valid_ip_address():
+		failed.emit("That isn't an address. It looks like 192.168.1.23.")
+		return
+	_peer = ENetMultiplayerPeer.new()
+	if _peer.create_client(address, PORT) != OK:
+		_peer = null
+		failed.emit("Couldn't try that address.")
+		return
+	multiplayer.multiplayer_peer = _peer
+	state = State.JOINING
+
+
+func _on_connected_to_server() -> void:
+	_hello.rpc_id(1, version(), phone_name())
+
+
+@rpc("authority", "reliable")
+func _welcome(host_name: String) -> void:
+	friend_id = 1
+	friend_name = host_name.left(MAX_NAME)
+	state = State.PLAYING
+	stop_browsing()
+	friend_joined.emit()
+
+
+@rpc("authority", "reliable")
+func _refused(reason: String) -> void:
+	_close()
+	failed.emit(reason.left(300))
+
+
+func _on_connection_failed() -> void:
+	_close()
+	failed.emit("Couldn't reach that game. Check both phones are on the same Wi-Fi.")
+
+
+func _on_server_disconnected() -> void:
+	var was_playing := state == State.PLAYING
+	_close()
+	if was_playing:
+		friend_left.emit()
+	else:
+		failed.emit("The host closed the game.")
+
+
+# --- Leaving ----------------------------------------------------------------
+
+## Ends hosting or playing together, and goes back to playing alone.
+func leave() -> void:
+	var was_playing := state == State.PLAYING
+	_close()
+	if was_playing:
+		friend_left.emit()
+
+
+func _close() -> void:
+	if _peer:
+		_peer.close()
+		_peer = null
+	multiplayer.multiplayer_peer = null     # back to playing alone
+	_announcer = null
+	friend_id = 0
+	friend_name = ""
+	state = State.SOLO
+
+
+func _on_peer_disconnected(id: int) -> void:
+	if id != friend_id:
+		return                  # someone the host turned away
+	friend_id = 0
+	friend_name = ""
+	state = State.HOSTING       # keep the game open for them to come back
+	friend_left.emit()
+
+
+# --- Every frame ------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	if _announcer and state == State.HOSTING:
+		_announce_wait -= delta
+		if _announce_wait <= 0.0:
+			_announce_wait = ANNOUNCE_EVERY
+			_announce()
+	if _listener:
+		_listen()
+
+
+func _listen() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	var changed := false
+	while _listener.get_available_packet_count() > 0:
+		var packet := _listener.get_packet()
+		var address := _listener.get_packet_ip()
+		if packet.size() > 512:
+			continue
+		var info = JSON.parse_string(packet.get_string_from_utf8())
+		if not info is Dictionary or info.get("game") != GAME_ID or not info.get("open", true):
+			continue
+		if not games.has(address):
+			changed = true
+		games[address] = {"name": str(info.get("name", "A phone")).left(MAX_NAME),
+				"version": str(info.get("version", "")).left(MAX_NAME), "seen": now}
+	for address in games.keys():
+		if now - games[address].seen > FORGET_AFTER:
+			games.erase(address)
+			changed = true
+	if changed:
+		games_changed.emit()
+
+
+static func _is_private(address: String) -> bool:
+	return address.begins_with("192.168.") or address.begins_with("10.") \
+			or (address.begins_with("172.") and int(address.split(".")[1]) in range(16, 32))
