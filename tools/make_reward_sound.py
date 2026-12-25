@@ -2,8 +2,9 @@
 """Makes the reward sounds in art/sfx/, from scratch, so they need no credit line:
     python3 tools/make_reward_sound.py
 book_beep.wav     a short beep when a book is picked up: two quick rising notes
-chest_fanfare.wav a little celebration when a chest opens: a rising run of four
-                  notes, then a bright chord that rings out for about two seconds"""
+chest_fanfare.wav a little celebration when a chest opens, about four seconds long:
+                  a rising run of four notes, a chord, two lead-in notes, then a
+                  bright chord that rings out. The game music pauses while it plays."""
 import math
 import struct
 import wave
@@ -50,4 +51,7 @@ save("book_beep.wav", note(988, 0.07) + note(1480, 0.14))                  # B5,
 run = []
 for freq in [523, 659, 784, 1047]:                                           # C5 E5 G5 C6
     run += note(freq, 0.11, 0.4)
-save("chest_fanfare.wav", run + chord([523, 659, 784, 1047], 2.2))
+fanfare = run + chord([523, 659, 784], 0.9)                                  # C major
+fanfare += note(880, 0.12, 0.4) + note(988, 0.12, 0.4)                        # A5 B5
+fanfare += chord([523, 659, 784, 1047, 1319], 2.4)                            # up to E6
+save("chest_fanfare.wav", fanfare)
