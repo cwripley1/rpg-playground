@@ -11,5 +11,15 @@ grep -q "^0 failed" /tmp/play_test.log
 timeout 180 "$HOME/godot/godot" --headless --fixed-fps 60 --path . --script tests/route_test.gd 2>&1 | tee /tmp/route_test.log
 if grep -q "SCRIPT ERROR" /tmp/route_test.log; then exit 1; fi
 grep -q "^0 failed" /tmp/route_test.log
+# The same play test and route with the 2.5D view on (view3d/), and the view's own checks.
+timeout 180 "$HOME/godot/godot" --headless --path . --script tests/view3d_test.gd -- --view3d 2>&1 | tee /tmp/view3d_test.log
+if grep -q "SCRIPT ERROR" /tmp/view3d_test.log; then exit 1; fi
+grep -q "^0 failed" /tmp/view3d_test.log
+timeout 180 "$HOME/godot/godot" --headless --path . --script tests/play_test.gd -- --view3d 2>&1 | tee /tmp/play_test_3d.log
+if grep -q "SCRIPT ERROR" /tmp/play_test_3d.log; then exit 1; fi
+grep -q "^0 failed" /tmp/play_test_3d.log
+timeout 180 "$HOME/godot/godot" --headless --fixed-fps 60 --path . --script tests/route_test.gd -- --view3d 2>&1 | tee /tmp/route_test_3d.log
+if grep -q "SCRIPT ERROR" /tmp/route_test_3d.log; then exit 1; fi
+grep -q "^0 failed" /tmp/route_test_3d.log
 # Two copies of the game play co-op together, like two phones on the same Wi-Fi.
 tools/coop_test.sh
