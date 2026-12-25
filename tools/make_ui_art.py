@@ -96,6 +96,30 @@ def wheel_ring():
     img.save(OUT / "wheel_ring.png")
 
 
+GEM_COLORS = {                    # body, highlight
+    "stone": ((126, 150, 84, 255), (196, 214, 140, 255)),
+    "gale": ((200, 226, 232, 255), (255, 255, 255, 255)),
+    "tide": ((52, 120, 200, 255), (140, 200, 250, 255)),
+    "ember": ((226, 92, 44, 255), (255, 196, 96, 255)),
+}
+
+
+def gem(name):
+    """A Spirit Gem for the HUD: a small cut stone with a highlight."""
+    img, d = new(12)
+    shape = [(6, 0), (11, 4), (6, 11), (1, 4)]
+    if name == "empty":
+        d.polygon(shape, fill=(20, 28, 28, 110), outline=(236, 242, 244, 110))
+    else:
+        body, light = GEM_COLORS[name]
+        d.polygon(shape, fill=body, outline=INK)
+        d.line((3, 4, 9, 4), fill=light)
+        d.line((5, 2, 6, 1), fill=light)
+    img.save(OUT / f"gem_{name}.png")
+
+
 wheel_ring()
+for gem_name in [*GEM_COLORS, "empty"]:
+    gem(gem_name)
 sword(); boots(); flippers(); bomb(); wheel_icon(); blast()
 print("Drew", len(list(OUT.glob("*.png"))), "images in", OUT)

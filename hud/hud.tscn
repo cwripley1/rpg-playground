@@ -60,6 +60,9 @@ texture = ExtResource("2")
 hframes = 5
 frame = 4
 
+[node name="Gems" type="Node2D" parent="."]
+position = Vector2(150, 14)
+
 [node name="BookIcon" type="Sprite2D" parent="."]
 position = Vector2(76, 14)
 texture = ExtResource("3")

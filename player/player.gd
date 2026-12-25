@@ -17,8 +17,11 @@ const SWING_FPS := 18.0
 var health := max_health
 var facing := 2                 # sprite sheet row: 0 up, 1 left, 2 down, 3 right
 var walk_time := 0.0
-var owned: Array[StringName] = []
-var active_item: StringName = &""   # the wheel item the item button uses
+## What the hero carries lives in Progress, so it is saved and lasts through Play again.
+var owned: Array[StringName]:
+	get: return Progress.items
+var active_item: StringName:       # the wheel item the item button uses
+	get: return Progress.active_item
 var jump_time := -1.0           # seconds into a jump, or -1 when on the ground
 var swing_time := -1.0          # seconds into a sword swing, or -1
 
@@ -29,8 +32,13 @@ var swing_time := -1.0          # seconds into a sword swing, or -1
 
 
 func _ready() -> void:
+	Progress.changed.connect(items_changed.emit)
 	for id in start_items:
 		give_item(id)
+
+
+func _exit_tree() -> void:
+	Progress.changed.disconnect(items_changed.emit)
 
 
 func _physics_process(delta: float) -> void:
@@ -52,22 +60,15 @@ func _physics_process(delta: float) -> void:
 
 ## Chests call this. The first wheel item picked up becomes the active one.
 func give_item(id: StringName) -> void:
-	if id in owned:
-		return
-	owned.append(id)
-	if active_item == &"" and id in Items.WHEEL:
-		active_item = id
-	items_changed.emit()
+	Progress.give_item(id)
 
 
 func has_item(id: StringName) -> bool:
-	return id in owned
+	return Progress.has_item(id)
 
 
 func choose_item(id: StringName) -> void:
-	if has_item(id) and id in Items.WHEEL:
-		active_item = id
-		items_changed.emit()
+	Progress.choose_item(id)
 
 
 func swing_sword() -> void:

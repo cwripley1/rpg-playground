@@ -30,6 +30,14 @@ func _ready() -> void:
 		$ItemWheel/Center.add_child(slot)
 		slots[id] = slot
 	wheel.gui_input.connect(_on_wheel_background_input)
+	# One slot per Spirit Gem along the top, empty until the gem is found.
+	for i in Progress.GEMS.size():
+		var gem := Sprite2D.new()
+		gem.name = String(Progress.GEMS[i])
+		gem.position = Vector2(i * 13, 0)
+		$Gems.add_child(gem)
+	Progress.changed.connect(show_gems)
+	show_gems()
 	Updates.checked.connect(_on_update_checked)
 	_on_update_checked(Updates.state)    # the check at launch may already be done
 
@@ -65,6 +73,13 @@ func show_items() -> void:
 		slot.texture_normal = SLOT_EMPTY if not owned else (SLOT_PICKED if id == player.active_item else SLOT)
 		slot.get_node("Icon").texture = Items.icon(id) if owned else null
 	$ItemWheel/Center/Name.text = Items.NAMES.get(player.active_item, "No item yet")
+
+
+## Fills a gem's slot once it is found.
+func show_gems() -> void:
+	for gem: Sprite2D in $Gems.get_children():
+		var found := Progress.has_gem(StringName(gem.name))
+		gem.texture = load("res://art/ui/gem_%s.png" % (gem.name if found else "empty"))
 
 
 ## Pauses the game while the wheel is open.

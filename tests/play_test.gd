@@ -3,6 +3,7 @@ extends SceneTree
 ## Run it with: godot --headless --path . --script tests/play_test.gd
 
 var failures := 0
+var Progress: Node              # the autoload, found once the tree is up
 
 
 func _initialize() -> void:
@@ -10,6 +11,10 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	# The tests use their own save file and start from a new game.
+	Progress = root.get_node("Progress")
+	Progress.save_path = "user://test_save.json"
+	Progress.reset()
 	change_scene_to_file("res://main.tscn")
 	await frames(10)
 	await test_keyboard()
@@ -18,6 +23,7 @@ func run() -> void:
 	await test_item_wheel()
 	await test_settings_and_updates()
 	await test_losing_and_restarting()
+	await test_progress_is_saved()
 	await test_every_area_can_be_reached()
 	await test_every_book_can_be_collected()
 	print("%d failed" % failures)
@@ -182,6 +188,53 @@ func test_losing_and_restarting() -> void:
 	touch(button, false)
 	await frames(10)
 	check(not paused and current_scene.get_node("Player").health == 3, "Play again restarts")
+
+
+## Items, gems, chests and blockers go into Progress, which saves them, loads them again,
+## and keeps them through Play again.
+func test_progress_is_saved() -> void:
+	var hud := current_scene.get_node("HUD")
+	for id in [&"sword", &"boots", &"flippers", &"bombs"]:
+		Progress.give_item(id)
+	check([&"sword", &"boots", &"flippers", &"bombs"].all(Progress.has_item), "every item can be given")
+	check(not Progress.has_gem(&"tide"), "a gem not found yet is missing")
+	check(hud.get_node("Gems/tide").texture.resource_path.ends_with("gem_empty.png"),
+			"a gem not found yet shows as an empty slot")
+	for id in Progress.GEMS:
+		Progress.give_gem(id)
+	check(Progress.GEMS.all(Progress.has_gem) and Progress.has_all_gems(), "every gem can be given")
+	check(hud.get_node("Gems/tide").texture.resource_path.ends_with("gem_tide.png"),
+			"a found gem fills its slot")
+	Progress.open_chest(&"TideLake")
+	Progress.clear_blocker(&"Shrub")
+	Progress.choose_item(&"flippers")
+
+	Progress.items.clear()          # forget what's in memory, then read the save file
+	Progress.gems.clear()
+	Progress.load_game()
+	check(Progress.has_item(&"bombs") and Progress.has_gem(&"ember") and Progress.active_item == &"flippers",
+			"items, gems and the active item load again from the save")
+	check(Progress.is_opened(&"TideLake") and Progress.is_cleared(&"Shrub") and not Progress.is_opened(&"StoneGrove"),
+			"opened chests and cleared blockers load again from the save")
+
+	var player := current_scene.get_node("Player")
+	var guard := current_scene.get_node("Enemies").get_child(0)
+	for hit in 3:
+		player.position = guard.position
+		await frames(4)
+		player.safe_timer.stop()
+	var button := screen_center(current_scene.get_node("HUD/Message/Box/PlayAgain"))
+	await tap(button)
+	await frames(10)
+	hud = current_scene.get_node("HUD")
+	check(not paused and Progress.has_item(&"bombs") and Progress.has_all_gems()
+			and hud.get_node("Gems/stone").texture.resource_path.ends_with("gem_stone.png"),
+			"Play again keeps items and gems")
+
+	# Back to how the other tests expect it: the starting items only.
+	Progress.reset()
+	for id in current_scene.get_node("Player").start_items:
+		Progress.give_item(id)
 
 
 ## Builds a walking grid from the map: trees, boulders and deep water are solid.
