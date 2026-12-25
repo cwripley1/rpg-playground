@@ -22,7 +22,7 @@ item to make it active. Items you haven't found yet show as empty slots.
 - `book/`: the pickup
 - `hud/`: hearts, count, touch stick, sword and item buttons, item wheel, end message, settings cog
 - `items/`: the item list (`items.gd`) and the bomb
-- `blockers/`: the shrub (the sword cuts it), the hole (the jump boots jump it), deep water (the flippers swim it) and cracked rock (a bomb breaks it) that close the paths, from `LORE.md`. Their art in `art/world/` is drawn by `tools/make_world_art.py`
+- `blockers/`: the shrub (the sword cuts it), the hole (the jump boots jump it), deep water (the flippers swim it) and cracked rock (a bomb breaks it) that close the paths, from `LORE.md`. Their art in `art/world/`, and the small bush that fills gaps too small for a whole tree, is drawn by `tools/make_world_art.py`
 - `progress/`: what the hero has found (items, Spirit Gems, opened chests, cleared blockers), saved on the phone after every change and kept through Play again
 - `updates/`: asks GitHub for the newest release when the game opens and from settings
 - `net/`: co-op on the same Wi-Fi. `coop.gd` hosts, finds and joins games (see Co-op below)

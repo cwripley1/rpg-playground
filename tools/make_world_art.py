@@ -3,7 +3,7 @@
 changing a drawing:
     python3 tools/make_world_art.py
 The cracked rock is the boulder from art/tileset_village_abandoned.png (CC0) with
-cracks drawn on; the hole is drawn here. Neither needs a credit line."""
+cracks drawn on; the hole and the bush are drawn here. Neither needs a credit line."""
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -33,6 +33,23 @@ def cracked_rock():
     img.save(OUT / "cracked_rock.png")
 
 
+def bush():
+    """A small round bush, a quarter of a big tree, for gaps too small for a whole tree.
+    It has the trees' dark outline and orange base, so it doesn't look like the
+    outline-free shrub that the sword cuts."""
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    dark, mid, light, base = (84, 102, 38, 255), (116, 163, 52, 255), (173, 188, 58, 255), (228, 109, 58, 255)
+    d.ellipse((2, 11, 13, 15), fill=(20, 27, 27, 90))              # shadow on the ground
+    d.rectangle((5, 10, 10, 13), fill=base, outline=INK)           # orange base, as on the trees
+    d.ellipse((1, 1, 14, 12), fill=mid, outline=INK)
+    d.ellipse((3, 2, 9, 7), fill=light)
+    d.ellipse((8, 4, 12, 8), fill=light)
+    d.line((3, 10, 12, 10), fill=dark)
+    img.save(OUT / "bush.png")
+
+
 hole()
 cracked_rock()
+bush()
 print("Drew", len(list(OUT.glob("*.png"))), "images in", OUT)
