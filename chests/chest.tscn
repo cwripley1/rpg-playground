@@ -29,4 +29,4 @@ shape = SubResource("solid")
 
 [node name="Fanfare" type="AudioStreamPlayer2D" parent="."]
 stream = ExtResource("2")
-volume_db = -4.0
+volume_db = 2.0

@@ -34,6 +34,7 @@ var active_item: StringName:       # the wheel item the item button uses
 	get: return Progress.active_item
 var jump_time := -1.0           # seconds into a jump, or -1 when on the ground
 var swing_time := -1.0          # seconds into a sword swing, or -1
+var swing_hit_guards := {}      # guard instance id -> true (hit at most once per swing)
 var fall_time := -1.0           # seconds into a fall down a hole, or -1
 var fall_into := Vector2.ZERO   # the middle of the hole we're falling into
 ## The last place we stood clear of every hole. A fall starts again from here, at the
@@ -133,6 +134,7 @@ func swing_sword() -> void:
 	if not has_item(Items.SWORD) or swing_time >= 0.0:
 		return
 	swing_time = 0.0
+	swing_hit_guards.clear()
 	var forward: Vector2 = FACING_VECTORS[facing]
 	# The slash sheet has the hero swinging the sword in each direction, so swap
 	# the walking picture for it until the swing ends.
@@ -145,10 +147,17 @@ func swing_sword() -> void:
 	for node in get_tree().get_nodes_in_group("cuttable"):
 		if node is Node2D and node.global_position.distance_to(global_position + forward * 12) <= 14:
 			node.cut()
-	# A guard the blade reaches takes a hit (see enemy.gd).
+	_check_sword_hits()
+
+
+func _check_sword_hits() -> void:
+	var forward: Vector2 = FACING_VECTORS[facing]
+	var blade_center := global_position + forward * 10.0
 	for guard in get_tree().get_nodes_in_group(&"guards"):
-		if guard is Node2D and guard.global_position.distance_to(global_position + forward * 12) <= 16:
-			guard.struck_by_sword(global_position)
+		if guard is Node2D and not swing_hit_guards.has(guard.get_instance_id()):
+			if guard.global_position.distance_to(blade_center) <= 19.0:
+				swing_hit_guards[guard.get_instance_id()] = true
+				guard.struck_by_sword(global_position)
 
 
 func use_item() -> void:
@@ -250,6 +259,8 @@ func update_swing(delta: float) -> void:
 		sprite.show()
 	else:
 		slash.frame_coords = Vector2i(frame, facing)
+		if frame <= 3:
+			_check_sword_hits()
 
 
 func is_swinging() -> bool:
