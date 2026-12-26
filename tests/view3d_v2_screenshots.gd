@@ -63,7 +63,12 @@ func _initialize() -> void:
 	for i in 12: await process_frame
 	await shot("chest_open")
 
-	# 6. Shrine lit win state
+	# 6. Shrine entrance village dressing & lanterns
+	player.position = start + Vector2(0, 48)
+	for i in 45: await process_frame
+	await shot("shrine_entrance")
+
+	# 7. Shrine lit win state
 	player.position = start + Vector2(0, -40)
 	for i in 30: await process_frame
 	main.get_node("GemStands").light()

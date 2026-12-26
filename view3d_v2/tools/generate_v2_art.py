@@ -575,6 +575,34 @@ def make_radial_textures() -> None:
     img.save(OUT / "water_ripple.png")
 
 
+def make_lantern_flare() -> None:
+    """Warm golden 4-point starburst flare halo for lanterns, crystal, and cottage windows."""
+    size = 64
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    data = []
+    c = (size - 1) / 2.0
+    for y in range(size):
+        for x in range(size):
+            dx = (x - c) / c
+            dy = (y - c) / c
+            r = math.hypot(dx, dy)
+            # Soft warm core glow
+            core = clamp(1.0 - r) ** 2.6
+            # Crisp horizontal + vertical star rays
+            ray_h = math.exp(-abs(dy) * 14.0) * (clamp(1.0 - abs(dx)) ** 1.7)
+            ray_v = math.exp(-abs(dx) * 14.0) * (clamp(1.0 - abs(dy)) ** 1.7)
+            # Delicate shorter diagonal glints
+            da = abs(dx + dy) * 0.707
+            db = abs(dx - dy) * 0.707
+            diag = (math.exp(-da * 18.0) + math.exp(-db * 18.0)) * (clamp(1.0 - r * 1.45) ** 2.2) * 0.45
+            a = clamp(core * 0.85 + (ray_h + ray_v) * 0.75 + diag)
+            g = int(lerp(185, 252, core))
+            b = int(lerp(80, 220, core ** 1.6))
+            data.append((255, g, b, int(a * 255)))
+    img.putdata(data)
+    img.save(OUT / "lantern_flare.png")
+
+
 def make_lily_pad() -> None:
     size = 32
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
@@ -649,6 +677,7 @@ def main() -> None:
     make_reed_tuft()
     make_caustics()
     make_radial_textures()
+    make_lantern_flare()
     make_lily_pad()
     print(f"Generated {len(list(OUT.glob('*.png')))} textures in {OUT}")
 

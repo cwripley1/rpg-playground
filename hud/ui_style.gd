@@ -48,13 +48,16 @@ static func panel_lit() -> StyleBoxFlat:
 	return box
 
 
-## A see-through plate for things drawn straight over the game, like the hearts.
-static func plate(radius := 6) -> StyleBoxFlat:
+## A see-through glass pill with a subtle warm-gold rim for HUD elements over the 2.5D world.
+static func plate(radius := 7) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(INK, 0.5)
+	box.bg_color = Color(0.06, 0.10, 0.11, 0.66)
 	box.set_border_width_all(1)
-	box.border_color = Color(EDGE, 0.35)
+	box.border_color = Color(GOLD, 0.55)
 	box.set_corner_radius_all(radius)
+	box.shadow_color = Color(0.0, 0.0, 0.0, 0.28)
+	box.shadow_size = 2
+	box.shadow_offset = Vector2(0, 1)
 	return box
 
 
