@@ -106,20 +106,13 @@ func add_twin(s: Variant) -> void:
 
 	var body := ground_node(s)
 	if not t.get_meta("flat") and DisplayServer.get_name() != "headless":
-		if (body.is_in_group("heroes") and s.name != "Slash") or is_book(body):
+		if body.is_in_group("heroes") and s.name != "Slash":
 			var sh := MeshInstance3D.new()
 			sh.mesh = _disc_mesh
 			sh.material_override = _shadow_mat
 			sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(sh)
 			shadows[s] = sh
-		if is_book(body):
-			var au := MeshInstance3D.new()
-			au.mesh = _disc_mesh
-			au.material_override = _aura_mat
-			au.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(au)
-			book_auras[s] = au
 		if body.is_in_group("heroes") and s.name != "Slash":
 			var rp := MeshInstance3D.new()
 			rp.mesh = _disc_mesh
@@ -169,10 +162,11 @@ func _process(_delta: float) -> void:
 
 
 func copy(s: Sprite2D, t: Sprite3D) -> void:
-	# Chest rewards stay registered in `twins` for test compatibility, while things_3d_v2
-	# draws a real rotating 3D item/gem model in their place.
+	# Chest rewards and books stay registered in `twins` for test compatibility, while
+	# things_3d_v2 draws real rotating 3D models in their place.
 	var is_chest_reward: bool = s.name == "Reward" and s.get_parent() != null and s.get_parent().is_in_group("chests")
-	var shown := s.is_visible_in_tree() and s.texture != null and not is_chest_reward
+	var is_3d_book: bool = s.get_parent() != null and is_book(s.get_parent())
+	var shown := s.is_visible_in_tree() and s.texture != null and not is_chest_reward and not is_3d_book
 	t.visible = shown
 	var sh: MeshInstance3D = shadows.get(s)
 	var au: MeshInstance3D = book_auras.get(s)

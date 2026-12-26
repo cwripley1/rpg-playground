@@ -12,7 +12,9 @@ var view: Node3D
 var chests := {}        # chest Area2D -> {root, lid, shown, open, light, reward_3d}
 var blockers := {}      # shrub or cracked rock -> Node3D
 var bombs := {}         # bomb Node2D -> {root, spark, body_mat, born}
-var guards := {}        # guard CharacterBody2D -> {root, body, feet, weapon, flash_mats, last_pos, facing}
+var guards := {}        # guard CharacterBody2D -> {root, body, feet, weapon, flash_mats, last_pos, facing, was_flashing}
+var books := {}         # book Area2D -> {root, tome, aura, phase}
+var _mist_tex: Texture2D
 
 
 func _ready() -> void:
@@ -20,6 +22,7 @@ func _ready() -> void:
 		if level.is_ancestor_of(chest):
 			add_chest(chest)
 	for book in level.get_node("Books").find_children("*", "Area2D", true, false):
+		add_book(book)
 		book.tree_exiting.connect(_on_book_leaving.bind(book), CONNECT_ONE_SHOT)
 	for blocker in level.get_node("Blockers").get_children():
 		add_blocker(blocker)
@@ -280,6 +283,7 @@ func _process(delta: float) -> void:
 			c.reward_3d.queue_free()
 			c.reward_3d = null
 	_update_guards(delta, t_now)
+	_update_books(t_now)
 
 
 func pop_in(root: Node3D) -> void:
@@ -657,10 +661,15 @@ func add_guard(guard: Node) -> void:
 	guards[guard] = {
 		root = root, body = body_pivot, feet = feet, weapon = weapon,
 		flash_mats = flash_mats, last_pos = guard.global_position, facing = 0.0,
+		was_flashing = false,
 	}
 	guard.tree_exiting.connect(func():
+		var dead: bool = is_instance_valid(guard) and guard.health <= 0
+		var at := root.position
 		root.queue_free()
-		guards.erase(guard), CONNECT_ONE_SHOT)
+		guards.erase(guard)
+		if dead and is_inside_tree() and not level.is_queued_for_deletion():
+			explode_mist(at), CONNECT_ONE_SHOT)
 
 
 func _update_guards(delta: float, t_now: float) -> void:
@@ -704,14 +713,286 @@ func _update_guards(delta: float, t_now: float) -> void:
 		body.rotation.x = lerpf(body.rotation.x, target_pitch, clampf(delta * 14.0, 0.0, 1.0))
 		g.weapon.rotation.x = lerpf(g.weapon.rotation.x, -0.55 if wind >= 0.0 else 0.0, clampf(delta * 12.0, 0.0, 1.0))
 
-		# Mirror the white hit-flash from enemy.gd's sprite.modulate
+		# Mirror the white hit-flash from enemy.gd's sprite.modulate & puff purple-red sparks on hit
 		var spr: Sprite2D = guard.get_node_or_null("Sprite")
 		var flash := clampf((spr.modulate.r - 1.0) / 3.0, 0.0, 1.0) if spr else 0.0
+		var flashing_now := flash > 0.65
+		if flashing_now and not g.was_flashing:
+			burst(root.position + Vector3(0.0, 0.55, 0.0), Color(0.96, 0.24, 0.52), 12)
+		g.was_flashing = flashing_now
 		for fm in g.flash_mats:
 			fm.emission_energy_multiplier = flash * 2.4
 
 
+func _get_mist_tex() -> Texture2D:
+	if _mist_tex != null:
+		return _mist_tex
+	var size := 48
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var half := (size - 1) * 0.5
+	for y in size:
+		for x in size:
+			var dx := (x - half) / half
+			var dy := (y - half) / half
+			var d := sqrt(dx * dx + dy * dy)
+			var a := pow(clampf(1.0 - d, 0.0, 1.0), 1.65)
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+	_mist_tex = ImageTexture.create_from_image(img)
+	return _mist_tex
+
+
+func explode_mist(at: Vector3) -> void:
+	# Deep crimson-violet flash illuminating the ground where the guard vanished
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.95, 0.18, 0.52)
+	light.light_energy = 5.5
+	light.omni_range = 4.6
+	light.position = at + Vector3(0.0, 0.65, 0.0)
+	add_child(light)
+	var fade := create_tween()
+	fade.tween_property(light, "light_energy", 0.0, 0.52)
+	fade.tween_callback(light.queue_free)
+
+	# Expanding purple-red mist shockwave ring along the floor
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.20
+	tm.outer_radius = 0.36
+	tm.rings = 20
+	tm.ring_segments = 6
+	ring.mesh = tm
+	var rm := StandardMaterial3D.new()
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	rm.albedo_color = Color(0.92, 0.18, 0.52, 0.90)
+	ring.material_override = rm
+	ring.position = at + Vector3(0.0, 0.18, 0.0)
+	ring.scale = Vector3(0.35, 0.35, 0.35)
+	add_child(ring)
+	var tw := create_tween().set_parallel()
+	tw.tween_property(ring, "scale", Vector3(3.1, 0.35, 3.1), 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(rm, "albedo_color:a", 0.0, 0.48)
+	tw.chain().tween_callback(ring.queue_free)
+
+	# Billowing soft purple-red mist clouds (white radial mask tinted by color_ramp!)
+	var mist := CPUParticles3D.new()
+	mist.one_shot = true
+	mist.explosiveness = 0.90
+	mist.amount = 34
+	mist.lifetime = 0.95
+	var q := QuadMesh.new()
+	q.size = Vector2(0.92, 0.92)
+	var mm := StandardMaterial3D.new()
+	mm.albedo_texture = _get_mist_tex()
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mm.vertex_color_use_as_albedo = true
+	mm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	q.material = mm
+	mist.mesh = q
+	mist.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	mist.emission_sphere_radius = 0.24
+	mist.direction = Vector3.UP
+	mist.spread = 115.0
+	mist.initial_velocity_min = 0.9
+	mist.initial_velocity_max = 2.8
+	mist.damping_min = 1.6
+	mist.damping_max = 2.8
+	mist.gravity = Vector3(0.0, 0.55, 0.0)
+	mist.scale_amount_min = 0.55
+	mist.scale_amount_max = 1.35
+	var sc := Curve.new()
+	sc.add_point(Vector2(0.0, 0.55))
+	sc.add_point(Vector2(0.35, 1.35))
+	sc.add_point(Vector2(1.0, 2.05))
+	mist.scale_amount_curve = sc
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 0.22, 0.44, 0.95))
+	grad.add_point(0.32, Color(0.76, 0.12, 0.52, 0.82))
+	grad.add_point(0.68, Color(0.42, 0.08, 0.50, 0.48))
+	grad.set_color(grad.get_point_count() - 1, Color(0.20, 0.03, 0.26, 0.0))
+	mist.color_ramp = grad
+	mist.position = at + Vector3(0.0, 0.52, 0.0)
+	add_child(mist)
+	mist.emitting = true
+	get_tree().create_timer(1.5).timeout.connect(mist.queue_free)
+
+	# Sharp ruby-crimson & royal-violet sparkles bursting out through the mist
+	burst(at + Vector3(0.0, 0.55, 0.0), Color(1.0, 0.24, 0.54), 26)
+	burst(at + Vector3(0.0, 0.48, 0.0), Color(0.70, 0.20, 0.96), 18)
+
+
+# --- 3D Enchanted Leather Tomes (replaces flat paper book sprites!) -----------------------
+
+func add_book(book: Node2D) -> void:
+	if not is_instance_valid(book) or books.has(book):
+		return
+	var root := Node3D.new()
+	root.position = view.to_3d(book.global_position)
+	add_child(root)
+
+	# Soft grounded contact shadow
+	var shadow := MeshInstance3D.new()
+	var sh_p := PlaneMesh.new()
+	sh_p.size = Vector2(0.76, 0.76)
+	shadow.mesh = sh_p
+	var sm := StandardMaterial3D.new()
+	sm.albedo_texture = load("res://view3d_v2/textures/blob_shadow.png")
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	sm.albedo_color = Color(0.08, 0.12, 0.16, 0.56)
+	shadow.material_override = sm
+	shadow.position.y = 0.02
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(shadow)
+
+	# Warm pulsing golden aura glow disc on the ground
+	var aura := MeshInstance3D.new()
+	var au_p := PlaneMesh.new()
+	au_p.size = Vector2(1.05, 1.05)
+	aura.mesh = au_p
+	var am := StandardMaterial3D.new()
+	am.albedo_texture = _get_mist_tex()
+	am.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	am.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	am.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	am.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	am.albedo_color = Color(1.0, 0.68, 0.30, 0.42)
+	aura.material_override = am
+	aura.position.y = 0.028
+	aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(aura)
+
+	# Tilted rotating 3D tome matching art/book.png's red-orange cover & plum spine palette
+	var tome := Node3D.new()
+	tome.position.y = 0.56
+	root.add_child(tome)
+
+	var cover_mat := _mat(Color(0.84, 0.28, 0.20), 0.08, 0.58)
+	cover_mat.emission_enabled = true
+	cover_mat.emission = Color(0.90, 0.28, 0.18)
+	cover_mat.emission_energy_multiplier = 0.16
+
+	var spine_mat := _mat(Color(0.50, 0.18, 0.32), 0.12, 0.55)
+	var pages_mat := _mat(Color(0.95, 0.92, 0.86), 0.0, 0.85)
+	var gold_mat := _mat(Color(0.96, 0.78, 0.32), 0.80, 0.28)
+	gold_mat.emission_enabled = true
+	gold_mat.emission = Color(1.0, 0.78, 0.30)
+	gold_mat.emission_energy_multiplier = 0.32
+	var ribbon_mat := _mat(Color(0.76, 0.10, 0.22), 0.0, 0.72)
+
+	# Front & back leather hardcover boards
+	for side_z in [-0.095, 0.095]:
+		var board := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.46, 0.58, 0.045)
+		board.mesh = bm
+		board.material_override = cover_mat
+		board.position = Vector3(0.015, 0.0, side_z)
+		tome.add_child(board)
+
+	# Thick cream ivory page block nestled between the boards
+	var pages := MeshInstance3D.new()
+	var pm := BoxMesh.new()
+	pm.size = Vector3(0.42, 0.52, 0.15)
+	pages.mesh = pm
+	pages.material_override = pages_mat
+	pages.position = Vector3(0.025, 0.0, 0.0)
+	tome.add_child(pages)
+
+	# Rounded deep-plum leather spine binding
+	var spine := MeshInstance3D.new()
+	var spm := CylinderMesh.new()
+	spm.top_radius = 0.12
+	spm.bottom_radius = 0.12
+	spm.height = 0.585
+	spm.radial_segments = 10
+	spine.mesh = spm
+	spine.material_override = spine_mat
+	spine.position = Vector3(-0.20, 0.0, 0.0)
+	tome.add_child(spine)
+
+	# Two raised gold spine bands
+	for by in [-0.15, 0.15]:
+		var band := MeshInstance3D.new()
+		var bdm := CylinderMesh.new()
+		bdm.top_radius = 0.128
+		bdm.bottom_radius = 0.128
+		bdm.height = 0.042
+		bdm.radial_segments = 10
+		band.mesh = bdm
+		band.material_override = gold_mat
+		band.position = Vector3(-0.20, by, 0.0)
+		tome.add_child(band)
+
+	# Embossed gold front & back cover frame emblems + clasp bar
+	for side_z in [-0.122, 0.122]:
+		var emblem := MeshInstance3D.new()
+		var em := BoxMesh.new()
+		em.size = Vector3(0.18, 0.22, 0.016)
+		emblem.mesh = em
+		emblem.material_override = gold_mat
+		emblem.position = Vector3(0.03, 0.04, side_z)
+		tome.add_child(emblem)
+		var bar := MeshInstance3D.new()
+		var brm := BoxMesh.new()
+		brm.size = Vector3(0.24, 0.038, 0.016)
+		bar.mesh = brm
+		bar.material_override = gold_mat
+		bar.position = Vector3(0.03, -0.13, side_z)
+		tome.add_child(bar)
+
+	# Gold brass clasp holding the page edge closed
+	var clasp := MeshInstance3D.new()
+	var clm := BoxMesh.new()
+	clm.size = Vector3(0.045, 0.075, 0.21)
+	clasp.mesh = clm
+	clasp.material_override = gold_mat
+	clasp.position = Vector3(0.245, 0.0, 0.0)
+	tome.add_child(clasp)
+
+	# Crimson silk bookmark ribbon hanging below the page block
+	var ribbon := MeshInstance3D.new()
+	var rbm := BoxMesh.new()
+	rbm.size = Vector3(0.065, 0.16, 0.018)
+	ribbon.mesh = rbm
+	ribbon.material_override = ribbon_mat
+	ribbon.position = Vector3(0.08, -0.32, 0.02)
+	ribbon.rotation.z = 0.08
+	tome.add_child(ribbon)
+
+	# Slight inviting tilt so the high camera clearly sees cover, pages, AND plum spine!
+	tome.rotation.x = -0.36
+	var phase := float(book.get_instance_id() % 17) * 0.41
+	books[book] = {root = root, tome = tome, aura = aura, phase = phase}
+
+
+func _update_books(t_now: float) -> void:
+	for book in books:
+		if not is_instance_valid(book):
+			continue
+		var b: Dictionary = books[book]
+		var root: Node3D = b.root
+		var tome: Node3D = b.tome
+		var phase: float = b.phase
+		root.position = view.to_3d(book.global_position)
+		root.visible = book.is_visible_in_tree()
+		if not root.visible:
+			continue
+		tome.position.y = 0.56 + sin(t_now * 2.8 + phase) * 0.075
+		tome.rotation.y = t_now * 1.45 + phase
+		var pulse := 0.94 + sin(t_now * 3.4 + phase) * 0.10
+		b.aura.scale = Vector3(pulse, 1.0, pulse)
+
+
 func _on_book_leaving(book: Node2D) -> void:
+	var b: Dictionary = books.get(book, {})
+	books.erase(book)
+	if not b.is_empty() and is_instance_valid(b.root):
+		b.root.queue_free()
 	if book.has_method("id") and Progress.has_book(book.id()) and is_inside_tree() and not level.is_queued_for_deletion():
 		burst(view.to_3d(book.global_position) + Vector3(0.0, 0.55, 0.0), Color(1.0, 0.68, 0.40), 22)
 

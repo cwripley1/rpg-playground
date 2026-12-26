@@ -13,6 +13,7 @@ extends CharacterBody2D
 ## Coop.enemy_growl and Coop.strike_guard).
 
 const BURST := preload("res://fx/hit_burst.tscn")
+const DEATH_SFX := preload("res://art/sfx/enemy_death.wav")
 const REACH := 20.0             # from the guard's middle to the hero's, in pixels
 const ATTACK_EVERY := 1.0       # seconds between strikes while the hero is in reach
 const WIND_UP := 0.35           # from the growl to the hit landing
@@ -159,7 +160,7 @@ func take_hit(from: Vector2) -> void:
 ## Flashes white and cries out; at no health left, bursts and is gone.
 func show_hurt(left: int) -> void:
 	health = left
-	$Hurt.pitch_scale = randf_range(0.75, 0.85)
+	$Hurt.pitch_scale = randf_range(0.90, 1.12)
 	$Hurt.play()
 	sprite.modulate = Color(4, 4, 4)
 	var flash := create_tween()
@@ -175,7 +176,37 @@ func defeat() -> void:
 	var burst := BURST.instantiate()
 	burst.position = position + Vector2(0, -4)
 	burst.scale = Vector2(1.5, 1.5)
+	burst.modulate = Color(1.0, 0.30, 0.62)
 	get_parent().add_child(burst)
+	var fx_parent: Node = get_tree().current_scene if get_tree().current_scene != null else get_parent()
+	var sfx := AudioStreamPlayer2D.new()
+	sfx.stream = DEATH_SFX
+	sfx.volume_db = 1.5
+	sfx.pitch_scale = randf_range(0.92, 1.08)
+	sfx.global_position = global_position
+	fx_parent.add_child(sfx)
+	sfx.finished.connect(sfx.queue_free, CONNECT_ONE_SHOT)
+	sfx.play()
+	var mist := CPUParticles2D.new()
+	mist.one_shot = true
+	mist.explosiveness = 0.92
+	mist.amount = 26
+	mist.lifetime = 0.75
+	mist.global_position = global_position + Vector2(0, -4)
+	mist.spread = 180.0
+	mist.initial_velocity_min = 18.0
+	mist.initial_velocity_max = 62.0
+	mist.gravity = Vector2(0, -18.0)
+	mist.scale_amount_min = 2.5
+	mist.scale_amount_max = 5.5
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.95, 0.22, 0.48, 0.92))
+	grad.add_point(0.5, Color(0.58, 0.10, 0.56, 0.68))
+	grad.set_color(grad.get_point_count() - 1, Color(0.24, 0.04, 0.28, 0.0))
+	mist.color_ramp = grad
+	fx_parent.add_child(mist)
+	mist.emitting = true
+	get_tree().create_timer(1.0).timeout.connect(mist.queue_free)
 	queue_free()
 
 
