@@ -12,7 +12,7 @@ extends Node
 ##
 ## Anything added to the view later, like a new area's grass, is turned down too.
 
-const GRASS_SHADER := "res://view3d/grass.gdshader"
+const GRASS_SHADERS := ["res://view3d/grass.gdshader", "res://view3d_v2/shaders/grass_v2.gdshader"]
 const GRASS_KEPT := 4                   # Lighter keeps one blade in this many
 
 var view: Node3D
@@ -67,7 +67,7 @@ func _apply_to(node: Node) -> void:
 static func is_grass(node: MultiMeshInstance3D) -> bool:
 	var material := node.material_override as ShaderMaterial
 	return node.multimesh != null and material != null and material.shader != null \
-			and material.shader.resource_path == GRASS_SHADER
+			and material.shader.resource_path in GRASS_SHADERS
 
 
 ## Puts blades 0, 4, 8... first, then 1, 5, 9... and so on, so showing the first quarter

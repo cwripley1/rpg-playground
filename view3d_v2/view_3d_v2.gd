@@ -1083,6 +1083,14 @@ func build_boulders_and_fences() -> void:
 
 # --- Soft Illustrated Grass Tufts & Wildflowers ------------------------------------------
 
+func build_grass() -> void:
+	if grass_mat == null:
+		grass_mat = ShaderMaterial.new()
+		grass_mat.shader = load(SHADER_DIR + "grass_v2.gdshader")
+		grass_mat.set_shader_parameter("tuft_tex", tex("grass_tuft.png"))
+	build_grass_and_flowers()
+
+
 func build_grass_and_flowers() -> void:
 	# Crossed pair of soft rounded tuft cards
 	var st := SurfaceTool.new()

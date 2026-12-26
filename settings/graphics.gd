@@ -42,4 +42,4 @@ func label() -> String:
 
 ## Lighter graphics only change anything where the 2.5D view is drawn.
 func matters() -> bool:
-	return View3D.enabled()
+	return View3D.enabled() or View3DV2.enabled()
