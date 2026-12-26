@@ -48,16 +48,35 @@ static func panel_lit() -> StyleBoxFlat:
 	return box
 
 
-## A see-through glass pill with a subtle warm-gold rim for HUD elements over the 2.5D world.
+## A glossy 3D dark-glass pill with a warm-gold bevel rim for HUD elements over the 2.5D world.
 static func plate(radius := 7) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.06, 0.10, 0.11, 0.66)
-	box.set_border_width_all(1)
-	box.border_color = Color(GOLD, 0.55)
+	box.bg_color = Color(0.07, 0.12, 0.14, 0.72)
+	box.border_width_left = 1
+	box.border_width_top = 1
+	box.border_width_right = 1
+	box.border_width_bottom = 2
+	box.border_color = Color(GOLD, 0.65)
 	box.set_corner_radius_all(radius)
-	box.shadow_color = Color(0.0, 0.0, 0.0, 0.28)
-	box.shadow_size = 2
-	box.shadow_offset = Vector2(0, 1)
+	box.shadow_color = Color(0.0, 0.0, 0.0, 0.36)
+	box.shadow_size = 3
+	box.shadow_offset = Vector2(0, 2)
+	return box
+
+
+## A raised glossy medallion disc for displaying 3D-feeling items and Spirit Gems.
+static func medallion(radius := 11) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.11, 0.18, 0.21, 0.85)
+	box.border_width_left = 1
+	box.border_width_top = 2
+	box.border_width_right = 1
+	box.border_width_bottom = 2
+	box.border_color = Color(GOLD, 0.78)
+	box.set_corner_radius_all(radius)
+	box.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
+	box.shadow_size = 3
+	box.shadow_offset = Vector2(0, 2)
 	return box
 
 

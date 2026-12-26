@@ -107,8 +107,8 @@ func _restyle() -> void:
 		disc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		button.add_child(disc)
 		button.move_child(disc, 0)
-	# Matching subtle dark-glass discs behind the mobile touch buttons, plus calmer stick ring.
-	$Joystick.modulate.a = 0.52
+	# Raised glossy 3D medallion discs behind the mobile touch buttons, plus calmer stick ring.
+	$Joystick.modulate.a = 0.48
 	for entry in [[$ActionButtons/Sword, Vector2(28, 28), 14], [$ActionButtons/Item, Vector2(24, 24), 12],
 			[$ActionButtons/Open, Vector2(24, 24), 12], [$WheelButtonSpot/WheelButton, Vector2(24, 24), 12]]:
 		var btn: TouchScreenButton = entry[0]
@@ -118,10 +118,50 @@ func _restyle() -> void:
 		disc.name = "Plate"
 		disc.show_behind_parent = true
 		disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		disc.add_theme_stylebox_override("panel", UiStyle.plate(rad))
+		if btn == $ActionButtons/Open:
+			var gb := StyleBoxFlat.new()
+			gb.bg_color = Color(0.11, 0.56, 0.28, 0.92)
+			gb.border_width_left = 1
+			gb.border_width_top = 2
+			gb.border_width_right = 1
+			gb.border_width_bottom = 2
+			gb.border_color = Color(0.55, 0.98, 0.65, 0.95)
+			gb.set_corner_radius_all(rad)
+			gb.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
+			gb.shadow_size = 3
+			gb.shadow_offset = Vector2(0, 2)
+			disc.add_theme_stylebox_override("panel", gb)
+		else:
+			disc.add_theme_stylebox_override("panel", UiStyle.medallion(rad))
 		disc.size = sz
 		btn.add_child(disc)
 		btn.move_child(disc, 0)
+		# Crisp top specular sheen arc for a 3D glass-button feel
+		var sheen := Panel.new()
+		sheen.name = "Sheen"
+		sheen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1.0, 0.98, 0.90, 0.18 if btn == $ActionButtons/Open else 0.16)
+		sb.set_corner_radius_all(rad)
+		sheen.add_theme_stylebox_override("panel", sb)
+		sheen.position = Vector2(3, 2)
+		sheen.size = Vector2(sz.x - 6, sz.y * 0.42)
+		disc.add_child(sheen)
+	# Crisp green "A" interaction button label (keep hidden chest Icon node for test assertion).
+	$ActionButtons/Open/Icon.visible = false
+	var a_label := Label.new()
+	a_label.name = "ALabel"
+	a_label.text = "A"
+	a_label.size = Vector2(24, 24)
+	a_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	a_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	a_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	a_label.add_theme_font_override("font", UiStyle.FONT)
+	a_label.add_theme_font_size_override("font_size", 14)
+	a_label.add_theme_color_override("font_color", Color.WHITE)
+	a_label.add_theme_color_override("font_outline_color", Color(0.06, 0.24, 0.12))
+	a_label.add_theme_constant_override("outline_size", 3)
+	$ActionButtons/Open.add_child(a_label)
 
 
 ## Fades the hearts, book count, gems and cog out (or back in) without changing what
@@ -145,9 +185,17 @@ func _fit_top_bar() -> void:
 
 
 func _process(_delta: float) -> void:
-	# The action button lights up when there's a chest next to the hero to open.
+	# The green A action button lights up when there's a chest next to the hero to open.
+	var can_open: bool = is_instance_valid(player) and player.chest_in_reach() != null
 	var open_icon: Sprite2D = $ActionButtons/Open/Icon
-	open_icon.modulate.a = 1.0 if is_instance_valid(player) and player.chest_in_reach() else 0.3
+	open_icon.modulate.a = 1.0 if can_open else 0.3
+	var open_btn: Node2D = $ActionButtons/Open
+	var a_lbl := open_btn.get_node_or_null("ALabel") as CanvasItem
+	if a_lbl:
+		a_lbl.modulate.a = 1.0 if can_open else 0.45
+	var a_plate := open_btn.get_node_or_null("Plate") as CanvasItem
+	if a_plate:
+		a_plate.modulate = Color(1.18, 1.18, 1.18, 1.0) if can_open else Color(0.62, 0.72, 0.65, 0.72)
 	if Input.is_action_just_pressed("item_wheel") and not $Settings.visible and not $MapScreen.visible:
 		if wheel.visible:
 			close_wheel()
@@ -211,7 +259,11 @@ func show_items() -> void:
 	var sword_icon: Sprite2D = $ActionButtons/Sword/Icon
 	sword_icon.modulate.a = 1.0 if player.has_item(Items.SWORD) else 0.25
 	var item_icon: Sprite2D = $ActionButtons/Item/Icon
-	item_icon.texture = Items.icon(player.active_item) if player.active_item else null
+	var next_tex: Texture2D = Items.icon(player.active_item) if player.active_item else null
+	if item_icon.texture != next_tex and next_tex != null:
+		item_icon.scale = Vector2(1.45, 1.45)
+		create_tween().tween_property(item_icon, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	item_icon.texture = next_tex
 	for id in slots:
 		var slot: TextureButton = slots[id]
 		var owned: bool = player.has_item(id)
@@ -221,11 +273,15 @@ func show_items() -> void:
 	$ItemWheel/Center/Name.text = Items.NAMES.get(player.active_item, "No item yet")
 
 
-## Fills a gem's slot once it is found.
+## Fills a gem's slot once it is found, with a lively pop bounce.
 func show_gems() -> void:
 	for gem: Sprite2D in $Gems.get_children():
 		var found := Progress.has_gem(StringName(gem.name))
-		gem.texture = load("res://art/ui/gem_%s.png" % (gem.name if found else "empty"))
+		var next_tex: Texture2D = load("res://art/ui/gem_%s.png" % (gem.name if found else "empty"))
+		if found and gem.texture != null and gem.texture != next_tex:
+			gem.scale = Vector2(1.75, 1.75)
+			create_tween().tween_property(gem, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		gem.texture = next_tex
 
 
 ## Pauses the game while the wheel is open.

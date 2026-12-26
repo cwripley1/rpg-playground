@@ -80,6 +80,8 @@ func wanted(s: Node) -> bool:
 		return false
 	if s.name == "Sprite" and owner_node.scene_file_path == "res://items/bomb.tscn":
 		return false
+	if s.name == "Sprite" and owner_node.is_in_group("guards"):
+		return false # guards are 3D polygonal models in things_3d_v2.gd
 	if s.get_canvas_layer_node() != null:
 		return false
 	var p := s.get_parent()
@@ -104,7 +106,7 @@ func add_twin(s: Variant) -> void:
 
 	var body := ground_node(s)
 	if not t.get_meta("flat") and DisplayServer.get_name() != "headless":
-		if body.is_in_group("heroes") or body.is_in_group("enemies") or is_book(body):
+		if (body.is_in_group("heroes") and s.name != "Slash") or is_book(body):
 			var sh := MeshInstance3D.new()
 			sh.mesh = _disc_mesh
 			sh.material_override = _shadow_mat
@@ -118,7 +120,7 @@ func add_twin(s: Variant) -> void:
 			au.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(au)
 			book_auras[s] = au
-		if body.is_in_group("heroes"):
+		if body.is_in_group("heroes") and s.name != "Slash":
 			var rp := MeshInstance3D.new()
 			rp.mesh = _disc_mesh
 			rp.material_override = _ripple_mat
@@ -167,7 +169,10 @@ func _process(_delta: float) -> void:
 
 
 func copy(s: Sprite2D, t: Sprite3D) -> void:
-	var shown := s.is_visible_in_tree() and s.texture != null
+	# Chest rewards stay registered in `twins` for test compatibility, while things_3d_v2
+	# draws a real rotating 3D item/gem model in their place.
+	var is_chest_reward: bool = s.name == "Reward" and s.get_parent() != null and s.get_parent().is_in_group("chests")
+	var shown := s.is_visible_in_tree() and s.texture != null and not is_chest_reward
 	t.visible = shown
 	var sh: MeshInstance3D = shadows.get(s)
 	var au: MeshInstance3D = book_auras.get(s)
@@ -216,8 +221,12 @@ func copy(s: Sprite2D, t: Sprite3D) -> void:
 		return
 
 	var up := (base.y + FEET - middle.y) / 16.0
-	var half := rect.size.y * absf(sc.y) / 32.0
-	up = maxf(up, half - 0.16)
+	# Root-cause fix: hero_slash.png is 128x128 per frame (double the 64x64 walk sheet)
+	# with huge transparent margins. Clamping `up` by rect.size.y teleported the hero
+	# ~1 tile into the sky on every sword swing! Keep Slash anchored identically to Sprite.
+	if s.name != "Slash":
+		var half := rect.size.y * absf(sc.y) / 32.0
+		up = maxf(up, half - 0.16)
 	var body := ground_node(s)
 	var falling: bool = body.has_method("is_falling") and body.is_falling()
 	if falling:
@@ -257,7 +266,8 @@ func copy(s: Sprite2D, t: Sprite3D) -> void:
 			rp.position = Vector3(base.x / 16.0, -0.075, base.y / 16.0)
 			rp.scale = Vector3(pulse_r, 1.0, pulse_r)
 
-	t.position = Vector3(middle.x / 16.0, up, base.y / 16.0 + 0.02 * s.z_index)
+	var z_nudge := 0.02 * s.z_index + (0.06 if s.name == "Slash" else 0.0)
+	t.position = Vector3(middle.x / 16.0, up, base.y / 16.0 + z_nudge)
 	t.rotation = Vector3(deg_to_rad(LEAN), turn_y, tilt_z)
 	t.render_priority = clampi(s.z_index, -10, 10)
 
