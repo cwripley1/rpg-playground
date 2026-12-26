@@ -18,7 +18,7 @@ var join_only := false          # opened from the start screen: only joining, an
 
 func _init() -> void:
 	name = "CoopMenu"
-	color = Color(0.08, 0.11, 0.11, 0.6)
+	color = UiStyle.SHADE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	hide()
@@ -39,7 +39,7 @@ func build(settings: Control) -> void:
 	_box = VBoxContainer.new()
 	_box.name = "Box"
 	_box.add_theme_constant_override("separation", 3)
-	_box.custom_minimum_size = Vector2(150, 0)
+	_box.custom_minimum_size = Vector2(180, 0)
 	panel.add_child(_box)
 	Coop.games_changed.connect(_on_games_changed)
 	Coop.failed.connect(_on_failed)
@@ -210,6 +210,7 @@ func _start_view(view: String, title: String) -> void:
 		child.queue_free()
 	_title = _label(title)
 	_title.name = "Title"
+	UiStyle.style_title(_title)
 
 
 func _label(text: String, wrap := false) -> Label:

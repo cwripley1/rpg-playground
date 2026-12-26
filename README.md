@@ -139,3 +139,9 @@ Installed apps can only update if these never change:
 
 - **The signing key** (alias `rpgplayground`) **and the app ID**, `io.github.cwripley1.rpgplayground`.
 - **The name `release.yml`.** The version code is the workflow's run number. Renaming the file restarts it at 1, and Android rejects lower numbers.
+
+### Screens and Lighter graphics
+
+Every screen (start screen, settings, Play together, the map, the item wheel, the end message, and the plate behind the hearts and gems) takes its look from `hud/ui_style.gd`, so changing a color there changes them all. `tools/make_ui_art.py` draws the round buttons and the wheel in the same colors.
+
+Settings has a Graphics button, Full or Lighter, for slower phones. Lighter (`view3d/lighter.gd`) keeps a quarter of the grass blades and turns off the sun's shadows, the glow and the drifting sparkles. The choice is kept in `user://settings.cfg` (`settings/graphics.gd`), apart from the save files. `tests/screens_screenshots.gd` records every screen, phone-shaped, in `tests/screenshots/screens/view3d` (run it under `xvfb-run` with `--resolution 1600x720` and `-- --view3d`).

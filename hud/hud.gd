@@ -47,6 +47,86 @@ func _ready() -> void:
 	Updates.checked.connect(_on_update_checked)
 	_on_update_checked(Updates.state)    # the check at launch may already be done
 	_add_save_files_button()
+	_add_graphics_button()
+	_restyle()
+
+
+## Gives every screen the shared look (hud/ui_style.gd): the menus, the map, the end
+## message, the wheel, and plates behind the hearts and gems and the round buttons, so they
+## read over the bright 2.5D world too.
+func _restyle() -> void:
+	var small := UiStyle.small_theme()
+	var big := UiStyle.big_theme()
+	for node: Control in [$Settings, $MapScreen, $UpdateNotice]:
+		node.theme = small
+	for node: Control in [$ItemWheel, $Message, $Note, $BookCount]:
+		node.theme = big
+	$Settings.color = UiStyle.SHADE
+	$ItemWheel.color = UiStyle.SHADE
+	$Message.color = UiStyle.SHADE
+	$Settings/Panel.add_theme_stylebox_override("panel", UiStyle.panel(Vector4(8, 6, 8, 8)))
+	var box := $Settings/Panel/Box
+	UiStyle.style_title(box.get_node("Title"))
+	var line := UiStyle.underline()
+	line.custom_minimum_size = Vector2(204, 3)
+	box.add_child(line)
+	box.move_child(line, box.get_node("Title").get_index() + 1)
+	box.get_node("Version").modulate = Color.WHITE
+	box.get_node("Version").add_theme_color_override("font_color", UiStyle.DIM)
+	var notice := UiStyle.panel(Vector4(6, 2, 6, 3))
+	for state in ["normal", "hover", "pressed", "focus"]:
+		$UpdateNotice.add_theme_stylebox_override(state, notice)
+	# The end message sits on a card of its own.
+	var card := Panel.new()
+	card.name = "Card"
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_theme_stylebox_override("panel", UiStyle.panel())
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.offset_left = -112.0
+	card.offset_top = -44.0
+	card.offset_right = 112.0
+	card.offset_bottom = 44.0
+	$Message.add_child(card)
+	$Message.move_child(card, 0)
+	UiStyle.style_title($Message/Box/Label)
+	# A plate behind the hearts, book count and gems, sized by show_health.
+	var bar := Panel.new()
+	bar.name = "TopBar"
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override("panel", UiStyle.plate())
+	add_child(bar)
+	move_child(bar, 0)
+	_fit_top_bar()
+	# Round plates behind the settings cog and the map button.
+	for button: Control in [$Cog, $MapButton]:
+		var disc := Panel.new()
+		disc.name = "Plate"
+		disc.show_behind_parent = true
+		disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		disc.add_theme_stylebox_override("panel", UiStyle.plate(10))
+		disc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		button.add_child(disc)
+		button.move_child(disc, 0)
+
+
+## Fades the hearts, book count, gems and cog out (or back in) without changing what
+## they show.
+func _show_top_bar(shown: bool) -> void:
+	for node: CanvasItem in [$Hearts, $Gems, $BookIcon, $BookCount, $Cog]:
+		node.modulate.a = 1.0 if shown else 0.0
+	var bar := get_node_or_null("TopBar") as CanvasItem
+	if bar:
+		bar.modulate.a = 1.0 if shown else 0.0
+
+
+## The plate behind the hearts reaches just past the last gem, however many hearts show.
+func _fit_top_bar() -> void:
+	var bar := get_node_or_null("TopBar") as Panel
+	if not bar:
+		return
+	var right: float = $Gems.position.x + (Progress.GEMS.size() - 1) * 13 + 9
+	bar.position = Vector2(4, 3)
+	bar.size = Vector2(right - 4, 22)
 
 
 func _process(_delta: float) -> void:
@@ -85,6 +165,7 @@ func show_health(health: int, most: int) -> void:
 	for node: Node2D in [$BookIcon, $Gems]:
 		node.position.x = _after_hearts[node] + shift
 	$BookCount.position.x = _after_hearts[$BookCount] + shift
+	_fit_top_bar()
 
 
 ## A short note across the top, like "You found the sword!". It fades by itself.
@@ -168,8 +249,22 @@ func show_message(text: String) -> void:
 	$WheelButtonSpot.hide()
 	$MapButton.hide()
 	$Message/Box/Label.text = text
+	_fit_message_card()
 	$Message.show()
 	$Message/Box/PlayAgain.grab_focus()    # so Enter works too
+
+
+## The end message's card is as wide as its words, with room around them.
+func _fit_message_card() -> void:
+	var card := $Message.get_node_or_null("Card") as Control
+	if not card:
+		return
+	var half: float = maxf($Message/Box/Label.get_minimum_size().x, 160.0) / 2 + 14
+	var box: Control = $Message/Box
+	box.offset_left = -half + 8
+	box.offset_right = half - 8
+	card.offset_left = -half
+	card.offset_right = half
 
 
 func _on_play_again_pressed() -> void:
@@ -193,6 +288,7 @@ func open_map() -> void:
 	get_tree().paused = _paused_before_map or not Coop.in_session()   # co-op keeps playing
 	for control in [$Joystick, $ActionButtons, $WheelButtonSpot, $MapButton, $UpdateNotice]:
 		control.hide()
+	_show_top_bar(false)        # the map's title sits where the hearts are
 	$MapScreen.open(get_parent())
 
 
@@ -200,6 +296,7 @@ func close_map() -> void:
 	if not $MapScreen.visible:
 		return
 	$MapScreen.hide()
+	_show_top_bar(true)
 	get_tree().paused = _paused_before_map
 	if not $Message.visible:
 		for control in [$Joystick, $ActionButtons, $WheelButtonSpot, $MapButton]:
@@ -276,12 +373,31 @@ func _on_share_pressed() -> void:
 	DisplayServer.clipboard_set(last_shared)
 	# Says so on the button itself for a moment, where the player is looking.
 	var share: Button = $Settings/Panel/Box/Share
-	share.text = "Copied! Paste it in a message"
+	share.text = "Copied! Paste it"
 	if _share_tween:
 		_share_tween.kill()
 	_share_tween = create_tween()
 	_share_tween.tween_interval(2.5)
 	_share_tween.tween_callback(func(): share.text = "Share with friends")
+
+
+## Settings has a Graphics button in the 2.5D view: Full, or Lighter for slower phones
+## (settings/graphics.gd). It sits just above Save files.
+func _add_graphics_button() -> void:
+	if not Graphics.matters():
+		return
+	var box := $Settings/Panel/Box
+	var button: Button = box.get_node("Close").duplicate(0)
+	button.name = "Graphics"
+	button.text = Graphics.label()
+	button.pressed.connect(_on_graphics_pressed)
+	box.add_child(button)
+	box.move_child(button, box.get_node("SaveFiles").get_index())
+	Graphics.changed.connect(func(_lighter): button.text = Graphics.label())
+
+
+func _on_graphics_pressed() -> void:
+	Graphics.toggle()
 
 
 func _on_check_updates_pressed() -> void:
@@ -322,7 +438,7 @@ func _show_update_state() -> void:
 		Updates.State.UP_TO_DATE:
 			status.text = "You have the newest version."
 		Updates.State.UPDATE_AVAILABLE:
-			status.text = "Version %s is out. Obtainium can install it." % Updates.latest_version
+			status.text = "%s is out. Obtainium can install it." % Updates.latest_version
 			get_update.visible = true
 		Updates.State.DEV_BUILD:
 			status.text = "Newest release: %s." % Updates.latest_version
