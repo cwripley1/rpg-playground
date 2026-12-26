@@ -26,7 +26,7 @@ const SHADER_DIR := "res://view3d_v2/shaders/"
 const HIDDEN_CANVAS_LAYER := 2
 const RING := 8
 const CHUNK := 12
-const CAMERA_OFFSET := Vector3(0.0, 7.6, 7.2)
+const CAMERA_OFFSET := Vector3(0.0, 6.7, 6.1)
 
 const ON_FLOOR := "PASGTEQRUVkxy12345678p"
 const HOLES := "26p"
@@ -47,32 +47,32 @@ const AREAS := {
 	"EmberCaves": [18, 31, 41, 37],
 }
 
-## Cohesive lighting mood per area (crisp foreground, gentle distant depth haze).
+## Bright, joyful sunlit moods per area (crisp foreground, gentle distant depth haze).
 const MOODS := {
 	"Shrine": {
-		"sun_col": Color(1.0, 0.89, 0.70), "sun_e": 1.18,
-		"amb_col": Color(0.56, 0.70, 0.90), "amb_e": 0.34,
-		"fog_col": Color(0.76, 0.82, 0.78), "fog_begin": 18.0, "fog_end": 44.0,
+		"sun_col": Color(1.0, 0.92, 0.74), "sun_e": 1.32,
+		"amb_col": Color(0.62, 0.76, 0.96), "amb_e": 0.40,
+		"fog_col": Color(0.80, 0.86, 0.82), "fog_begin": 19.0, "fog_end": 46.0,
 	},
 	"StoneGrove": {
-		"sun_col": Color(1.0, 0.91, 0.68), "sun_e": 1.14,
-		"amb_col": Color(0.50, 0.68, 0.62), "amb_e": 0.33,
-		"fog_col": Color(0.52, 0.68, 0.56), "fog_begin": 17.0, "fog_end": 42.0,
+		"sun_col": Color(1.0, 0.93, 0.72), "sun_e": 1.26,
+		"amb_col": Color(0.54, 0.74, 0.68), "amb_e": 0.38,
+		"fog_col": Color(0.58, 0.74, 0.62), "fog_begin": 18.0, "fog_end": 44.0,
 	},
 	"GaleCliffs": {
-		"sun_col": Color(1.0, 0.90, 0.72), "sun_e": 1.20,
-		"amb_col": Color(0.62, 0.74, 0.92), "amb_e": 0.36,
-		"fog_col": Color(0.86, 0.76, 0.60), "fog_begin": 19.0, "fog_end": 46.0,
+		"sun_col": Color(1.0, 0.92, 0.76), "sun_e": 1.30,
+		"amb_col": Color(0.66, 0.78, 0.96), "amb_e": 0.40,
+		"fog_col": Color(0.90, 0.80, 0.64), "fog_begin": 20.0, "fog_end": 48.0,
 	},
 	"TideLake": {
-		"sun_col": Color(0.95, 0.96, 1.0), "sun_e": 1.16,
-		"amb_col": Color(0.50, 0.74, 0.90), "amb_e": 0.36,
-		"fog_col": Color(0.58, 0.78, 0.88), "fog_begin": 18.0, "fog_end": 44.0,
+		"sun_col": Color(0.96, 0.98, 1.0), "sun_e": 1.28,
+		"amb_col": Color(0.56, 0.80, 0.95), "amb_e": 0.40,
+		"fog_col": Color(0.64, 0.84, 0.92), "fog_begin": 19.0, "fog_end": 46.0,
 	},
 	"EmberCaves": {
-		"sun_col": Color(0.72, 0.58, 0.68), "sun_e": 0.38,
-		"amb_col": Color(0.42, 0.35, 0.44), "amb_e": 0.36,
-		"fog_col": Color(0.18, 0.12, 0.14), "fog_begin": 14.0, "fog_end": 34.0,
+		"sun_col": Color(0.74, 0.60, 0.70), "sun_e": 0.42,
+		"amb_col": Color(0.46, 0.38, 0.48), "amb_e": 0.40,
+		"fog_col": Color(0.20, 0.14, 0.16), "fog_begin": 15.0, "fog_end": 36.0,
 	},
 }
 
@@ -152,6 +152,7 @@ func _ready() -> void:
 		build_standing_stones()
 		build_shrine()
 		build_props()
+		build_village_dressing()
 		build_cave_features()
 		build_particles()
 
@@ -166,7 +167,7 @@ func _ready() -> void:
 	add_child(things)
 
 	camera = Camera3D.new()
-	camera.fov = 40.0
+	camera.fov = 39.0
 	camera.near = 0.2
 	camera.far = 90.0
 	add_child(camera)
@@ -471,21 +472,21 @@ func bake_world_textures() -> void:
 func build_light() -> void:
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.light_color = Color(1.0, 0.89, 0.70)
-	sun.light_energy = 1.18
+	sun.light_color = Color(1.0, 0.92, 0.74)
+	sun.light_energy = 1.32
 	sun.shadow_enabled = true
-	sun.shadow_blur = 1.3
-	sun.shadow_opacity = 0.82
+	sun.shadow_blur = 1.35
+	sun.shadow_opacity = 0.78
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 28.0
-	sun.rotation_degrees = Vector3(-46.0, -52.0, 0.0)
+	sun.directional_shadow_max_distance = 30.0
+	sun.rotation_degrees = Vector3(-40.0, -58.0, 0.0)
 	add_child(sun)
 
 	# Gentle cool sky bounce fill light from opposite angle (no shadow cost)
 	fill_light = DirectionalLight3D.new()
 	fill_light.name = "SkyFill"
-	fill_light.light_color = Color(0.58, 0.74, 0.98)
-	fill_light.light_energy = 0.16
+	fill_light.light_color = Color(0.60, 0.76, 1.0)
+	fill_light.light_energy = 0.18
 	fill_light.shadow_enabled = false
 	fill_light.rotation_degrees = Vector3(-30.0, 130.0, 0.0)
 	add_child(fill_light)
@@ -493,37 +494,37 @@ func build_light() -> void:
 	env = Environment.new()
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.28, 0.52, 0.84)
-	sky_mat.sky_horizon_color = Color(0.90, 0.80, 0.64)
-	sky_mat.ground_bottom_color = Color(0.20, 0.30, 0.18)
-	sky_mat.ground_horizon_color = Color(0.68, 0.66, 0.52)
+	sky_mat.sky_top_color = Color(0.28, 0.54, 0.88)
+	sky_mat.sky_horizon_color = Color(0.94, 0.84, 0.68)
+	sky_mat.ground_bottom_color = Color(0.22, 0.32, 0.18)
+	sky_mat.ground_horizon_color = Color(0.72, 0.70, 0.56)
 	sky.sky_material = sky_mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.56, 0.70, 0.90)
-	env.ambient_light_energy = 0.34
+	env.ambient_light_color = Color(0.62, 0.76, 0.96)
+	env.ambient_light_energy = 0.40
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 0.95
+	env.tonemap_exposure = 1.00
 
 	# Crisp distant-only depth fog: hero & foreground stay vivid and saturated!
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(0.76, 0.82, 0.78)
-	env.fog_depth_begin = 18.0
-	env.fog_depth_end = 44.0
+	env.fog_light_color = Color(0.80, 0.86, 0.82)
+	env.fog_depth_begin = 19.0
+	env.fog_depth_end = 46.0
 	env.fog_sky_affect = 0.0
 
 	env.glow_enabled = true
-	env.glow_intensity = 0.68
-	env.glow_strength = 0.95
-	env.glow_bloom = 0.05
-	env.glow_hdr_threshold = 1.05
+	env.glow_intensity = 0.75
+	env.glow_strength = 0.98
+	env.glow_bloom = 0.06
+	env.glow_hdr_threshold = 1.02
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.24
-	env.adjustment_contrast = 1.12
+	env.adjustment_contrast = 1.09
 
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -846,8 +847,11 @@ func build_docks() -> void:
 			var c := Vector3(x + 0.5, 0.03, y + 0.5)
 			planks.append(Transform3D(Basis(), c))
 			plank_tints.append(Color.WHITE)
-			for sx in [-0.46, 0.46]:
-				posts.append(Transform3D(Basis(), c + Vector3(sx, 0.24, 0.0)))
+			if char_at(x - 1, y) != "=":
+				posts.append(Transform3D(Basis(), c + Vector3(-0.46, 0.24, 0.0)))
+				post_tints.append(Color(0.82, 0.72, 0.60))
+			if char_at(x + 1, y) != "=":
+				posts.append(Transform3D(Basis(), c + Vector3(0.46, 0.24, 0.0)))
 				post_tints.append(Color(0.82, 0.72, 0.60))
 	multimesh(box(Vector3(1.02, 0.07, 0.96)), planks, plank_tints, vcol_tex_mat("wood_planks.png", 0.85), true)
 	multimesh(box(Vector3(0.11, 0.52, 0.11)), posts, post_tints, vcol_tex_mat("bark_tex.png", 0.90), true)
@@ -1349,8 +1353,9 @@ func build_shrine() -> void:
 	rune_ring_b.position.y = 1.24
 	holder.add_child(rune_ring_b)
 
-	var halo := make_halo(center + Vector3(0.0, 1.24, 0.0), Color(1.0, 0.86, 0.48, 0.35), 2.1)
+	var halo := make_halo(center + Vector3(0.0, 1.24, 0.0), Color(1.0, 0.86, 0.48, 0.38), 2.3)
 	add_child(halo)
+	add_child(make_flare(center + Vector3(0.0, 1.24, 0.0), Color(1.0, 0.90, 0.56, 0.72), 1.9))
 
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(1.0, 0.84, 0.48)
@@ -1391,6 +1396,26 @@ func make_halo(at: Vector3, color: Color, size: float) -> Sprite3D:
 	h.material_override = m
 	h.position = at
 	return h
+
+
+func make_flare(at: Vector3, color: Color, size: float) -> Sprite3D:
+	var f := Sprite3D.new()
+	f.texture = tex("lantern_flare.png")
+	f.pixel_size = size / 64.0
+	f.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	f.shaded = false
+	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_texture = tex("lantern_flare.png")
+	m.albedo_color = color
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	f.material_override = m
+	f.position = at
+	return f
 
 
 # --- Props: Wrought-Iron Lanterns, Windmill, Cottage ------------------------------------
@@ -1463,7 +1488,8 @@ func add_lantern(spot: Vector3) -> void:
 	glass.position = spot + Vector3(0.36, 1.38, 0.0)
 	add_child(glass)
 
-	add_child(make_halo(glass.position, Color(1.0, 0.76, 0.36, 0.42), 1.4))
+	add_child(make_halo(glass.position, Color(1.0, 0.76, 0.36, 0.45), 1.6))
+	add_child(make_flare(glass.position, Color(1.0, 0.88, 0.50, 0.88), 1.5))
 
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.76, 0.40)
@@ -1588,7 +1614,150 @@ func add_cottage(spot: Vector3) -> void:
 	window.material_override = glass
 	window.position = spot + Vector3(0.46, 0.78, 0.94)
 	add_child(window)
-	add_child(make_halo(window.position + Vector3(0.0, 0.0, 0.1), Color(1.0, 0.78, 0.40, 0.32), 1.1))
+	add_child(make_halo(window.position + Vector3(0.0, 0.0, 0.1), Color(1.0, 0.78, 0.40, 0.36), 1.3))
+	add_child(make_flare(window.position + Vector3(0.0, 0.0, 0.12), Color(1.0, 0.90, 0.56, 0.72), 1.25))
+
+
+# --- Cozy Village & Shrine Entrance Dressing (visual only, zero collision change) --------
+
+func _add_barrel(pos: Vector3) -> void:
+	var wood := tex_mat("wood_planks.png", Vector3(1.5, 1.0, 1.0), 0.84)
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.20, 0.21, 0.23)
+	iron.metallic = 0.65
+	iron.roughness = 0.45
+	var body := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.20
+	cyl.bottom_radius = 0.18
+	cyl.height = 0.46
+	cyl.radial_segments = 10
+	body.mesh = cyl
+	body.material_override = wood
+	body.position = pos + Vector3(0.0, 0.23, 0.0)
+	add_child(body)
+	for hy in [0.11, 0.36]:
+		var hoop := MeshInstance3D.new()
+		var hcyl := CylinderMesh.new()
+		hcyl.top_radius = 0.212
+		hcyl.bottom_radius = 0.212
+		hcyl.height = 0.045
+		hcyl.radial_segments = 10
+		hoop.mesh = hcyl
+		hoop.material_override = iron
+		hoop.position = pos + Vector3(0.0, hy, 0.0)
+		add_child(hoop)
+
+
+func _add_crate(pos: Vector3, sz := 0.38, yaw := 0.0) -> void:
+	var wood := tex_mat("wood_planks.png", Vector3.ONE, 0.86, 0.0, Color(0.92, 0.82, 0.68))
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.22, 0.20, 0.18)
+	iron.metallic = 0.5
+	iron.roughness = 0.5
+	var c := MeshInstance3D.new()
+	c.mesh = box(Vector3(sz, sz, sz))
+	c.material_override = wood
+	c.position = pos + Vector3(0.0, sz * 0.5, 0.0)
+	c.rotation.y = yaw
+	add_child(c)
+	var trim := MeshInstance3D.new()
+	trim.mesh = box(Vector3(sz + 0.025, 0.05, sz + 0.025))
+	trim.material_override = iron
+	trim.position = pos + Vector3(0.0, sz * 0.86, 0.0)
+	trim.rotation.y = yaw
+	add_child(trim)
+
+
+func _add_flower_planter(pos: Vector3) -> void:
+	var wood := tex_mat("wood_planks.png", Vector3(1.2, 0.6, 1.0), 0.88, 0.0, Color(0.84, 0.68, 0.52))
+	var box_m := MeshInstance3D.new()
+	box_m.mesh = box(Vector3(0.76, 0.22, 0.34))
+	box_m.material_override = wood
+	box_m.position = pos + Vector3(0.0, 0.11, 0.0)
+	add_child(box_m)
+	var bush_mat := StandardMaterial3D.new()
+	bush_mat.albedo_texture = tex("bush_cluster.png")
+	bush_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	bush_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	bush_mat.alpha_scissor_threshold = 0.45
+	bush_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var q := QuadMesh.new()
+	q.size = Vector2(0.56, 0.46)
+	for ox in [-0.18, 0.18]:
+		var leaf := MeshInstance3D.new()
+		leaf.mesh = q
+		leaf.material_override = bush_mat
+		leaf.position = pos + Vector3(ox, 0.32, 0.0)
+		leaf.rotation.x = -0.25
+		leaf.rotation.y = ox * 1.4
+		add_child(leaf)
+
+
+func build_village_dressing() -> void:
+	var a := find_cell("A")
+	if a.x < 0:
+		return
+	var stone := tex_mat("rock_tex.png", Vector3.ONE, 0.86, 0.0, Color(0.86, 0.82, 0.75))
+	var bronze := StandardMaterial3D.new()
+	bronze.albedo_color = Color(0.86, 0.66, 0.30)
+	bronze.metallic = 0.72
+	bronze.roughness = 0.34
+
+	# Carved bronze-capped stone bollards flanking the south Shrine entrance gap
+	for bx in [a.x - 1.15, a.x + 2.15]:
+		var p := Vector3(bx, 0.0, a.y + 9.25)
+		var post := MeshInstance3D.new()
+		post.mesh = box(Vector3(0.32, 0.62, 0.32))
+		post.material_override = stone
+		post.position = p + Vector3(0.0, 0.31, 0.0)
+		add_child(post)
+		var cap := MeshInstance3D.new()
+		cap.mesh = box(Vector3(0.38, 0.10, 0.38))
+		cap.material_override = bronze
+		cap.position = p + Vector3(0.0, 0.65, 0.0)
+		add_child(cap)
+
+	# Wooden barrels & crates tucked cleanly around the Shrine front corner lanterns
+	var sw := Vector3(a.x - 6.0, 0.0, a.y + 9.0)
+	_add_barrel(sw + Vector3(0.0, 0.0, 1.05))
+	_add_crate(sw + Vector3(-0.35, 0.0, 1.35), 0.34, 0.22)
+	var se := Vector3(a.x + 8.0, 0.0, a.y + 9.0)
+	_add_barrel(se + Vector3(0.0, 0.0, 1.05))
+	_add_barrel(se + Vector3(0.38, 0.0, 1.25))
+	_add_crate(se + Vector3(-0.2, 0.0, 1.48), 0.36, -0.18)
+
+	# Barrels & crate beside the cottage porch
+	if char_at(int(COTTAGE_AT.x), int(COTTAGE_AT.y)) == "#":
+		var cp := Vector3(COTTAGE_AT.x, 0.0, COTTAGE_AT.y)
+		_add_barrel(cp + Vector3(-1.35, 0.0, 0.65))
+		_add_crate(cp + Vector3(1.38, 0.0, 0.72), 0.40, 0.16)
+
+	# Cozy berry-flower planters lining the front fences south of the Shrine plaza
+	for fx in [a.x - 4.5, a.x - 3.0, a.x + 4.0, a.x + 5.5]:
+		_add_flower_planter(Vector3(fx, 0.0, a.y + 10.65))
+
+	# Flat warm stepping-stone pavers on the dry dirt Shrine entrance (never over water!)
+	var paver_mat := tex_mat("stone_tile.png", Vector3(0.5, 0.5, 0.5), 0.80, 0.0, Color(0.92, 0.85, 0.72))
+	for i in 2:
+		var z := a.y + 9.2 + i * 0.55
+		var off_x := 0.55 if (i % 2 == 0) else 1.35
+		var px := int(floor(a.x + off_x))
+		var py := int(floor(z))
+		if floor_of(px, py) == "water":
+			continue
+		var paver := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.28 + (i % 2) * 0.04
+		cyl.bottom_radius = cyl.top_radius + 0.03
+		cyl.height = 0.05
+		cyl.radial_segments = 7
+		paver.mesh = faceted(cyl)
+		paver.material_override = paver_mat
+		paver.position = Vector3(a.x + off_x, 0.025, z)
+		paver.scale = Vector3(1.25, 1.0, 0.85)
+		paver.rotation.y = i * 0.6
+		add_child(paver)
 
 
 # --- Ember Caves Crystals, Warm Lights & Floor Fissures ---------------------------------

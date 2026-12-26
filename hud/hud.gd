@@ -97,7 +97,7 @@ func _restyle() -> void:
 	add_child(bar)
 	move_child(bar, 0)
 	_fit_top_bar()
-	# Round plates behind the settings cog and the map button.
+	# Round glass plates behind the settings cog and the map button.
 	for button: Control in [$Cog, $MapButton]:
 		var disc := Panel.new()
 		disc.name = "Plate"
@@ -107,6 +107,21 @@ func _restyle() -> void:
 		disc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		button.add_child(disc)
 		button.move_child(disc, 0)
+	# Matching subtle dark-glass discs behind the mobile touch buttons, plus calmer stick ring.
+	$Joystick.modulate.a = 0.52
+	for entry in [[$ActionButtons/Sword, Vector2(28, 28), 14], [$ActionButtons/Item, Vector2(24, 24), 12],
+			[$ActionButtons/Open, Vector2(24, 24), 12], [$WheelButtonSpot/WheelButton, Vector2(24, 24), 12]]:
+		var btn: TouchScreenButton = entry[0]
+		var sz: Vector2 = entry[1]
+		var rad: int = entry[2]
+		var disc := Panel.new()
+		disc.name = "Plate"
+		disc.show_behind_parent = true
+		disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		disc.add_theme_stylebox_override("panel", UiStyle.plate(rad))
+		disc.size = sz
+		btn.add_child(disc)
+		btn.move_child(disc, 0)
 
 
 ## Fades the hearts, book count, gems and cog out (or back in) without changing what
