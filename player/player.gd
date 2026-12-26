@@ -6,6 +6,11 @@ signal items_changed            # something was picked up, or the active item ch
 
 const FACING_VECTORS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
 const BOMB := preload("res://items/bomb.tscn")
+const GRUNT_SOUNDS := [
+	preload("res://art/sfx/grunt.wav"),
+	preload("res://art/sfx/grunt_2.wav"),
+	preload("res://art/sfx/grunt_3.wav"),
+]
 const SWING_FRAMES := 6         # columns in hero_slash.png
 const SWING_FPS := 18.0
 const WALK_FPS := 15.0          # walk frames a second, matched to the speed so feet don't slide
@@ -141,7 +146,9 @@ func swing_sword() -> void:
 	sprite.hide()
 	slash.frame_coords = Vector2i(0, facing)
 	slash.show()
-	play_sound($Grunt)
+	$Grunt.stream = GRUNT_SOUNDS[randi() % GRUNT_SOUNDS.size()]
+	$Grunt.pitch_scale = randf_range(0.95, 1.08)
+	$Grunt.play()
 	play_sound($Swish)
 	# Anything in the "cuttable" group that the blade reaches gets cut(), like a shrub.
 	for node in get_tree().get_nodes_in_group("cuttable"):
