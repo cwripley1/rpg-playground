@@ -42,8 +42,11 @@ func _ready() -> void:
 	camera.limit_right = used.end.x * tile.x
 	camera.limit_bottom = used.end.y * tile.y
 	Coop.start_level(self)      # shares the heroes when two phones play together
-	if View3D.enabled():
+	if View3DV2.enabled():
+		add_child(View3DV2.new())  # the upgraded HD-2D renderer (view3d_v2/view_3d_v2.gd)
+	elif View3D.enabled():
 		add_child(View3D.new())  # the game draws the level in 2.5D (view3d/view_3d.gd)
+	if has_node("View3D"):
 		var lighter := preload("res://view3d/lighter.gd").new()
 		lighter.view = $View3D   # turns its heavier effects down for Lighter graphics
 		add_child(lighter)
