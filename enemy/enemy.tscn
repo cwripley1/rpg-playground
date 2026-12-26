@@ -35,4 +35,4 @@ volume_db = -1.0
 
 [node name="Hurt" type="AudioStreamPlayer2D" parent="."]
 stream = ExtResource("5")
-volume_db = 0.0
+volume_db = 2.5

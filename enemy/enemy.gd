@@ -14,6 +14,10 @@ extends CharacterBody2D
 
 const BURST := preload("res://fx/hit_burst.tscn")
 const DEATH_SFX := preload("res://art/sfx/enemy_death.wav")
+const CRUNCH_SOUNDS := [
+	preload("res://art/sfx/sword_crunch.wav"),
+	preload("res://art/sfx/sword_crunch_2.wav"),
+]
 const REACH := 20.0             # from the guard's middle to the hero's, in pixels
 const ATTACK_EVERY := 1.0       # seconds between strikes while the hero is in reach
 const WIND_UP := 0.35           # from the growl to the hit landing
@@ -160,7 +164,8 @@ func take_hit(from: Vector2) -> void:
 ## Flashes white and cries out; at no health left, bursts and is gone.
 func show_hurt(left: int) -> void:
 	health = left
-	$Hurt.pitch_scale = randf_range(0.90, 1.12)
+	$Hurt.stream = CRUNCH_SOUNDS[randi() % CRUNCH_SOUNDS.size()]
+	$Hurt.pitch_scale = randf_range(0.90, 1.15)
 	$Hurt.play()
 	sprite.modulate = Color(4, 4, 4)
 	var flash := create_tween()
