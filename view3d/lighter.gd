@@ -16,11 +16,13 @@ const GRASS_SHADER := "res://view3d/grass.gdshader"
 const GRASS_KEPT := 4                   # Lighter keeps one blade in this many
 
 var view: Node3D
+var graphics: Node                      # the Graphics autoload, looked up at run time
 
 
 func _ready() -> void:
 	name = "Lighter"
-	Graphics.changed.connect(apply.unbind(1))
+	graphics = get_node("/root/Graphics")
+	graphics.changed.connect(apply.unbind(1))
 	view.child_entered_tree.connect(_on_added)
 	apply.call_deferred()               # once the view has built itself
 
@@ -39,7 +41,7 @@ func _on_added(node: Node) -> void:
 func _apply_to(node: Node) -> void:
 	if not is_instance_valid(node):
 		return
-	var lighter: bool = Graphics.lighter
+	var lighter: bool = graphics.lighter
 	if node is DirectionalLight3D:
 		if not node.has_meta("full_shadows"):
 			node.set_meta("full_shadows", node.shadow_enabled)

@@ -96,10 +96,65 @@ func run() -> void:
 	extra.queue_free()
 	for i in 2: await process_frame
 	check(not view.mirror.twins.has(extra), "and loses it when it goes")
+	await check_lighter_graphics(main, view)
 	change_scene_to_file("res://start/start_screen.tscn")
 	for i in 3: await process_frame
 	check(root.get_canvas_cull_mask_bit(1), "leaving the level shows 2D again")
 	finish()
+
+
+## Settings has a Graphics button: Lighter turns the heavier effects down, it is saved, and
+## Full brings them all back.
+func check_lighter_graphics(main: Node, view: Node) -> void:
+	var graphics = root.get_node("Graphics")
+	graphics.settings_path = "user://test_settings.cfg"
+	graphics.set_lighter(false)
+	await process_frame
+	if view.find_children("*", "MultiMeshInstance3D", true, false).is_empty():
+		# Without a screen the view skips its world, so build the grass and sparkles here.
+		# They are added after the view started, as a new area's grass would be.
+		view.build_grass()
+		view.build_particles()
+		for i in 2: await process_frame
+	var hud = main.get_node("HUD")
+	var button: Button = hud.get_node_or_null("Settings/Panel/Box/Graphics")
+	check(button != null and button.text == "Graphics: Full", "settings has a Graphics button set to Full")
+	var grass: Array = []
+	var particles: Array = []
+	for node in view.find_children("*", "MultiMeshInstance3D", true, false):
+		if preload("res://view3d/lighter.gd").is_grass(node):
+			grass.append(node)
+	for node in view.find_children("*", "CPUParticles3D", true, false):
+		if not node.one_shot:
+			particles.append(node)
+	var sun: DirectionalLight3D = view.find_children("*", "DirectionalLight3D", true, false)[0]
+	var env: Environment = view.find_children("*", "WorldEnvironment", true, false)[0].environment
+	var blades := 0
+	for node in grass:
+		blades += node.multimesh.instance_count
+	check(not grass.is_empty() and sun.shadow_enabled and env.glow_enabled and not particles.is_empty()
+			and particles.all(func(p): return p.visible), "Full graphics: grass, shadows, glow and sparkles")
+	hud.open_settings()
+	button.pressed.emit()
+	await process_frame
+	var shown := 0
+	for node in grass:
+		shown += node.multimesh.visible_instance_count
+	check(button.text == "Graphics: Lighter", "a tap switches it to Lighter")
+	check(shown > 0 and shown <= blades / 3, "Lighter keeps a quarter of the grass blades (%d of %d)" % [shown, blades])
+	check(not sun.shadow_enabled and not env.glow_enabled and particles.all(func(p): return not p.visible),
+			"Lighter turns off the shadows, the glow and the sparkles")
+	var saved := ConfigFile.new()
+	saved.load("user://test_settings.cfg")
+	check(saved.get_value("graphics", "lighter", false) == true, "the choice is saved on the phone")
+	graphics.load_settings()
+	check(graphics.lighter, "and read back next time")
+	button.pressed.emit()
+	await process_frame
+	check(sun.shadow_enabled and env.glow_enabled and particles.all(func(p): return p.visible)
+			and grass.all(func(n): return n.multimesh.visible_instance_count == -1), "Full brings everything back")
+	hud.close_settings()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
 
 
 func finish() -> void:

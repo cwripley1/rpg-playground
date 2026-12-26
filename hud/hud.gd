@@ -438,7 +438,7 @@ func _show_update_state() -> void:
 		Updates.State.UP_TO_DATE:
 			status.text = "You have the newest version."
 		Updates.State.UPDATE_AVAILABLE:
-			status.text = "Version %s is out. Obtainium can install it." % Updates.latest_version
+			status.text = "%s is out. Obtainium can install it." % Updates.latest_version
 			get_update.visible = true
 		Updates.State.DEV_BUILD:
 			status.text = "Newest release: %s." % Updates.latest_version
