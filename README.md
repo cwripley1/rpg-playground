@@ -3,7 +3,7 @@
 A small top-down game made with Godot 4.8, the Ninja Adventure art, and a hero
 made from Liberated Pixel Cup (LPC) art.
 
-It tells the story of "The Keeper of Lanternvale" (see `LORE.md`). The game starts in a forest
+It tells the story of "The Keeper of Lanternvale" (see `game design/LORE.md`). The game starts in a forest
 glade at the Life Tree, whose leaves are grey while the Spirit Gems are gone and turn green as
 they come home. Maren, the old Keeper, stands turned to stone at the shrine door. Kit, a grumpy
 wisp of pale green smoke who lives in her lantern, floats beside the hero and talks in a pop-up
@@ -13,7 +13,7 @@ ask what to do next. Alone, the game pauses while the box is open; in co-op it d
 only your own hero waits. Each story moment shows once per save file.
 
 Each area has 5 books. Find all 5 and two chests appear there: one holds the area's Spirit Gem,
-the other the item that opens the next area (see `LORE.md`). Bring all four gems to the inner
+the other the item that opens the next area (see `game design/LORE.md`). Bring all four gems to the inner
 shrine in the middle to light it and win. Guards are solid, so you bump into them. A guard
 with you in reach growls and strikes once a second, and each strike that lands takes a heart.
 The sword fights back: each hit flashes the guard, knocks it back and stops its strike for a
@@ -58,7 +58,7 @@ press Back (or Escape) for the whole map. Tap outside the areas (or M) to go bac
 - `hud/`: hearts, count, touch stick, sword and item buttons, item wheel, end message, settings cog,
   and the map screen (`map_screen.gd`, drawn from the level's own tiles each time it opens)
 - `items/`: the item list (`items.gd`) and the bomb
-- `blockers/`: the shrub (the sword cuts it), the hole (the jump boots jump it), deep water (the flippers swim it) and cracked rock (a bomb breaks it) that close the paths, from `LORE.md`. Their art in `art/world/`, and the small bush that fills gaps too small for a whole tree, is drawn by `tools/make_world_art.py`
+- `blockers/`: the shrub (the sword cuts it), the hole (the jump boots jump it), deep water (the flippers swim it) and cracked rock (a bomb breaks it) that close the paths, from `game design/LORE.md`. Their art in `art/world/`, and the small bush that fills gaps too small for a whole tree, is drawn by `tools/make_world_art.py`
 - `story/`: the story. `story.gd` adds Maren's statue (solid, beside the shrine door), a Kit
   beside every hero (`kit.gd`), Corvin, the Talk button and the story's moments; `dialogue.gd`
   is the pop-up box with N64-style talking voices (`art/sfx/kit_talk_*.wav`, `corvin_talk_*.wav`,
@@ -72,7 +72,7 @@ press Back (or Escape) for the whole map. Tap outside the areas (or M) to go bac
 - `net/`: co-op on the same Wi-Fi. `coop.gd` hosts, finds and joins games (see Co-op below)
 - `world/tileset.tres`: the tiles you paint with
 - `art/world/water.png`: the deep water, with foam along the shore and ripples and sparkles that move (8 frames, 4 a second). `tools/make_water_art.py` draws it (from scratch, so no credit line), `tools/build_water_tiles.gd` puts it in the tileset, and `tools/build_map.gd` paints it on the Water layer. The water is only a picture: the solid copy of the nearby ground under it is what stops the hero
-- `world/map_layout.txt`: the map as a text picture, one character per tile. `tools/build_map.gd` turns it into the map in `main.tscn` (the key is at the top of that script). The shrine is in the middle, Stone Grove to the west, Gale Cliffs to the north, Tide Lake to the east and Ember Caves to the south, as in `LORE.md`
+- `world/map_layout.txt`: the map as a text picture, one character per tile. `tools/build_map.gd` turns it into the map in `main.tscn` (the key is at the top of that script). The shrine is in the middle, Stone Grove to the west, Gale Cliffs to the north, Tide Lake to the east and Ember Caves to the south, as in `game design/LORE.md`
 - `art/`: images, font, music and sounds, with credits. `art/ui/` is drawn by `tools/make_ui_art.py`,
   the sword sounds in `art/sfx/` are made by `tools/make_sounds.py`, and the hero's walk and
   slash sheets are built from LPC parts by `tools/build_hero.py`
