@@ -15,6 +15,7 @@ var player: CharacterBody2D
 
 
 func _initialize() -> void:
+	Dialogue.instant = true     # the story's lines are logged, not waited on (story/dialogue.gd)
 	run()
 
 
@@ -72,10 +73,16 @@ func run() -> void:
 	# The shrine: a bomb opens its cracked wall, and the four gems light it.
 	await clear("ShrineWall")
 	await go_to(main.get_node("GemStands").position + Vector2(0, 16))
-	await frames(80)                # the shrine lights up
+	await frames(200)               # Corvin speaks, the shrine lights up, then the ending
 	check(main.get_node("GemStands").is_lit, "the four gems light the shrine")
-	check(paused and main.get_node("HUD/Message/Box/Label").text == "The shrine is lit again!",
-			"lighting the shrine wins the game")
+	var said: Array = main.get_node("Story/Dialogue").history
+	check(said.has(StoryLines.OPENING[0]), "the new game opened with Kit's quest")
+	check(said.has(StoryLines.CORVIN_LAST[0]) and said.find(StoryLines.CORVIN_LAST[0]) < said.find(StoryLines.ENDING[0]),
+			"Corvin spoke before the gems went on their stands")
+	check(said.has(StoryLines.ENDING[-1]), "Kit had the last word")
+	check(main.get_node("Story").corvin_freed, "Corvin's grey faded")
+	check(paused and main.get_node("HUD/Message/Box/Label").text == StoryLines.END_MESSAGE,
+			"lighting the shrine wins the game, with the story's end message")
 	await test_the_win_is_in_its_save_file()
 
 	print("%d failed" % failures)

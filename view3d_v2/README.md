@@ -21,6 +21,11 @@ A drop-in replacement for `view3d/` designed to harmonize with RPG Playground's 
 
 - `view_3d_v2.gd` (`class_name View3DV2`): World builder, baked map generator, lighting/moods, and camera rig. Same node name (`View3D`) and API as v1 so existing tests pass unchanged.
 - `sprite_mirror_v2.gd`: Upright sprite mirror with feathered contact shadows, book glow auras, and swimming ripples.
+- `glade_v2.gd`: the Life Tree glade at the hub: the tree (its roots replace the inner shrine's
+  ring of boulders, its leaves go from grey to green with the gems, `shaders/life_leaves_v2.gdshader`),
+  ferns, mushrooms, the great stump and hollow log, light shafts and fireflies. The camera pulls
+  back in the glade (`GLADE_CAMERA_OFFSET` in `view_3d_v2.gd`).
+- `story_3d_v2.gd`: Maren's stone centaur statue, Kit the wisp and Corvin (story/story.gd).
 - `things_3d_v2.gd`: 3D treasure chests, berry shrubs, cracked stone gates, bombs, and co-op name tags.
 - `shaders/`: Six GL Compatibility shaders (`ground_v2`, `water_v2`, `foliage_v2`, `grass_v2`, `cliff_v2`, `stone_plaza_v2`).
 - `textures/`: 25 crisp, seamless pixel-art textures generated deterministically by `tools/generate_v2_art.py`.

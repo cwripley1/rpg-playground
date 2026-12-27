@@ -10,6 +10,9 @@ signal needs_gems(text: String) # the HUD shows this as a short note
 @onready var stands := $Stands.get_children()
 
 var is_lit := false
+## The story (story/story.gd) sets this: it is awaited with the hero who walked in, so
+## Corvin can speak before the gems go on their stands.
+var before_lighting: Callable
 
 
 func _ready() -> void:
@@ -18,9 +21,13 @@ func _ready() -> void:
 		stand.get_node("Gem").hide()
 
 
-func _on_room_body_entered(_body: Node2D) -> void:
+func _on_room_body_entered(body: Node2D) -> void:
 	if is_lit:
 		return
+	if before_lighting.is_valid():
+		await before_lighting.call(body)
+		if is_lit or not is_inside_tree():
+			return
 	if Progress.has_all_gems():
 		Coop.shared(self, &"light")
 	else:

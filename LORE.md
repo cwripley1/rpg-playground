@@ -1,13 +1,15 @@
-# Lore: the four Spirit Gems
+# Lore: the Keeper of Lanternvale
 
-This is the story and the map plan for RPG Playground. It sets up a small
+This is the story and the map plan for RPG Playground. The story is Chad's "The Keeper of
+Lanternvale"; every line the game shows is in `story/story_lines.gd`. It sets up a small
 metroidvania: four areas, and each one holds an item that opens the next.
 It starts as a skeleton build with one area of each kind, to be filled in later.
 Names here are working names and can change.
 
 ## The story
 
-Four Spirit Gems once kept the valley in balance:
+Lanternvale changed with the seasons, and the Life Tree was the reason. In the shrine among
+its roots, at the heart of the forest, sat four Spirit Gems:
 
 | Gem | Element | What it kept |
 |---|---|---|
@@ -16,15 +18,21 @@ Four Spirit Gems once kept the valley in balance:
 | **Tide** | Water | The rivers clear and the lake full |
 | **Ember** | Fire | The hearths warm and the caves lit |
 
-The gems sat together in the shrine at the center of the valley. One night they
-were scattered, one to each corner of the valley, and the shrine went dark.
+Old Maren, a centaur, kept the shrine, and the hero swept its roots each morning. One night
+Corvin, her first apprentice, came for the gems: he wanted them pressed into one so that
+nothing would ever change again. Maren flung them to the valley's four corners first, and the
+spell turned her to stone at the shrine door, lantern raised. The Life Tree began to go grey.
 Without the gems the wild crept back: shrubs choked the paths, the cliff
 trails cracked open, the lake rose over the roads, and the caves sealed
 themselves behind rock.
 
 Guards still walk the old roads, but they no longer know what they guard.
 
-The hero sets out from the dark shrine to bring all four gems home.
+Kit, the grumpy wisp who lives in Maren's lantern, wakes the hero and goes along. The hero
+sets out from the Life Tree glade to bring all four gems home. In each area five of Maren's
+journal pages (the books) tell Corvin's story, and the last ones, in the Ember Caves, tell her
+secret: she chose the hero long ago, because only someone who has walked the whole valley can
+carry the gems home without wanting to keep them.
 
 ## The areas, in play order
 
@@ -60,8 +68,10 @@ The chest is in the deepest cave, with the **bombs** and the **Ember gem**.
 ## The ending
 
 A cracked wall has sealed the inner shrine since the night the gems were lost.
-Bombs break it open. Inside, the hero places all four gems on their stands,
-the shrine lights up again, and the game is won.
+Bombs break it open. Corvin waits inside and asks for the gems, to keep everything, and
+Maren, as it is. The hero places all four gems on their stands instead: light runs up the
+Life Tree to its last leaf, the seasons turn, and Corvin's grey fades, leaving an old man.
+Maren does not wake. The hero keeps the shrine now, and Kit lives in the lantern again.
 
 The four gems replace the old goal of collecting books.
 
@@ -84,4 +94,4 @@ gets bigger:
 - More rooms in each area, with small puzzles that use the items in new ways.
 - A boss or guardian at each gem.
 - Old items that open shortcuts back to the shrine.
-- Signs and a shrine keeper who tells the story in the game.
+- A guardian fight with Corvin.

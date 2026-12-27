@@ -78,6 +78,11 @@ const MOODS := {
 
 const WINDMILL_AT := Vector2(18.5, 16.0)
 const COTTAGE_AT := Vector2(42.0, 16.5)
+## In the Life Tree glade (the Shrine area) the camera pulls back and looks a little
+## further ahead, so the tree and the shrine are in view.
+const GLADE_CAMERA_OFFSET := Vector3(0.0, 6.6, 10.2)
+const GLADE_LOOK_AHEAD := Vector3(0.0, 0.6, -3.4)
+const GLADE := preload("res://view3d_v2/glade_v2.gd")
 
 var rows: PackedStringArray
 var width := 0
@@ -112,6 +117,9 @@ var gem_nodes: Array[MeshInstance3D] = []
 var gem_mats: Array[StandardMaterial3D] = []
 var lantern_lights: Array[OmniLight3D] = []
 var windmill_blades: Node3D
+var glade: Node3D                  # the Life Tree glade (glade_v2.gd)
+var glade_camera := 0.0            # 0 the usual camera, 1 the glade's
+var _shrine_cell := Vector2i(-2, -2)
 var was_lit := false
 var _cull_mask_before := 0
 
@@ -151,6 +159,10 @@ func _ready() -> void:
 		build_reeds()
 		build_standing_stones()
 		build_shrine()
+	glade = GLADE.new()
+	glade.view = self
+	add_child(glade)               # the Life Tree is built even without a screen, for tests
+	if DisplayServer.get_name() != "headless":
 		build_props()
 		build_village_dressing()
 		build_cave_features()
@@ -165,6 +177,10 @@ func _ready() -> void:
 	things.level = level
 	things.view = self
 	add_child(things)
+	var story_3d: Node3D = preload("res://view3d_v2/story_3d_v2.gd").new()
+	story_3d.level = level
+	story_3d.view = self
+	add_child(story_3d)             # Maren's statue, Kit and Corvin (story/story.gd)
 
 	camera = Camera3D.new()
 	camera.fov = 39.0
@@ -269,8 +285,13 @@ func update_camera(delta: float) -> void:
 	if h == null:
 		return
 	var target := to_3d(h.global_position) + Vector3(0.0, 0.55, 0.0)
-	camera.position = camera.position.lerp(target + CAMERA_OFFSET, clampf(delta * 5.2, 0.0, 1.0))
-	camera.look_at(camera.position - CAMERA_OFFSET, Vector3.UP)
+	var in_glade := area_of(floori(h.global_position.x / 16.0), floori(h.global_position.y / 16.0)) == "Shrine"
+	glade_camera = move_toward(glade_camera, 1.0 if in_glade else 0.0, delta * 1.2)
+	var k := smoothstep(0.0, 1.0, glade_camera)
+	var offset := CAMERA_OFFSET.lerp(GLADE_CAMERA_OFFSET, k)
+	var ahead := GLADE_LOOK_AHEAD * k
+	camera.position = camera.position.lerp(target + ahead + offset, clampf(delta * 5.2, 0.0, 1.0))
+	camera.look_at(camera.position - offset, Vector3.UP)
 
 
 # --- Map helpers -------------------------------------------------------------------------
@@ -291,7 +312,7 @@ func floor_of(x: int, y: int) -> String:
 		"c": return "cave"
 		"=": return "dirt"
 		"w": return "water"
-		"f": return "stone"
+		"f": return "stone" if is_shrine_stone(x, y) else "grass"
 	if ch in HOLES:
 		return "pit"
 	if ch == "o" or ch in ON_FLOOR:
@@ -312,6 +333,32 @@ func floor_of(x: int, y: int) -> String:
 				most = counts[kind]
 		return best
 	return "grass"
+
+
+## The glade keeps carved stone only inside the ring of roots around the gem stands, and
+## on a two-tile path from the shrine door down to the dirt road. The rest of the hub's
+## shrine floor is drawn as the glade's grass.
+func is_shrine_stone(x: int, y: int) -> bool:
+	var a := shrine_cell()
+	if a.x < 0:
+		return true
+	var ring := GLADE.ring_rect(a)
+	if x > ring.position.x and x < ring.end.x - 1 and y > ring.position.y and y < ring.end.y - 1:
+		return true
+	return (x == a.x or x == a.x + 1) and y >= ring.end.y and y <= a.y + 8
+
+
+## The gem stands' tile (A), looked up once.
+func shrine_cell() -> Vector2i:
+	if _shrine_cell.x == -2:
+		_shrine_cell = find_cell("A")
+	return _shrine_cell
+
+
+## True where the glade draws the Life Tree's roots instead of a boulder.
+func is_root_cell(x: int, y: int) -> bool:
+	var a := shrine_cell()
+	return a.x >= 0 and char_at(x, y) == "o" and GLADE.ring_rect(a).has_point(Vector2i(x, y))
 
 
 func area_of(x: int, y: int, margin := 0) -> String:
@@ -1051,7 +1098,7 @@ func build_boulders_and_fences() -> void:
 		for x in width:
 			var ch := char_at(x, y)
 			var c := Vector3(x + 0.5, 0.0, y + 0.5)
-			if ch == "o" and not lamps.has(Vector2i(x, y)):
+			if ch == "o" and not lamps.has(Vector2i(x, y)) and not is_root_cell(x, y):
 				var s := rng.randf_range(0.86, 1.08)
 				var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.78, 1.02), s))
 				rocks.append(Transform3D(b, c + Vector3(0.0, 0.20 * s, 0.0)))
@@ -1423,10 +1470,12 @@ func make_flare(at: Vector3, color: Color, size: float) -> Sprite3D:
 func build_props() -> void:
 	for spot in lamp_spots():
 		add_lantern(Vector3(spot.x + 0.5, 0.0, spot.y + 0.5))
+	# The forest around the Life Tree glade has a great stump and a hollow log where
+	# the village's windmill and cottage used to be.
 	if char_at(int(WINDMILL_AT.x), int(WINDMILL_AT.y)) == "#":
-		add_windmill(Vector3(WINDMILL_AT.x, 0.0, WINDMILL_AT.y))
+		glade.add_stump(Vector3(WINDMILL_AT.x, 0.0, WINDMILL_AT.y))
 	if char_at(int(COTTAGE_AT.x), int(COTTAGE_AT.y)) == "#":
-		add_cottage(Vector3(COTTAGE_AT.x, 0.0, COTTAGE_AT.y))
+		glade.add_hollow_log(Vector3(COTTAGE_AT.x, 0.0, COTTAGE_AT.y))
 
 
 func add_lantern(spot: Vector3) -> void:
@@ -1718,20 +1767,7 @@ func build_village_dressing() -> void:
 		cap.position = p + Vector3(0.0, 0.65, 0.0)
 		add_child(cap)
 
-	# Wooden barrels & crates tucked cleanly around the Shrine front corner lanterns
-	var sw := Vector3(a.x - 6.0, 0.0, a.y + 9.0)
-	_add_barrel(sw + Vector3(0.0, 0.0, 1.05))
-	_add_crate(sw + Vector3(-0.35, 0.0, 1.35), 0.34, 0.22)
-	var se := Vector3(a.x + 8.0, 0.0, a.y + 9.0)
-	_add_barrel(se + Vector3(0.0, 0.0, 1.05))
-	_add_barrel(se + Vector3(0.38, 0.0, 1.25))
-	_add_crate(se + Vector3(-0.2, 0.0, 1.48), 0.36, -0.18)
-
-	# Barrels & crate beside the cottage porch
-	if char_at(int(COTTAGE_AT.x), int(COTTAGE_AT.y)) == "#":
-		var cp := Vector3(COTTAGE_AT.x, 0.0, COTTAGE_AT.y)
-		_add_barrel(cp + Vector3(-1.35, 0.0, 0.65))
-		_add_crate(cp + Vector3(1.38, 0.0, 0.72), 0.40, 0.16)
+	# (The glade is a forest now: the village's barrels and crates are gone.)
 
 	# Cozy berry-flower planters lining the front fences south of the Shrine plaza
 	for fx in [a.x - 4.5, a.x - 3.0, a.x + 4.0, a.x + 5.5]:

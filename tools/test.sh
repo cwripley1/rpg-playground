@@ -21,6 +21,14 @@ grep -q "^0 failed" /tmp/play_test_3d.log
 timeout 180 "$HOME/godot/godot" --headless --fixed-fps 60 --path . --script tests/route_test.gd -- --view3d 2>&1 | tee /tmp/route_test_3d.log
 if grep -q "SCRIPT ERROR" /tmp/route_test_3d.log; then exit 1; fi
 grep -q "^0 failed" /tmp/route_test_3d.log
+# The story (story/): the box, the opening, Kit, the statue, the pages, the gems and Corvin,
+# without a view and with the shipped 2.5D view (view3d_v2/), which adds the Life Tree.
+timeout 180 "$HOME/godot/godot" --headless --path . --script tests/story_test.gd 2>&1 | tee /tmp/story_test.log
+if grep -q "SCRIPT ERROR" /tmp/story_test.log; then exit 1; fi
+grep -q "^0 failed" /tmp/story_test.log
+timeout 180 "$HOME/godot/godot" --headless --path . --script tests/story_test.gd -- --view3d-v2 2>&1 | tee /tmp/story_test_v2.log
+if grep -q "SCRIPT ERROR" /tmp/story_test_v2.log; then exit 1; fi
+grep -q "^0 failed" /tmp/story_test_v2.log
 # Two copies of the game play co-op together, like two phones on the same Wi-Fi.
 tools/coop_test.sh
 VIEW3D=1 tools/coop_test.sh

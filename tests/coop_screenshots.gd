@@ -7,6 +7,7 @@ var out := ProjectSettings.globalize_path("res://tests/screenshots/" + ("view3d/
 
 
 func _initialize() -> void:
+	Dialogue.instant = true     # the story's lines are logged, not waited on (story/dialogue.gd)
 	DirAccess.make_dir_recursive_absolute(out)
 	change_scene_to_file("res://main.tscn")
 	for i in 20: await process_frame

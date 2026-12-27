@@ -10,6 +10,7 @@ var out := ProjectSettings.globalize_path("res://tests/screenshots/screens/" + (
 
 
 func _initialize() -> void:
+	Dialogue.instant = true     # the story's lines are logged, not waited on (story/dialogue.gd)
 	DirAccess.make_dir_recursive_absolute(out)
 	var progress = root.get_node("Progress")
 	var graphics = root.get_node("Graphics")
@@ -66,7 +67,7 @@ func _initialize() -> void:
 	hud.get_node("MapScreen").open_area("StoneGrove")
 	await shot("map_area")
 	hud.close_map()
-	hud.show_message("The shrine is lit again!")
+	hud.show_message(StoryLines.END_MESSAGE)
 	await shot("end_message")
 	for number in range(1, 4):
 		progress.delete_slot(number)

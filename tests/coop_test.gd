@@ -13,6 +13,7 @@ var progress: Node              # the Progress autoload: what this phone has fou
 
 
 func _initialize() -> void:
+	Dialogue.instant = true     # the story's lines are logged, not waited on (story/dialogue.gd)
 	run()
 
 
@@ -56,6 +57,7 @@ func play_host() -> void:
 		check(friend().collision_layer == 0 and friend().process_mode == Node.PROCESS_MODE_DISABLED,
 				"the friend's hero is only a picture here: nothing bumps into it")
 		check(not friend().get_node("Camera").enabled, "the screen still follows the host's own hero")
+		await story_in_coop()
 		var start_x: float = friend().position.x
 		await seconds(1.5)      # give the joiner time to see this hero before it moves
 		await walk("move_right", 20)
@@ -108,6 +110,7 @@ func play_join() -> void:
 		check(await until(func(): return friend() != null and friend().position.x > start_x + 10, 10.0),
 				"the host's hero walks on the joiner's screen")
 		check(friend().get_node("Sprite").frame_coords.y == 3, "the host's hero faces the way it walked")
+		check(await until(func(): return current_scene.get_node("Story").kits.size() == 2, 5.0), "both heroes have a Kit on the joiner's screen too")
 	await walk("move_left", 20)
 	await seconds(2.0)          # let the host see it
 	await join_shared_world()
@@ -121,6 +124,24 @@ func play_join() -> void:
 			"and the joiner goes back to the start screen to pick a save file")
 	check(range(1, 4).all(func(n): return progress.slot_summary(n).empty),
 			"the joiner's own save files were never written")
+
+
+## Kit and the story box with a friend (story/): each hero has a Kit, and the box never
+## pauses the game in co-op; only this phone's hero waits while it is open.
+func story_in_coop() -> void:
+	var story: Node = current_scene.get_node("Story")
+	check(await until(func(): return story.kits.size() == 2, 5.0), "both heroes have a Kit on the host's screen")
+	var player: Node = current_scene.get_node("Player")
+	var box: Node = story.dialogue
+	Dialogue.instant = false
+	box.say([[StoryLines.KIT, "Co-op."]])
+	await frames(2)
+	check(box.is_open() and not paused, "in co-op the story box doesn't pause the game")
+	check(player.held, "only this phone's hero waits while it is open")
+	box.close_all()
+	await frames(2)
+	check(not box.is_open() and not player.held, "and it walks again once the box closes")
+	Dialogue.instant = true
 
 
 ## The host's part of the shared-world checks (T13). The joiner does its part at the same time.

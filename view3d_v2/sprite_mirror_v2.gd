@@ -10,7 +10,7 @@ const FALL_TIME := 0.6
 const FEET := 5.0
 const LEAN := -20.0
 const SKIP_NAMES := ["Shadow"]
-const SKIP_UNDER := ["GemStands"]
+const SKIP_UNDER := ["GemStands", "Story"]   # the story's statue, Kit and Corvin are 3D models (story_3d_v2.gd)
 
 var level: Node2D
 var view: Node3D

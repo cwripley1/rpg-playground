@@ -9,6 +9,7 @@ extends Node
 ## - Glow: the WorldEnvironment's glow is off.
 ## - Sparkles: looping particles (fireflies, the crystal's sparkles) stop and hide. One-shot
 ##   bursts still play, since they show something happening.
+## - Extras: anything with the meta "lighter_hide" (the glade's light shafts) hides.
 ##
 ## Anything added to the view later, like a new area's grass, is turned down too.
 
@@ -50,6 +51,8 @@ func _apply_to(node: Node) -> void:
 		if not node.has_meta("full_glow"):
 			node.set_meta("full_glow", node.environment.glow_enabled)
 		node.environment.glow_enabled = node.get_meta("full_glow") and not lighter
+	elif node.has_meta("lighter_hide") and node is Node3D:
+		node.visible = not lighter
 	elif node is CPUParticles3D or node is GPUParticles3D:
 		if node.one_shot:
 			return
