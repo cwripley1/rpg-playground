@@ -16,9 +16,9 @@ extends Node2D
 signal ending_done
 
 ## Tiles, from the inner shrine's gem stands (A in world/map_layout.txt) at (29, 17).
-const KEEPER_FROM_STANDS := Vector2i(-2, 3)     # beside the shrine door, in the ring of roots, out of the way
-const KEEPER_STEP := Vector2(3, 5)              # she leans out of the ring toward the path (level pixels)
-const CORVIN_FROM_STANDS := Vector2(2.4, 1.2)   # inside, east of the stands
+const KEEPER_FROM_STANDS := Vector2i(-2, 3)      # beside the shrine door, in the ring of roots, out of the way
+const KEEPER_STEP := Vector2(3, 5)               # she leans out of the ring toward the path (level pixels)
+const CORVIN_FROM_STANDS := Vector2(2.35, -0.35) # inside, beside the stands, clear above the dialogue box
 const TILE := 16
 const OPENING_WAIT := 0.8       # seconds after the level starts
 const GEM_WAIT := 4.3           # the chest's fanfare plays first
@@ -134,12 +134,23 @@ func _add_talk_button() -> void:
 	talk_button.tooltip_text = "Talk to Kit"
 	talk_button.anchor_left = 1.0
 	talk_button.anchor_right = 1.0
-	talk_button.offset_left = -26.0
-	talk_button.offset_right = -2.0
+	talk_button.offset_left = -24.0
+	talk_button.offset_right = -4.0
 	talk_button.offset_top = 51.0
-	talk_button.offset_bottom = 75.0
+	talk_button.offset_bottom = 71.0
 	talk_button.pressed.connect(talk)
 	layer.add_child(talk_button)
+
+
+func _hud_menu_open() -> bool:
+	var hud := main.get_node_or_null("HUD")
+	if hud == null:
+		return false
+	for node_name in ["Settings", "MapScreen", "ItemWheel", "Message"]:
+		var overlay := hud.get_node_or_null(node_name) as CanvasItem
+		if overlay and overlay.visible:
+			return true
+	return false
 
 
 func _process(_delta: float) -> void:
@@ -154,26 +165,32 @@ func _process(_delta: float) -> void:
 	for hero in kits.keys():
 		if not is_instance_valid(hero):
 			kits.erase(hero)
-	talk_button.visible = not get_tree().paused and not dialogue.is_open()
+	talk_button.visible = not get_tree().paused and not dialogue.is_open() and not _hud_menu_open()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if get_tree().paused or dialogue.is_open():
+	if get_tree().paused or dialogue.is_open() or _hud_menu_open():
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_T:
 		talk()
 		get_viewport().set_input_as_handled()
 
 
-## A tap on Kit talks to it. It is read before the HUD's buttons and stick see the tap,
-## and only a tap right on Kit is kept from them.
+## A tap or click on Kit talks to it. It is read before the HUD's buttons and stick see
+## the tap, and only a tap right on Kit is kept from them.
 func _input(event: InputEvent) -> void:
-	if get_tree().paused or dialogue.is_open():
+	if get_tree().paused or dialogue.is_open() or _hud_menu_open():
 		return
+	var tap_pos := Vector2(-99999, -99999)
 	if event is InputEventScreenTouch and event.pressed:
-		if event.position.distance_to(kit_on_screen()) < TALK_RADIUS:
-			talk()
-			get_viewport().set_input_as_handled()
+		tap_pos = event.position
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION:
+		tap_pos = event.position
+	else:
+		return
+	if tap_pos.distance_to(kit_on_screen()) < TALK_RADIUS:
+		talk()
+		get_viewport().set_input_as_handled()
 
 
 ## Where this hero's Kit is on the screen, in the same pixels as a tap.
@@ -206,7 +223,7 @@ func talk() -> void:
 func _start_opening() -> void:
 	if Progress.has_seen_story(&"opening"):
 		return
-	await get_tree().create_timer(OPENING_WAIT).timeout
+	await get_tree().create_timer(OPENING_WAIT, false).timeout
 	if not is_inside_tree() or Progress.has_seen_story(&"opening"):
 		return
 	Progress.mark_story(&"opening")
@@ -246,7 +263,7 @@ func _gem_found(gem: StringName) -> void:
 	if Progress.has_seen_story(seen) or not StoryLines.GEMS.has(gem):
 		return
 	Progress.mark_story(seen)
-	await get_tree().create_timer(GEM_WAIT).timeout
+	await get_tree().create_timer(GEM_WAIT, false).timeout
 	if is_inside_tree():
 		dialogue.say([StoryLines.GEMS[gem]])
 

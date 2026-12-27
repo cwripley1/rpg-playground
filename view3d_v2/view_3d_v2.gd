@@ -78,10 +78,10 @@ const MOODS := {
 
 const WINDMILL_AT := Vector2(18.5, 16.0)
 const COTTAGE_AT := Vector2(42.0, 16.5)
-## In the Life Tree glade (the Shrine area) the camera pulls back and looks a little
-## further ahead, so the tree and the shrine are in view.
-const GLADE_CAMERA_OFFSET := Vector3(0.0, 6.6, 10.2)
-const GLADE_LOOK_AHEAD := Vector3(0.0, 0.6, -3.4)
+## In the Life Tree glade (the Shrine area) the camera pulls back and tilts slightly up
+## so both the sweeping Life Tree canopy and the inner shrine frame cleanly in view.
+const GLADE_CAMERA_OFFSET := Vector3(0.0, 5.8, 11.6)
+const GLADE_LOOK_AHEAD := Vector3(0.0, 1.3, -3.1)
 const GLADE := preload("res://view3d_v2/glade_v2.gd")
 
 var rows: PackedStringArray
@@ -1917,35 +1917,35 @@ func light_up_shrine() -> void:
 		return
 	var m: StandardMaterial3D = crystal.material_override
 	var t := create_tween().set_parallel()
-	t.tween_property(m, "emission_energy_multiplier", 5.5, 1.0)
-	t.tween_property(shrine_light, "light_energy", 4.5, 1.0)
-	t.tween_property(shrine_light, "omni_range", 10.0, 1.0)
+	t.tween_property(m, "emission_energy_multiplier", 4.2, 1.0)
+	t.tween_property(shrine_light, "light_energy", 2.8, 1.0)
+	t.tween_property(shrine_light, "omni_range", 9.5, 1.0)
 	var beam := MeshInstance3D.new()
 	var c := CylinderMesh.new()
-	c.top_radius = 0.45
-	c.bottom_radius = 1.05
+	c.top_radius = 0.34
+	c.bottom_radius = 0.72
 	c.height = 13.0
 	beam.mesh = c
 	var bm := StandardMaterial3D.new()
 	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	bm.albedo_color = Color(1.0, 0.72, 0.22, 0.0)
+	bm.albedo_color = Color(1.0, 0.80, 0.34, 0.0)
 	bm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	beam.material_override = bm
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beam.position = shrine_center + Vector3(0.0, 6.5, 0.0)
 	add_child(beam)
-	t.tween_property(bm, "albedo_color:a", 0.46, 1.2)
+	t.tween_property(bm, "albedo_color:a", 0.24, 1.2)
 
-	var shower := sparkle_particles(Color(1.0, 0.86, 0.48), 96)
+	var shower := sparkle_particles(Color(1.0, 0.90, 0.54), 84)
 	shower.position = shrine_center + Vector3(0.0, 1.1, 0.0)
-	shower.lifetime = 2.2
+	shower.lifetime = 2.4
 	shower.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	shower.emission_sphere_radius = 1.2
+	shower.emission_sphere_radius = 1.25
 	shower.direction = Vector3.UP
-	shower.spread = 52.0
-	shower.initial_velocity_min = 1.6
-	shower.initial_velocity_max = 3.6
-	shower.gravity = Vector3(0.0, -1.0, 0.0)
+	shower.spread = 55.0
+	shower.initial_velocity_min = 1.4
+	shower.initial_velocity_max = 3.2
+	shower.gravity = Vector3(0.0, -0.8, 0.0)
 	add_child(shower)

@@ -1,7 +1,7 @@
 shader_type spatial;
-// The Life Tree's leaves (view3d_v2/glade_v2.gd). The same leaf cards as foliage_v2, but
-// their colour follows the story: grey while the gems are gone, greener with each gem
-// found (greenness 0 to 1), and glowing softly once the shrine is lit (bloom 0 to 1).
+// The Life Tree's leaves (view3d_v2/glade_v2.gd). Illustrated leaf cards whose colour
+// follows the story: silvery-ash grey while the gems are gone, rich emerald green as gems
+// return (greenness 0 to 1), and radiant sunlit spring-gold glow once lit (bloom 0 to 1).
 render_mode cull_disabled, specular_disabled;
 
 uniform sampler2D leaf_tex : source_color, filter_nearest, repeat_disable;
@@ -9,8 +9,8 @@ uniform vec3 hero_pos = vec3(0.0);
 uniform float clear_radius = 1.9;
 uniform float greenness : hint_range(0.0, 1.0) = 0.0;
 uniform float bloom : hint_range(0.0, 1.0) = 0.0;
-uniform vec3 grey_tint = vec3(0.68, 0.66, 0.62);
-uniform vec3 bloom_tint = vec3(1.0, 0.86, 0.52);
+uniform vec3 grey_tint = vec3(0.70, 0.72, 0.76);
+uniform vec3 bloom_tint = vec3(1.0, 0.90, 0.50);
 
 varying vec3 world_pos;
 varying float top_bias;
@@ -20,12 +20,12 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	top_bias = clamp(1.0 - UV.y, 0.0, 1.0);
 	tint = COLOR.rgb;
-	// A slow breeze; grey leaves hang almost still, green ones move.
-	float sway = mix(0.015, 0.07, greenness);
-	float gust = sin(TIME * 1.1 + world_pos.x * 0.5 + world_pos.z * 0.4) * sway;
+	// A slow breeze: dormant grey leaves hang nearly still, living green ones rustle gently.
+	float sway = mix(0.014, 0.075, greenness);
+	float gust = sin(TIME * 1.15 + world_pos.x * 0.55 + world_pos.z * 0.45) * sway;
 	VERTEX.x += gust * top_bias;
-	VERTEX.z += gust * 0.4 * top_bias;
-	NORMAL = normalize(vec3(VERTEX.x * 0.35, 0.85, VERTEX.z * 0.35));
+	VERTEX.z += gust * 0.42 * top_bias;
+	NORMAL = normalize(vec3(VERTEX.x * 0.32, 0.88, VERTEX.z * 0.32));
 }
 
 void fragment() {
@@ -50,12 +50,16 @@ void fragment() {
 		}
 	}
 
-	vec3 green = tex.rgb * mix(vec3(1.0), pow(tint, vec3(2.2)), 0.35);
+	// Vibrant sunlit emerald-spring foliage vs cool silvery-ash dormant foliage
+	vec3 base_green = tex.rgb * mix(vec3(1.0), pow(tint, vec3(2.2)), 0.38);
+	vec3 lush_green = mix(base_green, base_green * vec3(1.04, 1.24, 0.82) + vec3(0.03, 0.06, 0.01), 0.55);
 	float lum = dot(tex.rgb, vec3(0.30, 0.55, 0.15));
-	vec3 grey = grey_tint * (0.55 + lum * 0.9);
-	vec3 col = mix(grey, green, greenness);
-	col *= mix(vec3(0.84, 0.88, 0.92), vec3(1.10, 1.08, 0.96), top_bias);
+	vec3 grey = grey_tint * (0.42 + lum * 0.95);
+	vec3 col = mix(grey, lush_green, greenness);
+	// Warm golden-green crown highlight when lit
+	col = mix(col, col * vec3(1.12, 1.18, 0.86) + vec3(0.06, 0.07, 0.01), bloom * top_bias * 0.65);
+	col *= mix(vec3(0.80, 0.86, 0.94), vec3(1.12, 1.10, 0.96), top_bias);
 	ALBEDO = col;
-	EMISSION = bloom_tint * bloom * 0.32 * top_bias + green * bloom * 0.12;
-	ROUGHNESS = 0.9;
+	EMISSION = bloom_tint * bloom * (0.28 * top_bias + 0.06) + lush_green * bloom * 0.24;
+	ROUGHNESS = 0.88;
 }

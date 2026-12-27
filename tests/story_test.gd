@@ -86,9 +86,11 @@ func test_opening() -> void:
 
 func test_box_taps_and_keys() -> void:
 	var box := dialogue()
+	var hud := current_scene.get_node("HUD")
 	box.say([[StoryLines.KIT, "A long line that takes a little while to type out in full."], [StoryLines.CORVIN, "Second."]])
 	await frames(2)
 	check(box.text_label.visible_characters < box.text.length(), "the line types out")
+	check(not hud.get_node("Joystick").visible and not hud.get_node("ActionButtons").visible, "touch controls hide while the dialogue box is open")
 	var touch := InputEventScreenTouch.new()
 	touch.pressed = true
 	touch.position = Vector2(100, 100)
@@ -104,6 +106,7 @@ func test_box_taps_and_keys() -> void:
 	check(box.portrait.texture == Dialogue.PORTRAITS[StoryLines.CORVIN], "and their portrait")
 	await tap_through()
 	check(not box.is_open() and not paused, "the box closes after the last line")
+	check(hud.get_node("Joystick").visible and hud.get_node("ActionButtons").visible, "touch controls return once the box closes")
 
 
 func test_keeper_statue() -> void:
@@ -205,12 +208,16 @@ func test_corvin() -> void:
 	await frames(1)
 	check(corvin.visible, "he waits there once the hero has the bombs")
 	var player: Node2D = current_scene.get_node("Player")
-	current_scene.get_node("GemStands")._on_room_body_entered(player)
+	var stands: Node = current_scene.get_node("GemStands")
+	stands._on_room_body_entered(player)
 	await frames(1)
 	check(dialogue().is_open() and dialogue().speaker == StoryLines.CORVIN, "walking in, Corvin speaks")
+	stands._on_room_body_entered(player)
+	await frames(1)
+	check(not current_scene.get_node("HUD/Note").visible, "re-entering while Corvin speaks doesn't overlap the gems note")
 	await tap_through()
 	check(dialogue().history[-1] == StoryLines.CORVIN_WAITING[-1], "and Kit answers him")
-	check(not current_scene.get_node("GemStands").is_lit, "without all four gems the shrine stays dark")
+	check(not stands.is_lit, "without all four gems the shrine stays dark")
 
 
 func test_old_saves_skip_the_opening() -> void:

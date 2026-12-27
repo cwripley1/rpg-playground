@@ -202,8 +202,9 @@ func join_shared_world() -> void:
 	check(await until(func(): return guard.health == guard.max_health - 1, 5.0), "the joiner's sword hit reaches the host's guard")
 	await seconds(1.0)          # let the guard's stun pass
 	# Stand next to a guard. The host's guard strikes, and the joiner loses the heart.
+	var growls_before: int = guard.growls
 	player.position = guard.position + Vector2(-14, 0)
-	check(await until(func(): return guard.growls > 0, 5.0), "the joiner hears the host's guard growl")
+	check(await until(func(): return guard.growls > growls_before, 5.0), "the joiner hears the host's guard growl")
 	check(await until(func(): return player.health == 2, 3.0), "the host's guard takes one of the joiner's hearts")
 	check(guard.hits > 0, "the joiner sees the strike land on its hero")
 	check(await until(func(): return paused, 5.0) and hud.get_node("Message/Box/Label").text == "The guards caught you!",

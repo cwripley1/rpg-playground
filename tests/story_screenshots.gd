@@ -18,8 +18,9 @@ func _initialize() -> void:
 	progress.reset()
 	change_scene_to_file("res://main.tscn")
 	await wait(2.4)
-	await shot("1_opening_kit")           # a new game: Kit wakes the hero
 	var box: Node = current_scene.get_node("Story/Dialogue")
+	await finish_typing(box)
+	await shot("1_opening_kit")           # a new game: Kit wakes the hero
 	box.close_all()
 	await freeze_guards()
 	var player: Node2D = current_scene.get_node("Player")
@@ -32,25 +33,33 @@ func _initialize() -> void:
 	var book: Node = current_scene.get_node("Books/StoneGrove").get_child(0)
 	book.collect()
 	await wait(0.2)
-	box.advance()                         # Kit's remark, then the page itself
+	box.advance()                         # finish Kit's remark, then advance to the page
 	box.advance()
-	await wait(0.8)
+	await finish_typing(box)
 	await shot("4_journal_page")
 	box.close_all()
 	progress.give_gem(&"stone")
 	progress.give_gem(&"gale")
 	player.position = start
-	await wait(6.0)
+	await wait(5.0)
 	box.close_all()
-	await wait(1.5)
+	await wait(0.5)
+	box.close_all()
+	await wait(1.2)
 	await shot("5_glade_two_gems")        # two gems: greener
 	progress.give_item(&"bombs")
-	player.position = current_scene.get_node("GemStands").position + Vector2(0, 30)
-	await wait(1.0)
-	current_scene.get_node("GemStands")._on_room_body_entered(player)
-	await wait(1.6)
+	player.position = current_scene.get_node("GemStands").position + Vector2(0, 32)
+	await wait(1.2)
+	if not box.is_open():
+		current_scene.get_node("GemStands")._on_room_body_entered(player)
+		await wait(0.4)
+	await finish_typing(box)
 	await shot("6_corvin")
 	box.close_all()
+	# Dismiss the shrine's transient note before taking the clean Lighter graphics shot
+	var note := current_scene.get_node_or_null("HUD/Note") as CanvasItem
+	if note:
+		note.hide()
 	root.get_node("Graphics").set_lighter(true)
 	player.position = start
 	await wait(1.5)
@@ -58,12 +67,21 @@ func _initialize() -> void:
 	root.get_node("Graphics").set_lighter(false)
 	for gem in [&"tide", &"ember"]:
 		progress.give_gem(gem)
-	await wait(6.0)
+	await wait(5.0)
+	box.close_all()
+	await wait(0.5)
 	box.close_all()
 	current_scene.get_node("GemStands").light()
 	await wait(3.5)
+	await finish_typing(box)
 	await shot("8_glade_lit_ending")      # the gems are home: green and glowing, Kit's last word
 	quit()
+
+
+func finish_typing(box: Node) -> void:
+	if box.is_open() and box.shown < box.text.length():
+		box.advance()
+	await wait(0.2)
 
 
 func freeze_guards() -> void:
