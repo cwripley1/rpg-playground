@@ -23,7 +23,7 @@ func _initialize() -> void:
 	var start := player.position
 
 	# 1. All five main areas
-	var spots := {"shrine": start + Vector2(0, -24)}
+	var spots := {"shrine": start + Vector2(0, -24), "stone_grove": main.get_node("Mossgate").position + Vector2(0, 32)}
 	for chest: Node2D in main.get_node("Chests").get_children():
 		if chest.name.ends_with("Item"):
 			var below: Vector2 = chest.position + Vector2(0, 24)
@@ -55,8 +55,8 @@ func _initialize() -> void:
 	for i in 40: await process_frame
 	await shot("swimming")
 
-	# 5. Chest opened with sword rising
-	var chest: Node2D = main.get_node("Chests/StoneGroveItem")
+	# 5. Chest opened with item rising
+	var chest: Node2D = main.get_node("Chests/GaleCliffsItem")
 	player.position = chest.position + Vector2(-26, 12)
 	chest.appear()
 	for i in 30: await process_frame

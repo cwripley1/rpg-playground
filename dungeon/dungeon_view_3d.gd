@@ -1,0 +1,711 @@
+class_name DungeonView3D
+extends Node3D
+## 2.5D HD-2D renderer for Dungeon 1: Rootstone Hollow.
+## Draws each single-screen subterranean root-and-stone chamber with mossy masonry,
+## warm wall torches, animated toggle pillars, glowing root crystals, turning stones,
+## the Sword Ring pedestal, The Warden colossus, and the Heart of the Roots warp pad.
+
+const HIDDEN_CANVAS_LAYER := 2
+const TEX_DIR := "res://view3d_v2/textures/"
+const CAMERA_OFFSET := Vector3(0.0, 7.6, 6.8)
+
+var level: Node2D
+var camera: Camera3D
+var mirror: Node
+var room_3d: Node3D
+var sun: DirectionalLight3D
+var env: Environment
+
+var _cull_mask_before := 0
+var _tex_cache := {}
+var _dynamic_entries: Array = []        # synced every frame to 2D dungeon entities
+var _torch_lights: Array[OmniLight3D] = []
+
+
+func _ready() -> void:
+	name = "View3D"
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	level = get_parent()
+
+	_hide_2d_level()
+	_build_light()
+
+	room_3d = Node3D.new()
+	room_3d.name = "Room3D"
+	add_child(room_3d)
+
+	mirror = preload("res://view3d_v2/sprite_mirror_v2.gd").new()
+	mirror.level = level
+	mirror.view = self
+	add_child(mirror)
+
+	var story_3d: Node3D = preload("res://view3d_v2/story_3d_v2.gd").new()
+	story_3d.level = level
+	story_3d.view = self
+	add_child(story_3d)
+
+	camera = Camera3D.new()
+	camera.fov = 40.0
+	camera.near = 0.2
+	camera.far = 80.0
+	add_child(camera)
+
+	rebuild_room()
+	_update_camera(1.0)
+	camera.make_current()
+	get_tree().node_added.connect(_on_node_added)
+
+
+func _exit_tree() -> void:
+	if get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.disconnect(_on_node_added)
+	get_viewport().canvas_cull_mask = _cull_mask_before
+
+
+func _on_node_added(node: Node) -> void:
+	if DisplayServer.get_name() == "headless" or not is_instance_valid(room_3d):
+		return
+	if node is Node2D and level.is_ancestor_of(node):
+		if node.scene_file_path == "res://enemy/enemy.tscn":
+			_add_guard_3d.call_deferred(node)
+		elif node.scene_file_path == "res://items/bomb.tscn":
+			_add_bomb_3d.call_deferred(node)
+
+
+func _hide_2d_level() -> void:
+	var viewport := get_viewport()
+	_cull_mask_before = viewport.canvas_cull_mask
+	level.visibility_layer = 1 << (HIDDEN_CANVAS_LAYER - 1)
+	viewport.set_canvas_cull_mask_bit(HIDDEN_CANVAS_LAYER - 1, false)
+
+
+func hero() -> Node2D:
+	return level.get_node_or_null("Player")
+
+
+func to_3d(p: Vector2) -> Vector3:
+	return Vector3(p.x / 16.0, 0.0, p.y / 16.0)
+
+
+func floor_of(_x: int, _y: int) -> String:
+	return "stone"
+
+
+func tex(file_name: String) -> Texture2D:
+	if not _tex_cache.has(file_name):
+		_tex_cache[file_name] = load(TEX_DIR + file_name)
+	return _tex_cache[file_name]
+
+
+func tex_mat(file_name: String, uv_scale := Vector3.ONE, rough := 0.88, metal := 0.0, tint := Color.WHITE) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex(file_name)
+	m.albedo_color = tint
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.uv1_scale = uv_scale
+	m.roughness = rough
+	m.metallic = metal
+	return m
+
+
+func _mat(color: Color, metal := 0.0, rough := 0.82, emission_e := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.metallic = metal
+	m.roughness = rough
+	if emission_e > 0.0:
+		m.emission_enabled = true
+		m.emission = color
+		m.emission_energy_multiplier = emission_e
+	return m
+
+
+func box(sz: Vector3) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = sz
+	return b
+
+
+func faceted(mesh: Mesh) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.create_from(mesh, 0)
+	st.generate_normals()
+	return st.commit()
+
+
+func _build_light() -> void:
+	sun = DirectionalLight3D.new()
+	sun.name = "Sun"
+	sun.light_color = Color(0.84, 0.94, 0.78)
+	sun.light_energy = 0.78
+	sun.shadow_enabled = true
+	sun.rotation_degrees = Vector3(-52.0, -28.0, 0.0)
+	add_child(sun)
+
+	var we := WorldEnvironment.new()
+	env = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.06, 0.09, 0.07)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.36, 0.50, 0.38)
+	env.ambient_light_energy = 0.55
+	env.glow_enabled = true
+	env.glow_intensity = 0.55
+	env.glow_bloom = 0.14
+	we.environment = env
+	add_child(we)
+
+
+func rebuild_room() -> void:
+	_dynamic_entries.clear()
+	_torch_lights.clear()
+	for child in room_3d.get_children():
+		room_3d.remove_child(child)
+		child.queue_free()
+	if DisplayServer.get_name() == "headless":
+		return
+	var room: Node2D = level.get_node_or_null("Room")
+	if room == null:
+		return
+
+	var rw: int = level.ROOM_W
+	var rh: int = level.ROOM_H
+	var stone_floor := tex_mat("stone_tile.png", Vector3(rw * 0.5, rh * 0.5, 1.0), 0.90, 0.0, Color(0.62, 0.68, 0.58))
+	var wall_mat := tex_mat("cave_side.png", Vector3(1.0, 1.0, 1.0), 0.92, 0.0, Color(0.68, 0.74, 0.64))
+	var moss_mat := tex_mat("dark_grass_tile.png", Vector3(1.0, 1.0, 1.0), 0.95, 0.0, Color(0.45, 0.72, 0.36))
+
+	# Subterranean stone floor
+	var fl := MeshInstance3D.new()
+	var fp := PlaneMesh.new()
+	fp.size = Vector2(rw, rh)
+	fl.mesh = fp
+	fl.material_override = stone_floor
+	fl.position = Vector3(rw * 0.5, 0.0, rh * 0.5)
+	room_3d.add_child(fl)
+
+	# Perimeter and interior mossy dungeon walls
+	var wall_box := box(Vector3(1.0, 1.45, 1.0))
+	var cap_box := box(Vector3(1.02, 0.12, 1.02))
+	for cell: Vector2i in level.room_walls:
+		var wm := MeshInstance3D.new()
+		wm.mesh = wall_box
+		wm.material_override = wall_mat
+		wm.position = Vector3(cell.x + 0.5, 0.725, cell.y + 0.5)
+		room_3d.add_child(wm)
+		if (cell.x + cell.y * 3) % 3 == 0:
+			var mc := MeshInstance3D.new()
+			mc.mesh = cap_box
+			mc.material_override = moss_mat
+			mc.position = Vector3(cell.x + 0.5, 1.48, cell.y + 0.5)
+			room_3d.add_child(mc)
+
+	# Warm corner root-braziers for cozy subterranean atmosphere
+	for pt in [Vector3(2.5, 1.1, 1.6), Vector3(rw - 2.5, 1.1, 1.6), Vector3(rw * 0.5, 1.6, rh * 0.5)]:
+		var lt := OmniLight3D.new()
+		lt.light_color = Color(0.95, 0.86, 0.55)
+		lt.light_energy = 1.35
+		lt.omni_range = 8.5
+		lt.position = pt
+		room_3d.add_child(lt)
+		_torch_lights.append(lt)
+
+	# Populate 3D models for every entity inside Room
+	for child in room.get_children():
+		_add_entity_3d(child)
+
+
+func _add_entity_3d(node: Node) -> void:
+	if node is DungeonDoor:
+		_add_door_3d(node)
+	elif node is PushStone:
+		_add_push_stone_3d(node)
+	elif node is FloorPlate:
+		_add_plate_3d(node)
+	elif node is SwordStone:
+		_add_sword_stone_3d(node)
+	elif node is DungeonCarving:
+		_add_carving_3d(node)
+	elif node is RootCrystal:
+		_add_crystal_3d(node)
+	elif node is TogglePillar:
+		_add_pillar_3d(node)
+	elif node is TurningStone:
+		_add_turning_stone_3d(node)
+	elif node is RootGemStand:
+		_add_gem_stand_3d(node)
+	elif node is WarpPad:
+		_add_warp_pad_3d(node)
+	elif node is WardenBoss:
+		_add_warden_3d(node)
+	elif node.is_in_group(&"standing_stones"):
+		_add_standing_stone_3d(node)
+	elif node.is_in_group(&"cuttable") or node.is_in_group(&"blastable"):
+		_add_blocker_3d(node)
+	elif node.is_in_group(&"guards") or node.scene_file_path == "res://enemy/enemy.tscn":
+		_add_guard_3d(node)
+	elif node.is_in_group(&"chests"):
+		_add_simple_chest_3d(node)
+
+
+func _add_guard_3d(guard: Node2D) -> void:
+	if not is_instance_valid(guard) or not is_instance_valid(room_3d):
+		return
+	for e in _dynamic_entries:
+		if e.node == guard:
+			return
+	var r := Node3D.new()
+	r.position = to_3d(guard.global_position)
+	room_3d.add_child(r)
+	var body := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.24
+	cyl.bottom_radius = 0.30
+	cyl.height = 0.56
+	cyl.radial_segments = 8
+	body.mesh = faceted(cyl)
+	var bmat := _mat(Color(0.26, 0.52, 0.26), 0.1, 0.72)
+	bmat.emission_enabled = true
+	bmat.emission = Color.WHITE
+	bmat.emission_energy_multiplier = 0.0
+	body.material_override = bmat
+	body.position.y = 0.34
+	r.add_child(body)
+	var hat := MeshInstance3D.new()
+	var hc := CylinderMesh.new()
+	hc.top_radius = 0.04
+	hc.bottom_radius = 0.40
+	hc.height = 0.28
+	hc.radial_segments = 10
+	hat.mesh = faceted(hc)
+	hat.material_override = _mat(Color(0.84, 0.72, 0.44), 0.0, 0.85)
+	hat.position.y = 0.82
+	r.add_child(hat)
+	_dynamic_entries.append({kind = &"guard", node = guard, root = r, mat = bmat})
+
+
+func _add_bomb_3d(bomb: Node2D) -> void:
+	if not is_instance_valid(bomb) or not is_instance_valid(room_3d):
+		return
+	var r := Node3D.new()
+	r.position = to_3d(bomb.global_position)
+	room_3d.add_child(r)
+	var sp := SphereMesh.new()
+	sp.radius = 0.24
+	sp.height = 0.48
+	var m := MeshInstance3D.new()
+	m.mesh = sp
+	m.material_override = _mat(Color(0.14, 0.16, 0.22), 0.65, 0.32)
+	m.position.y = 0.24
+	r.add_child(m)
+	_dynamic_entries.append({kind = &"follow", node = bomb, root = r})
+
+
+func _add_door_3d(door: DungeonDoor) -> void:
+	var r := Node3D.new()
+	r.position = to_3d(door.position)
+	room_3d.add_child(r)
+	var horiz := door.side in [&"north", &"south"]
+	var slab := MeshInstance3D.new()
+	slab.mesh = box(Vector3(1.1, 1.35, 0.35) if horiz else Vector3(0.35, 1.35, 1.1))
+	var mat := _mat(Color(0.54, 0.56, 0.58), 0.65, 0.4) if door.kind == DungeonDoor.Kind.BARS \
+		else (_mat(Color(0.36, 0.25, 0.14), 0.0, 0.9) if door.kind == DungeonDoor.Kind.ROOT_DOOR \
+		else tex_mat("rock_tex.png", Vector3.ONE, 0.9, 0.0, Color(0.62, 0.68, 0.58)))
+	slab.material_override = mat
+	slab.position.y = 0.68
+	r.add_child(slab)
+	_dynamic_entries.append({kind = &"door", node = door, root = r, slab = slab})
+
+
+func _add_push_stone_3d(stone: PushStone) -> void:
+	var r := Node3D.new()
+	r.position = to_3d(stone.position)
+	room_3d.add_child(r)
+	var m := MeshInstance3D.new()
+	m.mesh = box(Vector3(0.84, 0.88, 0.84))
+	m.material_override = tex_mat("rock_tex.png", Vector3.ONE, 0.88, 0.0, Color(0.76, 0.82, 0.72))
+	m.position.y = 0.44
+	r.add_child(m)
+	var cap := MeshInstance3D.new()
+	cap.mesh = box(Vector3(0.86, 0.12, 0.86))
+	cap.material_override = tex_mat("dark_grass_tile.png", Vector3.ONE, 0.95, 0.0, Color(0.42, 0.72, 0.36))
+	cap.position.y = 0.90
+	r.add_child(cap)
+	_dynamic_entries.append({kind = &"follow", node = stone, root = r})
+
+
+func _add_plate_3d(plate: FloorPlate) -> void:
+	var r := Node3D.new()
+	r.position = to_3d(plate.position)
+	room_3d.add_child(r)
+	var frame := MeshInstance3D.new()
+	frame.mesh = box(Vector3(0.96, 0.06, 0.96))
+	frame.material_override = _mat(Color(0.46, 0.50, 0.44))
+	frame.position.y = 0.03
+	r.add_child(frame)
+	var pad := MeshInstance3D.new()
+	pad.mesh = box(Vector3(0.72, 0.09, 0.72))
+	var pmat := _mat(Color(0.56, 0.62, 0.52), 0.1, 0.75)
+	pmat.emission_enabled = true
+	pmat.emission = Color(0.95, 0.76, 0.28)
+	pmat.emission_energy_multiplier = 0.0
+	pad.material_override = pmat
+	pad.position.y = 0.08
+	r.add_child(pad)
+	_dynamic_entries.append({kind = &"plate", node = plate, root = r, pad = pad, mat = pmat})
+
+
+func _add_sword_stone_3d(stone: SwordStone) -> void:
+	var r := Node3D.new()
+	r.position = to_3d(stone.position)
+	room_3d.add_child(r)
+	var base := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.42
+	cyl.bottom_radius = 0.52
+	cyl.height = 0.46
+	cyl.radial_segments = 8
+	base.mesh = faceted(cyl)
+	base.material_override = tex_mat("rock_tex.png", Vector3.ONE, 0.88, 0.0, Color(0.75, 0.80, 0.72))
+	base.position.y = 0.23
+	r.add_child(base)
+
+	var sword := Node3D.new()
+	sword.position.y = 0.45
+	r.add_child(sword)
+	var blade := MeshInstance3D.new()
+	blade.mesh = box(Vector3(0.09, 0.68, 0.03))
+	blade.material_override = _mat(Color(0.88, 0.94, 1.0), 0.85, 0.2, 0.35)
+	blade.position.y = 0.26
+	sword.add_child(blade)
+	var guard := MeshInstance3D.new()
+	guard.mesh = box(Vector3(0.36, 0.07, 0.08))
+	guard.material_override = _mat(Color(0.96, 0.76, 0.28), 0.8, 0.28, 0.4)
+	guard.position.y = 0.60
+	sword.add_child(guard)
+	var grip := MeshInstance3D.new()
+	grip.mesh = box(Vector3(0.07, 0.22, 0.07))
+	grip.material_override = _mat(Color(0.45, 0.28, 0.14))
+	grip.position.y = 0.74
+	sword.add_child(grip)
+
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.88, 0.98, 0.78)
+	light.light_energy = 1.6
+	light.omni_range = 4.2
+	light.position.y = 1.2
+	r.add_child(light)
+	_dynamic_entries.append({kind = &"sword_stone", node = stone, root = r, sword = sword, light = light})
+
+
+func _add_carving_3d(carv: DungeonCarving) -> void:
+	var r := Node3D.new()
+	r.position = to_3d(carv.position)
+	room_3d.add_child(r)
+	var slab := MeshInstance3D.new()
+	slab.mesh = box(Vector3(0.82, 0.78, 0.18))
+	slab.material_override = tex_mat("rock_tex.png", Vector3.ONE, 0.85, 0.0, Color(0.70, 0.76, 0.66))
+	slab.position = Vector3(0.0, 0.46, -0.25)
+	r.add_child(slab)
+	var rune := MeshInstance3D.new()
+	rune.mesh = box(Vector3(0.54, 0.36, 0.05))
+	rune.material_override = _mat(Color(0.75, 0.98, 0.68), 0.0, 0.4, 1.0)
+	rune.position = Vector3(0.0, 0.48, -0.14)
+	r.add_child(rune)
+
+
+func _add_crystal_3d(cryst: RootCrystal) -> void:
+	var r := Node3D.new()
+	r.position = to_3d(cryst.position)
+	room_3d.add_child(r)
+	var shard := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 0.28
+	sp.height = 0.86
+	sp.radial_segments = 6
+	sp.rings = 2
+	shard.mesh = faceted(sp)
+	var cmat := _mat(Color(0.34, 0.92, 0.52), 0.15, 0.18, 1.6)
+	shard.material_override = cmat
+	shard.position.y = 0.68
+	r.add_child(shard)
+	var lt := OmniLight3D.new()
+	lt.light_color = Color(0.34, 0.92, 0.52)
+	lt.light_energy = 1.4
+	lt.omni_range = 3.5
+	lt.position.y = 0.85
+	r.add_child(lt)
+	_dynamic_entries.append({kind = &"crystal", node = cryst, root = r, shard = shard, mat = cmat, light = lt})
+
+
+func _add_pillar_3d(pillar: TogglePillar) -> void:
+	var r := Node3D.new()
+	r.position = to_3d(pillar.position)
+	room_3d.add_child(r)
+	var body := MeshInstance3D.new()
+	body.mesh = box(Vector3(0.86, 1.0, 0.86))
+	var col := Color(0.38, 0.72, 0.36) if pillar.group_state == 0 else Color(0.78, 0.48, 0.24)
+	body.material_override = tex_mat("rock_tex.png", Vector3.ONE, 0.85, 0.0, col)
+	body.position.y = 0.5 if pillar.raised else -0.45
+	r.add_child(body)
+	_dynamic_entries.append({kind = &"pillar", node = pillar, root = r, body = body})
+
+
+func _add_turning_stone_3d(stone: TurningStone) -> void:
+	var r := Node3D.new()
+	r.position = to_3d(stone.position)
+	room_3d.add_child(r)
+	var pivot := Node3D.new()
+	r.add_child(pivot)
+	var body := MeshInstance3D.new()
+	body.mesh = box(Vector3(0.76, 1.15, 0.76))
+	body.material_override = tex_mat("rock_tex.png", Vector3.ONE, 0.88, 0.0, Color(0.72, 0.78, 0.70))
+	body.position.y = 0.575
+	pivot.add_child(body)
+	# Carved Stone-gem face on the -Z side (so rotation.y = -visual_angle points North/East/South/West)
+	var gem := MeshInstance3D.new()
+	gem.mesh = box(Vector3(0.28, 0.28, 0.10))
+	var gmat := _mat(Color(0.96, 0.78, 0.28), 0.2, 0.3, 0.2)
+	gem.material_override = gmat
+	gem.position = Vector3(0.0, 0.65, -0.39)
+	gem.rotation.z = PI * 0.25
+	pivot.add_child(gem)
+	_dynamic_entries.append({kind = &"turning", node = stone, root = r, pivot = pivot, mat = gmat})
+
+
+func _add_gem_stand_3d(stand: RootGemStand) -> void:
+	var r := Node3D.new()
+	r.position = to_3d(stand.position)
+	room_3d.add_child(r)
+	var ped := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.34
+	cyl.bottom_radius = 0.52
+	cyl.height = 0.65
+	cyl.radial_segments = 8
+	ped.mesh = faceted(cyl)
+	ped.material_override = tex_mat("bark_tex.png", Vector3.ONE, 0.9, 0.0, Color(0.62, 0.48, 0.30))
+	ped.position.y = 0.325
+	r.add_child(ped)
+	var gem := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 0.22
+	sp.height = 0.52
+	sp.radial_segments = 5
+	sp.rings = 2
+	gem.mesh = faceted(sp)
+	gem.material_override = _mat(Color(1.0, 0.74, 0.28), 0.15, 0.15, 2.2)
+	gem.position.y = 1.05
+	r.add_child(gem)
+	var lt := OmniLight3D.new()
+	lt.light_color = Color(1.0, 0.78, 0.32)
+	lt.light_energy = 2.0
+	lt.omni_range = 5.0
+	lt.position.y = 1.15
+	r.add_child(lt)
+	_dynamic_entries.append({kind = &"gem_stand", node = stand, root = r, gem = gem, light = lt})
+
+
+func _add_warp_pad_3d(pad: WarpPad) -> void:
+	var r := Node3D.new()
+	r.position = to_3d(pad.position)
+	room_3d.add_child(r)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.45
+	tm.outer_radius = 0.62
+	tm.rings = 20
+	tm.ring_segments = 6
+	ring.mesh = tm
+	var rmat := _mat(Color(0.55, 1.0, 0.60), 0.1, 0.3, 1.8)
+	ring.material_override = rmat
+	ring.position.y = 0.08
+	r.add_child(ring)
+	var lt := OmniLight3D.new()
+	lt.light_color = Color(0.55, 1.0, 0.65)
+	lt.light_energy = 0.0
+	lt.omni_range = 4.2
+	lt.position.y = 0.55
+	r.add_child(lt)
+	_dynamic_entries.append({kind = &"warp", node = pad, root = r, ring = ring, mat = rmat, light = lt})
+
+
+func _add_warden_3d(warden: WardenBoss) -> void:
+	var r := Node3D.new()
+	r.position = to_3d(warden.position)
+	room_3d.add_child(r)
+	var body_pivot := Node3D.new()
+	r.add_child(body_pivot)
+	var stone_mat := tex_mat("rock_tex.png", Vector3.ONE, 0.88, 0.0, Color(0.62, 0.66, 0.58))
+	stone_mat.emission_enabled = true
+	stone_mat.emission = Color.WHITE
+	stone_mat.emission_energy_multiplier = 0.0
+	var torso := MeshInstance3D.new()
+	torso.mesh = box(Vector3(1.18, 1.38, 1.04))
+	torso.material_override = stone_mat
+	torso.position.y = 0.74
+	body_pivot.add_child(torso)
+	var moss_cap := MeshInstance3D.new()
+	moss_cap.mesh = box(Vector3(1.28, 0.24, 1.12))
+	moss_cap.material_override = tex_mat("dark_grass_tile.png", Vector3.ONE, 0.95, 0.0, Color(0.38, 0.68, 0.34))
+	moss_cap.position.y = 1.48
+	body_pivot.add_child(moss_cap)
+	# Glowing eyes on +Z front
+	for ex in [-0.24, 0.24]:
+		var eye := MeshInstance3D.new()
+		eye.mesh = box(Vector3(0.16, 0.10, 0.08))
+		eye.material_override = _mat(Color(1.0, 0.78, 0.28), 0.0, 0.2, 2.2)
+		eye.position = Vector3(ex, 1.05, 0.54)
+		body_pivot.add_child(eye)
+	# Vulnerable root knot on -Z back
+	var knot := MeshInstance3D.new()
+	var ksp := SphereMesh.new()
+	ksp.radius = 0.26
+	ksp.height = 0.52
+	knot.mesh = faceted(ksp)
+	var kmat := _mat(Color(0.55, 1.0, 0.42), 0.0, 0.3, 0.2)
+	knot.material_override = kmat
+	knot.position = Vector3(0.0, 0.80, -0.56)
+	body_pivot.add_child(knot)
+	# Floor stomp telegraph ring
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 1.95
+	tm.outer_radius = 2.15
+	tm.rings = 24
+	tm.ring_segments = 6
+	ring.mesh = tm
+	ring.material_override = _mat(Color(1.0, 0.58, 0.24), 0.0, 0.3, 1.8)
+	ring.position.y = 0.06
+	ring.visible = false
+	r.add_child(ring)
+	_dynamic_entries.append({
+		kind = &"warden", node = warden, root = r, pivot = body_pivot,
+		stone_mat = stone_mat, knot_mat = kmat, ring = ring,
+	})
+
+
+func _add_standing_stone_3d(stone: Node2D) -> void:
+	var r := Node3D.new()
+	r.position = to_3d(stone.position)
+	room_3d.add_child(r)
+	var m := MeshInstance3D.new()
+	m.mesh = box(Vector3(0.76, 1.32, 0.66))
+	m.material_override = tex_mat("rock_tex.png", Vector3.ONE, 0.90, 0.0, Color(0.72, 0.76, 0.68))
+	m.position.y = 0.66
+	r.add_child(m)
+	var cap := MeshInstance3D.new()
+	cap.mesh = box(Vector3(0.80, 0.14, 0.70))
+	cap.material_override = tex_mat("dark_grass_tile.png", Vector3.ONE, 0.95, 0.0, Color(0.40, 0.68, 0.34))
+	cap.position.y = 1.35
+	r.add_child(cap)
+	_dynamic_entries.append({kind = &"follow", node = stone, root = r})
+
+
+func _add_blocker_3d(blocker: Node2D) -> void:
+	var r := Node3D.new()
+	r.position = to_3d(blocker.position)
+	room_3d.add_child(r)
+	var m := MeshInstance3D.new()
+	if blocker.get("kind") == 0:
+		var sp := SphereMesh.new()
+		sp.radius = 0.42
+		sp.height = 0.76
+		sp.radial_segments = 7
+		sp.rings = 4
+		m.mesh = faceted(sp)
+		m.material_override = tex_mat("dark_grass_tile.png", Vector3.ONE, 0.92, 0.0, Color(0.32, 0.66, 0.30))
+		m.position.y = 0.34
+	else:
+		m.mesh = box(Vector3(0.92, 0.92, 0.92))
+		m.material_override = tex_mat("rock_tex.png", Vector3.ONE, 0.92, 0.0, Color(0.56, 0.48, 0.40))
+		m.position.y = 0.46
+	r.add_child(m)
+	_dynamic_entries.append({kind = &"follow", node = blocker, root = r})
+
+
+func _add_simple_chest_3d(chest: Node2D) -> void:
+	var r := Node3D.new()
+	r.position = to_3d(chest.position)
+	room_3d.add_child(r)
+	var m := MeshInstance3D.new()
+	m.mesh = box(Vector3(0.76, 0.48, 0.56))
+	m.material_override = tex_mat("wood_planks.png", Vector3.ONE, 0.8, 0.0, Color(0.86, 0.68, 0.48))
+	m.position.y = 0.24
+	r.add_child(m)
+	_dynamic_entries.append({kind = &"follow", node = chest, root = r})
+
+
+func _process(delta: float) -> void:
+	_update_camera(delta)
+	var t := Time.get_ticks_msec() / 1000.0
+	for i in _torch_lights.size():
+		if is_instance_valid(_torch_lights[i]):
+			_torch_lights[i].light_energy = 1.3 + sin(t * 4.2 + i * 2.1) * 0.14
+	for entry in _dynamic_entries.duplicate():
+		var n: Node = entry.node
+		var r: Node3D = entry.root
+		if not is_instance_valid(n) or not is_instance_valid(r):
+			if is_instance_valid(r):
+				r.queue_free()
+			_dynamic_entries.erase(entry)
+			continue
+		match entry.kind:
+			&"follow":
+				r.position = to_3d(n.global_position)
+			&"guard":
+				r.position = to_3d(n.global_position)
+				var spr: Sprite2D = n.get_node_or_null("Sprite")
+				var fl := clampf((spr.modulate.r - 1.0) / 3.0, 0.0, 1.0) if spr else 0.0
+				entry.mat.emission_energy_multiplier = fl * 2.4
+			&"door":
+				entry.slab.visible = not n.is_open
+			&"plate":
+				entry.pad.position.y = 0.04 if n.pressed else 0.09
+				entry.mat.emission_energy_multiplier = 1.2 if n.pressed else 0.0
+			&"sword_stone":
+				entry.sword.visible = not n.is_taken
+				entry.light.light_energy = 0.2 if n.is_taken else 1.6 + sin(t * 2.4) * 0.25
+			&"crystal":
+				var col := Color(0.34, 0.92, 0.52) if n.state == 0 else Color(0.98, 0.62, 0.26)
+				entry.mat.albedo_color = col
+				entry.mat.emission = col
+				entry.mat.emission_energy_multiplier = 1.6 + n.flash * 2.4
+				entry.light.light_color = col
+				entry.shard.rotation.y = t * 1.4
+				entry.shard.position.y = 0.68 + sin(t * 2.5) * 0.06
+			&"pillar":
+				entry.body.position.y = lerpf(-0.46, 0.50, n.height_t)
+			&"turning":
+				entry.pivot.rotation.y = -n.visual_angle
+				entry.mat.emission_energy_multiplier = 2.0 if n.is_aligned() else 0.15
+			&"gem_stand":
+				entry.gem.visible = not n.is_taken
+				entry.light.light_energy = 0.2 if n.is_taken else 2.0 + sin(t * 2.4) * 0.3
+				if not n.is_taken:
+					entry.gem.rotation.y = t * 1.4
+					entry.gem.position.y = 1.05 + sin(t * 2.8) * 0.07
+			&"warp":
+				entry.ring.visible = true
+				entry.ring.rotation.y = t * 1.6
+				entry.mat.emission_energy_multiplier = (1.8 + sin(t * 4.0) * 0.4) if n.active else 0.05
+				entry.light.light_energy = 1.6 if n.active else 0.0
+			&"warden":
+				r.position = to_3d(n.position)
+				var ang := atan2(n.facing_vec.x, n.facing_vec.y)
+				entry.pivot.rotation.y = ang
+				entry.stone_mat.emission_energy_multiplier = n.flash * 2.5
+				entry.knot_mat.emission_energy_multiplier = (2.8 + sin(t * 9.0) * 0.8) if n.is_knot_exposed() else 0.15
+				entry.ring.visible = n.state == WardenBoss.State.STOMP_WINDUP or n.state == WardenBoss.State.STOMP_SLAM
+
+
+func _update_camera(delta: float) -> void:
+	if camera == null:
+		return
+	var h := hero()
+	var center := Vector3(level.ROOM_W * 0.5, 0.5, level.ROOM_H * 0.5)
+	var target := center
+	if h:
+		# Blend slightly toward the hero while keeping the single-screen room cleanly framed
+		target = center.lerp(to_3d(h.global_position) + Vector3(0.0, 0.5, 0.0), 0.38)
+	camera.position = camera.position.lerp(target + CAMERA_OFFSET, clampf(delta * 6.0, 0.0, 1.0))
+	camera.look_at(camera.position - CAMERA_OFFSET, Vector3.UP)

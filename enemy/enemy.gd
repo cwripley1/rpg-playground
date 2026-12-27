@@ -12,6 +12,8 @@ extends CharacterBody2D
 ## on a guard; the joiner's guards only follow the host's and show what it sends (see
 ## Coop.enemy_growl and Coop.strike_guard).
 
+signal defeated
+
 const BURST := preload("res://fx/hit_burst.tscn")
 const DEATH_SFX := preload("res://art/sfx/enemy_death.wav")
 const CRUNCH_SOUNDS := [
@@ -27,6 +29,9 @@ const STUN := 0.6               # seconds a sword hit stops the guard from strik
 const WALLS := 1                # physics layer: a knocked-back guard stops at walls
 
 @export var patrol := Vector2(96, 0)   # how far to walk from the start point
+@export var patrol_loop: Array[Vector2] = []   # optional fixed loop waypoints (room coordinates)
+@export var loop_pause_at := -1        # waypoint index to pause briefly on (e.g. a held plate)
+@export var loop_pause_time := 1.2     # seconds to hold at loop_pause_at
 @export var speed := 40.0
 @export var max_health := Items.GUARD_SWORD_HITS     # sword hits to defeat it
 
@@ -40,6 +45,8 @@ var stunned := 0.0              # seconds left of a sword hit's stun
 var growls := 0                 # counted for the tests
 var hits := 0
 var last_place := Vector2.ZERO      # on the joiner, to face the way the host's guard went
+var loop_index := 0
+var loop_wait := 0.0
 
 @onready var start := position
 @onready var target := start + patrol
@@ -49,6 +56,9 @@ var last_place := Vector2.ZERO      # on the joiner, to face the way the host's 
 
 func _ready() -> void:
 	health = max_health
+	if not patrol_loop.is_empty():
+		loop_index = 0
+		target = patrol_loop[0]
 	add_to_group(Coop.FOLLOW_GROUP)    # in co-op, the joiner's guards follow the host's
 	add_to_group(&"guards")            # the hero's sword looks for guards here
 
@@ -77,13 +87,24 @@ func _physics_process(delta: float) -> void:
 		var at: Node2D = victim if is_instance_valid(victim) else hero
 		animate(position.direction_to(at.position), 0.0)
 		return
+	if loop_wait > 0.0:
+		loop_wait -= delta
+		velocity = Vector2.ZERO
+		animate(Vector2.DOWN, 0.0)
+		return
 	velocity = position.direction_to(target) * speed
 	if position.distance_to(target) < speed * delta:
 		velocity = (target - position) / delta
 	move_and_slide()            # stops against the hero, instead of walking through
 	if position.distance_to(target) < 0.5:
-		# Turn around: swap between the two ends of the patrol.
-		target = start if target == start + patrol else start + patrol
+		if not patrol_loop.is_empty():
+			if loop_index == loop_pause_at:
+				loop_wait = loop_pause_time
+			loop_index = (loop_index + 1) % patrol_loop.size()
+			target = patrol_loop[loop_index]
+		else:
+			# Turn around: swap between the two ends of the patrol.
+			target = start if target == start + patrol else start + patrol
 	animate(position.direction_to(target), delta)
 
 
@@ -212,6 +233,7 @@ func defeat() -> void:
 	fx_parent.add_child(mist)
 	mist.emitting = true
 	get_tree().create_timer(1.0).timeout.connect(mist.queue_free)
+	defeated.emit()
 	queue_free()
 
 

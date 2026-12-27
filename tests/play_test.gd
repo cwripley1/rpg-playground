@@ -804,9 +804,9 @@ func map_cell(at: Vector2) -> Vector2i:
 	return Vector2i(floori(at.x / 16), floori(at.y / 16))
 
 
-## A new game starts with nothing. Picking up an area's five books beeps each time, and
-## brings out its two chests only after the fifth. Each chest gives what's in it once,
-## and stays open after a reload.
+## A new game starts with nothing. Picking up Stone Grove's five books beeps each time
+## and wakes the Mossgate after the fifth. In Gale Cliffs (and other areas), five books
+## bring out two chests; each chest gives what's in it once and stays open after a reload.
 func test_books_bring_out_chests() -> void:
 	Progress.reset()
 	change_scene_to_file("res://main.tscn")
@@ -816,10 +816,9 @@ func test_books_bring_out_chests() -> void:
 	var player := current_scene.get_node("Player")
 	var hud := current_scene.get_node("HUD")
 	var grid := walk_grid()
-	var item_chest := current_scene.get_node("Chests/StoneGroveItem")
-	var gem_chest := current_scene.get_node("Chests/StoneGroveGem")
+	var mossgate := current_scene.get_node("Mossgate")
 	check(not player.has_item(&"sword"), "a new game starts with no items")
-	check(not item_chest.visible and not gem_chest.visible, "the Stone Grove chests start hidden")
+	check(not mossgate.is_open, "the Mossgate starts sealed by roots")
 
 	var books := current_scene.get_node("Books/StoneGrove").get_children()
 	var beeps := 0
@@ -830,11 +829,29 @@ func test_books_bring_out_chests() -> void:
 		if current_scene.beep.playing:
 			beeps += 1
 		if i == books.size() - 2:
-			check(not item_chest.visible and Progress.books_found_in(&"StoneGrove") == 4,
-					"four books don't bring out the chests yet")
+			check(not mossgate.is_open and Progress.books_found_in(&"StoneGrove") == 4,
+					"four books don't open the Mossgate yet")
 			check(hud.get_node("BookCount").text == "4 / 5", "the count shows Stone Grove's books")
 	check(beeps == 5, "every book pickup plays the reward beep")
-	check(item_chest.visible and gem_chest.visible, "the fifth book brings out both chests")
+	check(mossgate.is_open and Progress.has_dungeon(&"rsh_mossgate_open"), "the fifth Stone Grove book wakes the Mossgate")
+	check(hud.get_node("Note").visible and hud.get_node("Note").text == "The Mossgate opened!",
+			"a note says the Mossgate opened")
+
+	# Gale Cliffs' five books still bring out its two chests (boots & Gale gem).
+	Progress.give_item(&"sword")
+	for blocker in current_scene.get_node("Blockers").get_children():
+		blocker.queue_free()
+	await frames(2)
+	player.position = Vector2(29 * 16 + 8, 8 * 16 + 8)
+	var item_chest := current_scene.get_node("Chests/GaleCliffsItem")
+	var gem_chest := current_scene.get_node("Chests/GaleCliffsGem")
+	check(not item_chest.visible and not gem_chest.visible, "the Gale Cliffs chests start hidden")
+	var gale_books := current_scene.get_node("Books/GaleCliffs").get_children()
+	for i in gale_books.size():
+		var book: Node2D = gale_books[i]
+		await walk_path(player, grid, book.position)
+		await frames(2)
+	check(item_chest.visible and gem_chest.visible, "the fifth Gale Cliffs book brings out both chests")
 	check(hud.get_node("Note").visible and hud.get_node("Note").text == "Two chests appeared!",
 			"a note says the chests appeared")
 
@@ -845,49 +862,41 @@ func test_books_bring_out_chests() -> void:
 	check(not item_chest.is_open(), "walking into a chest doesn't open it")
 	check(hud.get_node("ActionButtons/Open/Icon").modulate.a > 0.9, "the action button lights up next to a chest")
 	await tap_button(hud.get_node("ActionButtons/Open"))
-	check(player.has_item(&"sword") and item_chest.is_open(), "the action button opens the chest, which gives the sword")
-	check(item_chest.has_node("Reward") and item_chest.fanfare.playing, "the sword rises out of the chest with a fanfare")
+	check(player.has_item(&"boots") and item_chest.is_open(), "the action button opens the chest, which gives the jump boots")
+	check(item_chest.has_node("Reward") and item_chest.fanfare.playing, "the item rises out of the chest with a fanfare")
 	var music: AudioStreamPlayer = current_scene.get_node("Music")
 	check(music.stream_paused, "the music pauses while the reward tune plays")
 	await frames(40)
 	check(item_chest.has_node("Reward") and item_chest.get_node("Reward").position.y <= -20,
-			"the sword floats up above the chest")
+			"the item floats up above the chest")
 	check(item_chest.fanfare.playing, "the fanfare is still playing a moment later")
 	check(item_chest.fanfare.stream.get_length() >= 3.0, "the reward tune lasts a few seconds")
 	await create_timer(item_chest.fanfare.stream.get_length() + 0.3).timeout
 	check(not music.stream_paused, "the music carries on once the reward tune ends")
-	check(hud.get_node("Note").text == "You found the sword!", "a note says what was found")
-	# The gem chest waits in a nook behind a shrub, so the new sword gets used straight away.
-	var shrub: Node2D = current_scene.get_node("Blockers/StoneGroveShrub")
-	await walk_path(player, grid, shrub.position + Vector2(0, -16))
-	await hold(Vector2.DOWN, 15)
-	check(is_instance_valid(shrub) and player.position.y < shrub.position.y - 8,
-			"a shrub keeps the hero from the gem chest")
-	await press_key(KEY_J)
+	check(hud.get_node("Note").text == "You found the jump boots!", "a note says what was found")
+	# Open the gem chest with E.
+	player.position = gem_chest.position + Vector2(0, 16)
 	await frames(3)
-	check(not is_instance_valid(shrub), "the sword from the chest cuts that shrub")
-	await frames(20)                # the swing ends
-	await walk_next_to(player, grid, gem_chest)
 	await press_key(KEY_E)
 	await frames(2)
-	check(Progress.has_gem(&"stone") and gem_chest.is_open(), "the E key opens the gem chest, which gives the Stone gem")
-	check(not current_scene.get_node("Chests/GaleCliffsItem").visible, "other areas' chests stay hidden")
+	check(Progress.has_gem(&"gale") and gem_chest.is_open(), "the E key opens the gem chest, which gives the Gale gem")
+	check(not current_scene.get_node("Chests/TideLakeItem").visible, "other areas' chests stay hidden")
 
 	change_scene_to_file("res://main.tscn")
 	await frames(10)
-	item_chest = current_scene.get_node("Chests/StoneGroveItem")
-	check(item_chest.visible and item_chest.is_open() and current_scene.get_node("Books/StoneGrove").get_child_count() == 0,
-			"after a reload the books stay found and the chests stay open")
-	Progress.items.erase(&"sword")  # if the chest gave twice, the sword would come back
+	mossgate = current_scene.get_node("Mossgate")
+	item_chest = current_scene.get_node("Chests/GaleCliffsItem")
+	check(mossgate.is_open and item_chest.visible and item_chest.is_open() and current_scene.get_node("Books/StoneGrove").get_child_count() == 0,
+			"after a reload the books stay found, Mossgate stays open, and chests stay open")
+	Progress.items.erase(&"boots")  # if the chest gave twice, the boots would come back
 	current_scene.get_node("Player").position = item_chest.position + Vector2(0, 16)
 	await frames(2)
 	await press_key(KEY_E)
 	await frames(2)
-	check(not Progress.has_item(&"sword"), "an opened chest gives nothing a second time")
+	check(not Progress.has_item(&"boots"), "an opened chest gives nothing a second time")
 
 
-## Walks from the shrine out to each area's chest spot and back. The guards are removed,
-## so this only checks that the map has a way into every area.
+## Walks from the shrine out to each area's landmark (Mossgate or chest spot) and back.
 func test_every_area_can_be_reached() -> void:
 	Progress.reset()                # a new game, with the hero at the shrine and every book back
 	change_scene_to_file("res://main.tscn")
@@ -902,6 +911,13 @@ func test_every_area_can_be_reached() -> void:
 	var grid := walk_grid()
 	var shrine: Vector2 = player.position
 	check(current_scene.current_area() == "Shrine", "the hero starts at the shrine")
+	var mossgate: Node2D = current_scene.get_node("Mossgate")
+	var grove_goal := mossgate.position + Vector2(0, 16)
+	var reached_grove: bool = await walk_path(player, grid, grove_goal)
+	check(reached_grove and player.position.distance_to(grove_goal) <= 3,
+			"the Mossgate entrance in StoneGrove can be reached")
+	check(current_scene.current_area() == "StoneGrove", "the hero is in StoneGrove there")
+	await walk_path(player, grid, shrine)
 	for spot: Node2D in current_scene.get_node("Chests").get_children():
 		if not spot.name.ends_with("Item"):
 			continue

@@ -14,6 +14,7 @@ var blockers := {}      # shrub or cracked rock -> Node3D
 var bombs := {}         # bomb Node2D -> {root, spark, body_mat, born}
 var guards := {}        # guard CharacterBody2D -> {root, body, feet, weapon, flash_mats, last_pos, facing, was_flashing}
 var books := {}         # book Area2D -> {root, tome, aura, phase}
+var mossgate_3d := {}   # {node, roots, portal, keystone_mat, light}
 var _mist_tex: Texture2D
 
 
@@ -26,6 +27,9 @@ func _ready() -> void:
 		book.tree_exiting.connect(_on_book_leaving.bind(book), CONNECT_ONE_SHOT)
 	for blocker in level.get_node("Blockers").get_children():
 		add_blocker(blocker)
+	var gate := level.get_node_or_null("Mossgate")
+	if gate:
+		add_mossgate(gate)
 	var enemies := level.get_node_or_null("Enemies")
 	if enemies:
 		for guard in enemies.get_children():
@@ -233,6 +237,12 @@ func add_chest(chest: Node2D) -> void:
 
 func _process(delta: float) -> void:
 	var t_now := Time.get_ticks_msec() / 1000.0
+	if not mossgate_3d.is_empty() and is_instance_valid(mossgate_3d.node):
+		var opened: bool = mossgate_3d.node.is_open
+		mossgate_3d.roots.visible = not opened
+		mossgate_3d.portal.visible = opened
+		mossgate_3d.keystone_mat.emission_energy_multiplier = (1.8 + sin(t_now * 2.5) * 0.4) if opened else 0.1
+		mossgate_3d.light.light_energy = (1.5 + sin(t_now * 3.0) * 0.25) if opened else 0.0
 	for bomb in bombs:
 		if is_instance_valid(bomb):
 			var c: Dictionary = bombs[bomb]
@@ -1236,3 +1246,105 @@ func boom(at: Vector3) -> void:
 	tw.chain().tween_callback(ring.queue_free)
 
 	burst(at + Vector3(0.0, 0.35, 0.0), Color(1.0, 0.62, 0.22), 42)
+
+
+func add_mossgate(gate: Node2D) -> void:
+	var root := Node3D.new()
+	root.name = "Mossgate3D"
+	root.position = view.to_3d(gate.global_position)
+	add_child(root)
+
+	var stone := _tex_mat("rock_tex.png", Color(0.68, 0.72, 0.64), 0.92)
+	var moss := _tex_mat("dark_grass_tile.png", Color(0.42, 0.68, 0.34), 0.95)
+	var bark := _tex_mat("bark_tex.png", Color(0.56, 0.42, 0.26), 0.92)
+
+	# Carved stone archway pillars & heavy mossy lintel
+	for sx in [-0.72, 0.72]:
+		var pillar := MeshInstance3D.new()
+		var pb := BoxMesh.new()
+		pb.size = Vector3(0.42, 1.48, 0.54)
+		pillar.mesh = pb
+		pillar.material_override = stone
+		pillar.position = Vector3(sx, 0.74, -0.10)
+		root.add_child(pillar)
+	var lintel := MeshInstance3D.new()
+	var lb := BoxMesh.new()
+	lb.size = Vector3(1.96, 0.42, 0.62)
+	lintel.mesh = lb
+	lintel.material_override = stone
+	lintel.position = Vector3(0.0, 1.56, -0.10)
+	root.add_child(lintel)
+
+	var moss_cap := MeshInstance3D.new()
+	var mb := BoxMesh.new()
+	mb.size = Vector3(2.02, 0.14, 0.68)
+	moss_cap.mesh = mb
+	moss_cap.material_override = moss
+	moss_cap.position = Vector3(0.0, 1.80, -0.10)
+	root.add_child(moss_cap)
+
+	# Stone gem keystone carved in the lintel
+	var keystone_mat := _mat(Color(1.0, 0.74, 0.28), 0.2, 0.3)
+	keystone_mat.emission_enabled = true
+	keystone_mat.emission = Color(1.0, 0.74, 0.28)
+	keystone_mat.emission_energy_multiplier = 1.8 if gate.is_open else 0.1
+	var keystone := MeshInstance3D.new()
+	var ks := BoxMesh.new()
+	ks.size = Vector3(0.22, 0.22, 0.12)
+	keystone.mesh = ks
+	keystone.material_override = keystone_mat
+	keystone.position = Vector3(0.0, 1.54, 0.22)
+	keystone.rotation.z = PI * 0.25
+	root.add_child(keystone)
+
+	# Dark subterranean backing recess
+	var back := MeshInstance3D.new()
+	var bkb := BoxMesh.new()
+	bkb.size = Vector3(1.08, 1.38, 0.18)
+	back.mesh = bkb
+	back.material_override = _mat(Color(0.04, 0.06, 0.05), 0.0, 1.0)
+	back.position = Vector3(0.0, 0.69, -0.20)
+	root.add_child(back)
+
+	# Tangled sealing roots (shown while sealed)
+	var roots := Node3D.new()
+	root.add_child(roots)
+	for spec in [
+		[Vector3(0.0, 0.72, 0.06), Vector3(0.14, 1.32, 0.14), Vector3(0.0, 0.0, 0.62)],
+		[Vector3(0.0, 0.68, 0.09), Vector3(0.14, 1.32, 0.14), Vector3(0.0, 0.0, -0.58)],
+		[Vector3(0.0, 0.42, 0.12), Vector3(1.16, 0.12, 0.12), Vector3(0.0, 0.0, 0.12)],
+		[Vector3(0.0, 0.98, 0.12), Vector3(1.12, 0.12, 0.12), Vector3(0.0, 0.0, -0.10)],
+	]:
+		var vine := MeshInstance3D.new()
+		var vb := BoxMesh.new()
+		vb.size = spec[1]
+		vine.mesh = vb
+		vine.material_override = bark
+		vine.position = spec[0]
+		vine.rotation = spec[2]
+		roots.add_child(vine)
+	roots.visible = not gate.is_open
+
+	# Glowing subterranean doorway threshold (shown when open)
+	var portal := MeshInstance3D.new()
+	var pm := BoxMesh.new()
+	pm.size = Vector3(0.96, 1.24, 0.08)
+	portal.mesh = pm
+	var pmat := StandardMaterial3D.new()
+	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pmat.albedo_color = Color(0.28, 0.68, 0.36, 0.55)
+	portal.material_override = pmat
+	portal.position = Vector3(0.0, 0.64, -0.06)
+	portal.visible = gate.is_open
+	root.add_child(portal)
+
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.75, 0.96, 0.58)
+	light.light_energy = 1.5 if gate.is_open else 0.0
+	light.omni_range = 3.8
+	light.position = Vector3(0.0, 0.9, 0.45)
+	root.add_child(light)
+
+	mossgate_3d = {node = gate, roots = roots, portal = portal, keystone_mat = keystone_mat, light = light}
+

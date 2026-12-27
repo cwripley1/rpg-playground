@@ -35,14 +35,15 @@ const BOULDER := Vector2i(7, 4)
 const TREE := Vector2i(4, 6)        # top-left quarter of the 2x2 tree
 const BUSH_SOURCE := 2              # art/world/bush.png, one tile
 const FENCE := Vector2i(9, 10)      # bottom row of the palisade; the left end, then 10, then 11 for the right end
-const CHESTS := {"S": "StoneGrove", "G": "GaleCliffs", "T": "TideLake", "E": "EmberCaves"}
+const CHESTS := {"G": "GaleCliffs", "T": "TideLake", "E": "EmberCaves"}
 ## Each area's chests: the item that opens the next area, and the area's gem (LORE.md).
-const CHEST_ITEMS := {"StoneGrove": [&"sword", &"stone"], "GaleCliffs": [&"boots", &"gale"],
+## Stone Grove's sword and Stone gem now live inside Dungeon 1: Rootstone Hollow.
+const CHEST_ITEMS := {"GaleCliffs": [&"boots", &"gale"],
 	"TideLake": [&"flippers", &"tide"], "EmberCaves": [&"bombs", &"ember"]}
-const GEM_CHESTS := {"Q": "StoneGrove", "R": "GaleCliffs", "U": "TideLake", "V": "EmberCaves"}
+const GEM_CHESTS := {"R": "GaleCliffs", "U": "TideLake", "V": "EmberCaves"}
 ## Blocker spot -> [its name, its kind in blockers/blocker.gd]
 const BLOCKERS := {"1": ["Shrub", 0], "2": ["Hole", 1], "3": ["DeepWater", 2], "4": ["ShrineWall", 3],
-	"5": ["StoneGroveShrub", 0], "6": ["GaleCliffsHole", 1], "7": ["TideLakeWater", 2], "8": ["EmberCavesRock", 3]}
+	"6": ["GaleCliffsHole", 1], "7": ["TideLakeWater", 2], "8": ["EmberCavesRock", 3]}
 ## Each area as a rectangle of tiles: [left, top, right, bottom].
 const AREAS := {
 	"Shrine": [20, 13, 39, 28], "StoneGrove": [3, 10, 16, 30], "GaleCliffs": [18, 2, 41, 8],
@@ -79,7 +80,7 @@ func _initialize() -> void:
 	water.clear()
 	obstacles.clear()
 	decor.clear()
-	for group in ["Chests", "Blockers", "Areas", "GemStands"]:
+	for group in ["Chests", "Blockers", "Areas", "GemStands", "Mossgate"]:
 		var old := scene.get_node_or_null(group)
 		if old:
 			scene.remove_child(old)
@@ -125,6 +126,12 @@ func _initialize() -> void:
 					shrine.position = center
 					scene.add_child(shrine)
 					shrine.owner = scene
+				"M":
+					var gate: Node2D = load("res://dungeon/mossgate.tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
+					gate.name = "Mossgate"
+					gate.position = center
+					scene.add_child(gate)
+					gate.owner = scene
 				"k":
 					var area_name := area_at(cell)
 					if not books.has(area_name):

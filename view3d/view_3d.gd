@@ -43,7 +43,7 @@ const AREAS := {
 const CLIFF := Color(0.66, 0.53, 0.40)
 const CAVE_WALL := Color(0.30, 0.27, 0.29)
 ## Map letters that stand on a floor taken from their neighbours (chests, books, guards, blockers...).
-const ON_FLOOR := "PASGTEQRUVkxy12345678p"
+const ON_FLOOR := "PASGTEQRUVkxy12345678pM"
 ## Map letters that are holes in the ground: the blockers the boots jump, and the pits.
 const HOLES := "26p"
 

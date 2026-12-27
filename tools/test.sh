@@ -29,6 +29,13 @@ grep -q "^0 failed" /tmp/story_test.log
 timeout 180 "$HOME/godot/godot" --headless --path . --script tests/story_test.gd -- --view3d-v2 2>&1 | tee /tmp/story_test_v2.log
 if grep -q "SCRIPT ERROR" /tmp/story_test_v2.log; then exit 1; fi
 grep -q "^0 failed" /tmp/story_test_v2.log
+# Dungeon 1: Rootstone Hollow (2D and 2.5D).
+timeout 180 "$HOME/godot/godot" --headless --fixed-fps 60 --path . --script tests/dungeon_test.gd 2>&1 | tee /tmp/dungeon_test.log
+if grep -q "SCRIPT ERROR" /tmp/dungeon_test.log; then exit 1; fi
+grep -q "^0 failed" /tmp/dungeon_test.log
+timeout 180 "$HOME/godot/godot" --headless --fixed-fps 60 --path . --script tests/dungeon_test.gd -- --view3d-v2 2>&1 | tee /tmp/dungeon_test_v2.log
+if grep -q "SCRIPT ERROR" /tmp/dungeon_test_v2.log; then exit 1; fi
+grep -q "^0 failed" /tmp/dungeon_test_v2.log
 # Two copies of the game play co-op together, like two phones on the same Wi-Fi.
 tools/coop_test.sh
 VIEW3D=1 tools/coop_test.sh

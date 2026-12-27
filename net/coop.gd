@@ -306,6 +306,32 @@ func _restart() -> void:
 		get_tree().change_scene_to_file(MAIN_LEVEL)    # a friend joined from the start screen
 
 
+## Changes between the overworld and a dungeon on both phones together (or alone).
+func change_scene_together(scene_path: String, spawn_at: StringName = &"") -> void:
+	if not in_session():
+		Progress.spawn_at = spawn_at
+		get_tree().paused = false
+		get_tree().change_scene_to_file.call_deferred(scene_path)
+		return
+	if multiplayer.is_server():
+		_change_scene.rpc(scene_path, String(spawn_at))
+	else:
+		_ask_change_scene.rpc_id(1, scene_path, String(spawn_at))
+
+
+@rpc("any_peer", "reliable")
+func _ask_change_scene(scene_path: String, spawn_at: String) -> void:
+	if multiplayer.is_server() and multiplayer.get_remote_sender_id() == friend_id:
+		_change_scene.rpc(scene_path, spawn_at)
+
+
+@rpc("authority", "call_local", "reliable")
+func _change_scene(scene_path: String, spawn_at: String) -> void:
+	Progress.spawn_at = StringName(spawn_at)
+	get_tree().paused = false
+	get_tree().change_scene_to_file.call_deferred(scene_path)
+
+
 ## Opens the Play together screens, from the settings screen.
 func open_menu() -> void:
 	if _level():

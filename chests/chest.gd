@@ -77,7 +77,7 @@ func open() -> void:
 		Progress.give_gem(gem)
 	sprite.texture = OPEN
 	show_reward()
-	var what: String = "the " + Items.NAMES.get(item, "").to_lower() if item else "the " + Progress.GEM_NAMES.get(gem, "")
+	var what: String = "the " + Items.NAMES.get(item, "").to_lower() if item else ("the " + Progress.GEM_NAMES.get(gem, "") if gem else "a hidden treasure")
 	opened_now.emit("You found %s!" % what)
 
 
@@ -86,7 +86,15 @@ func open() -> void:
 func show_reward() -> void:
 	reward = Sprite2D.new()
 	reward.name = "Reward"
-	reward.texture = Items.icon(item) if item else load("res://art/ui/gem_%s.png" % gem)
+	if item:
+		reward.texture = Items.icon(item)
+	elif gem:
+		reward.texture = load("res://art/ui/gem_%s.png" % gem)
+	else:
+		var heart := AtlasTexture.new()
+		heart.atlas = load("res://art/heart.png")
+		heart.region = Rect2(64, 0, 16, 16)
+		reward.texture = heart
 	reward.position = Vector2(0, -4)
 	reward.z_index = 10             # in front of the hero standing beside the chest
 	add_child(reward)
