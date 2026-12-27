@@ -61,9 +61,11 @@ press Back (or Escape) for the whole map. Tap outside the areas (or M) to go bac
 - `blockers/`: the shrub (the sword cuts it), the hole (the jump boots jump it), deep water (the flippers swim it) and cracked rock (a bomb breaks it) that close the paths, from `LORE.md`. Their art in `art/world/`, and the small bush that fills gaps too small for a whole tree, is drawn by `tools/make_world_art.py`
 - `story/`: the story. `story.gd` adds Maren's statue (solid, beside the shrine door), a Kit
   beside every hero (`kit.gd`), Corvin, the Talk button and the story's moments; `dialogue.gd`
-  is the pop-up box; every line is in `story_lines.gd`. The portraits and Kit's pictures in
-  `art/story/` are drawn by `tools/make_story_art.py`. In the 2.5D view, `view3d_v2/glade_v2.gd`
-  draws the Life Tree glade and `view3d_v2/story_3d_v2.gd` the statue, Kit and Corvin
+  is the pop-up box with N64-style talking voices (`art/sfx/kit_talk_*.wav`, `corvin_talk_*.wav`,
+  `page_tick_*.wav`, made with Piper TTS by `tools/make_story_sounds.py`); every line is in
+  `story_lines.gd`. The portraits and Kit's pictures in `art/story/` are drawn by
+  `tools/make_story_art.py`. In the 2.5D view, `view3d_v2/glade_v2.gd` draws the Life Tree glade
+  and `view3d_v2/story_3d_v2.gd` the statue, Kit and Corvin
 - `start/`: the start screen with the three save files (`start_screen.gd`)
 - `progress/`: what the hero has found (items, Spirit Gems, opened chests, cleared blockers), saved after every change in save file 1, 2 or 3 (`user://save_<n>.json`) and kept through Play again
 - `updates/`: asks GitHub for the newest release when the game opens and from settings
