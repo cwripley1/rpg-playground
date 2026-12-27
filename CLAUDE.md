@@ -1,6 +1,6 @@
 # RPG Playground
 
-A small top-down Godot 4.8 game. See README.md for how it is built and shipped, and LORE.md for the story and map plan.
+A small top-down Godot 4.8 game. See README.md for how it is built and shipped, and `game design/LORE.md` for the story and map plan.
 
 - Run the play test before every PR: `tools/install_godot.sh`, then `tools/test.sh`. It must end with `0 failed`.
 - Each merge to main that changes more than Markdown publishes an app release.
