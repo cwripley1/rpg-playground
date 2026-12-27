@@ -15,6 +15,32 @@ const PORTRAITS := {
 	StoryLines.CORVIN: preload("res://art/story/corvin_portrait.png"),
 	StoryLines.PAGE: preload("res://art/story/page_portrait.png"),
 }
+## N64-style character voice syllables (generated with Piper TTS by tools/make_story_sounds.py).
+const VOICES := {
+	StoryLines.KIT: [
+		preload("res://art/sfx/kit_talk_1.wav"),
+		preload("res://art/sfx/kit_talk_2.wav"),
+		preload("res://art/sfx/kit_talk_3.wav"),
+		preload("res://art/sfx/kit_talk_4.wav"),
+		preload("res://art/sfx/kit_talk_5.wav"),
+		preload("res://art/sfx/kit_talk_6.wav"),
+	],
+	StoryLines.CORVIN: [
+		preload("res://art/sfx/corvin_talk_1.wav"),
+		preload("res://art/sfx/corvin_talk_2.wav"),
+		preload("res://art/sfx/corvin_talk_3.wav"),
+		preload("res://art/sfx/corvin_talk_4.wav"),
+	],
+	StoryLines.PAGE: [
+		preload("res://art/sfx/page_tick_1.wav"),
+		preload("res://art/sfx/page_tick_2.wav"),
+	],
+}
+const VOICE_SETTINGS := {
+	StoryLines.KIT: {"step": 0.078, "pitch_min": 0.95, "pitch_max": 1.11, "db": -2.0},
+	StoryLines.CORVIN: {"step": 0.108, "pitch_min": 0.94, "pitch_max": 1.04, "db": -2.0},
+	StoryLines.PAGE: {"step": 0.068, "pitch_min": 0.92, "pitch_max": 1.12, "db": -8.0},
+}
 const SPEAKER_COLORS := {
 	StoryLines.KIT: Color(0.68, 0.98, 0.72),
 	StoryLines.CORVIN: Color(0.78, 0.84, 0.96),
@@ -33,6 +59,13 @@ var speaker: StringName = &""
 var text := ""
 var shown := 0.0                # how many characters are showing
 var history: Array = []         # every line shown, for tests: [speaker, text]
+var voice_blips := 0            # how many voice syllables have played, for tests
+var voice_player: AudioStreamPlayer  # last player triggered, for tests
+var _voice_players: Array[AudioStreamPlayer] = []
+var _voice_slot := 0
+var _voice_cooldown := 0.0
+var _last_clip := -1
+var _last_shown_chars := 0
 var _paused_before := false
 var _open := false
 var _hidden_controls: Array[CanvasItem] = []
@@ -50,7 +83,18 @@ func _ready() -> void:
 	layer = 20                  # over the HUD, under nothing
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build()
+	_build_voices()
 	panel.hide()
+
+
+func _build_voices() -> void:
+	for i in 2:
+		var p := AudioStreamPlayer.new()
+		p.name = "Voice%d" % i
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(p)
+		_voice_players.append(p)
+	voice_player = _voice_players[0]
 
 
 func _build() -> void:
@@ -174,6 +218,7 @@ func advance() -> void:
 		return
 	if shown < text.length():
 		shown = text.length()
+		_last_shown_chars = text.length()
 		_show_text()
 		return
 	_next()
@@ -194,6 +239,9 @@ func _next() -> void:
 	speaker = line[0]
 	text = line[1]
 	shown = 0.0
+	_last_shown_chars = 0
+	_voice_cooldown = 0.0
+	_last_clip = -1
 	name_label.text = StoryLines.NAMES.get(speaker, "")
 	var col: Color = SPEAKER_COLORS.get(speaker, UiStyle.GOLD)
 	name_label.add_theme_color_override("font_color", col)
@@ -214,11 +262,77 @@ func _show_text() -> void:
 func _process(delta: float) -> void:
 	if not _open:
 		return
+	if _voice_cooldown > 0.0:
+		_voice_cooldown = maxf(0.0, _voice_cooldown - delta)
 	if shown < text.length():
 		shown += delta * CHARS_PER_SECOND
+		var count := mini(int(shown), text.length())
+		if count > _last_shown_chars:
+			_on_chars_typed(_last_shown_chars, count)
+			_last_shown_chars = count
 		_show_text()
 	else:
 		more.modulate.a = 0.62 + 0.38 * sin(Time.get_ticks_msec() / 240.0)
+
+
+## Plays N64-style character talking syllables as letters appear, with brief natural
+## pauses at punctuation and subtle pitch inflection for questions and exclamations.
+func _on_chars_typed(from_idx: int, to_idx: int) -> void:
+	var voiced_char := ""
+	var voiced_idx := -1
+	for i in range(from_idx, to_idx):
+		var ch := text.substr(i, 1)
+		if ch in [".", "!", "?"]:
+			_voice_cooldown = maxf(_voice_cooldown, 0.09)
+		elif ch == ",":
+			_voice_cooldown = maxf(_voice_cooldown, 0.05)
+		elif _is_speech_char(ch):
+			voiced_char = ch
+			voiced_idx = i
+	if voiced_idx >= 0 and _voice_cooldown <= 0.0:
+		_play_voice_blip(voiced_char, voiced_idx)
+
+
+func _is_speech_char(ch: String) -> bool:
+	var code := ch.unicode_at(0)
+	return (code >= 65 and code <= 90) or (code >= 97 and code <= 122) or (code >= 48 and code <= 57)
+
+
+func _play_voice_blip(ch: String, idx: int) -> void:
+	var clips: Array = VOICES.get(speaker, [])
+	if clips.is_empty() or _voice_players.is_empty():
+		return
+	var cfg: Dictionary = VOICE_SETTINGS.get(speaker, {"step": 0.08, "pitch_min": 0.95, "pitch_max": 1.08, "db": -3.0})
+	# Pick a lively syllable from the character & position without repeating the previous clip
+	var pick := (ch.unicode_at(0) + idx * 3 + voice_blips) % clips.size()
+	if clips.size() > 1 and pick == _last_clip:
+		pick = (pick + 1) % clips.size()
+	_last_clip = pick
+	# Inflect pitch slightly upward for questions / exclamations, down for quiet ellipses
+	var tail := text.substr(idx, mini(14, text.length() - idx))
+	var frac := float((ch.unicode_at(0) * 17 + idx * 7) % 100) / 100.0
+	var pitch := lerpf(cfg.pitch_min, cfg.pitch_max, frac)
+	if "?" in tail:
+		pitch *= 1.08
+	elif "!" in tail:
+		pitch *= 1.05
+	elif text.strip_edges() == "...":
+		pitch *= 0.90
+	var p := _voice_players[_voice_slot]
+	_voice_slot = (_voice_slot + 1) % _voice_players.size()
+	p.stream = clips[pick]
+	p.pitch_scale = pitch
+	p.volume_db = cfg.db
+	p.play()
+	voice_player = p
+	voice_blips += 1
+	_voice_cooldown = cfg.step
+
+
+func _stop_voices() -> void:
+	for p in _voice_players:
+		if is_instance_valid(p):
+			p.stop()
 
 
 func _open_box() -> void:
@@ -235,6 +349,7 @@ func _open_box() -> void:
 func _close_box() -> void:
 	_open = false
 	panel.hide()
+	_stop_voices()
 	_restore_hud_clutter()
 	if _in_coop():
 		_hold.call_deferred(false)  # a frame later, so the closing tap doesn't swing the sword

@@ -87,9 +87,12 @@ func test_opening() -> void:
 func test_box_taps_and_keys() -> void:
 	var box := dialogue()
 	var hud := current_scene.get_node("HUD")
-	box.say([[StoryLines.KIT, "A long line that takes a little while to type out in full."], [StoryLines.CORVIN, "Second."]])
-	await frames(2)
+	var blips_before: int = box.voice_blips
+	box.say([[StoryLines.KIT, "A long line that takes a little while to type out in full."], [StoryLines.CORVIN, "Second line."], [StoryLines.PAGE, "Journal note."]])
+	await create_timer(0.22).timeout
 	check(box.text_label.visible_characters < box.text.length(), "the line types out")
+	check(box.voice_blips > blips_before + 1, "Kit makes N64-style talking noises as the line types out (%d blips)" % (box.voice_blips - blips_before))
+	check(box.voice_player.stream in Dialogue.VOICES[StoryLines.KIT], "Kit speaks with Kit's wisp voice clips")
 	check(not hud.get_node("Joystick").visible and not hud.get_node("ActionButtons").visible, "touch controls hide while the dialogue box is open")
 	var touch := InputEventScreenTouch.new()
 	touch.pressed = true
@@ -97,15 +100,22 @@ func test_box_taps_and_keys() -> void:
 	root.push_input(touch)
 	await frames(1)
 	check(box.is_open() and box.text_label.visible_characters == box.text.length(), "a tap shows the rest of the line")
+	var blips_before_corvin: int = box.voice_blips
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_E
 	key.pressed = true
 	root.push_input(key)
-	await frames(1)
+	await create_timer(0.14).timeout
 	check(box.speaker == StoryLines.CORVIN and box.name_label.text == "Corvin", "a key goes on to the next line, with its own speaker")
 	check(box.portrait.texture == Dialogue.PORTRAITS[StoryLines.CORVIN], "and their portrait")
+	check(box.voice_blips > blips_before_corvin and box.voice_player.stream in Dialogue.VOICES[StoryLines.CORVIN], "Corvin speaks with Corvin's deeper voice clips")
+	box.advance()
+	box.advance()
+	await create_timer(0.10).timeout
+	check(box.speaker == StoryLines.PAGE and box.voice_player.stream in Dialogue.VOICES[StoryLines.PAGE], "Maren's journal uses soft page ticks")
 	await tap_through()
 	check(not box.is_open() and not paused, "the box closes after the last line")
+	check(not box.voice_player.playing, "voice stops cleanly when the box closes")
 	check(hud.get_node("Joystick").visible and hud.get_node("ActionButtons").visible, "touch controls return once the box closes")
 
 
