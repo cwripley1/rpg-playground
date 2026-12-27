@@ -28,6 +28,7 @@ var opened: Array[StringName] = []     # chest names, like "StoneGroveItem"
 var books: Array[StringName] = []      # books picked up, like "StoneGrove/Book3"
 var cleared: Array[StringName] = []    # blocker names, like "Shrub"
 var active_item: StringName = &""      # the wheel item the item button uses
+var story: Array[StringName] = []      # story moments already shown, like "opening" (story/story.gd)
 
 
 func _ready() -> void:
@@ -99,7 +100,7 @@ func to_data() -> Dictionary:
 	return {
 		"version": SAVE_VERSION,
 		"items": items, "gems": gems, "opened": opened, "books": books, "cleared": cleared,
-		"active_item": active_item,
+		"active_item": active_item, "story": story,
 	}
 
 
@@ -162,6 +163,18 @@ func books_found_in(area: StringName) -> int:
 	return books.filter(func(id: StringName): return String(id).begins_with(String(area) + "/")).size()
 
 
+## Story moments (story/story.gd) are shown once per save.
+func mark_story(id: StringName) -> void:
+	if id in story:
+		return
+	story.append(id)
+	_changed()
+
+
+func has_seen_story(id: StringName) -> bool:
+	return id in story
+
+
 func clear_blocker(blocker: StringName) -> void:
 	if blocker not in cleared:
 		cleared.append(blocker)
@@ -216,6 +229,10 @@ func _apply(data: Dictionary) -> void:
 		cleared = _names(data.get("cleared"))
 		var active := StringName(str(data.get("active_item", "")))
 		active_item = active if active in items else &""
+		story = _names(data.get("story"))
+		# A game saved before the story was told has already begun: skip the opening.
+		if not data.has("story") and not (items.is_empty() and gems.is_empty() and books.is_empty()):
+			story.append(&"opening")
 	changed.emit()
 
 
@@ -225,6 +242,7 @@ func _clear() -> void:
 	opened.clear()
 	books.clear()
 	cleared.clear()
+	story.clear()
 	active_item = &""
 
 

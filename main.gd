@@ -42,6 +42,9 @@ func _ready() -> void:
 	camera.limit_right = used.end.x * tile.x
 	camera.limit_bottom = used.end.y * tile.y
 	Coop.start_level(self)      # shares the heroes when two phones play together
+	var story := Story.new()    # the statue, Kit, Corvin and the story's moments (story/)
+	story.setup(self)
+	add_child(story)
 	if View3DV2.enabled():
 		add_child(View3DV2.new())  # the upgraded HD-2D renderer (view3d_v2/view_3d_v2.gd)
 	elif View3D.enabled():
@@ -103,7 +106,8 @@ func _on_reward(chest: Node) -> void:
 
 
 func _on_shrine_lit() -> void:
-	end_game("The shrine is lit again!")
+	await $Story.play_ending()  # Corvin's grey fades and Kit has the last word
+	end_game(StoryLines.END_MESSAGE)
 
 
 func _on_player_health_changed(health: int) -> void:

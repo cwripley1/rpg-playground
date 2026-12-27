@@ -7,6 +7,7 @@ var Progress: Node              # the autoload, found once the tree is up
 
 
 func _initialize() -> void:
+	Dialogue.instant = true     # the story's lines are logged, not waited on (story/dialogue.gd)
 	run()
 
 

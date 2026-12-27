@@ -6,6 +6,7 @@ var out := ProjectSettings.globalize_path("res://tests/screenshots/view3d_v2/")
 
 
 func _initialize() -> void:
+	Dialogue.instant = true     # the story's lines are logged, not waited on (story/dialogue.gd)
 	DirAccess.make_dir_recursive_absolute(out)
 	var progress = root.get_node("Progress")
 	progress.save_path = "user://view3d_v2_screenshot_save.json"
