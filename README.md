@@ -3,7 +3,7 @@
 A small top-down game made with Godot 4.8, the Ninja Adventure art, and a hero
 made from Liberated Pixel Cup (LPC) art.
 
-It tells the story of "The Keeper of Lanternvale" (see `game design/LORE.md`). The game starts in a forest
+It tells the story of "The Keeper of Lanternvale" (see `game design/LORE.md`; puzzle ideas for later rooms are in `game design/PUZZLE_PRIMITIVES.md`). The game starts in a forest
 glade at the Life Tree, whose leaves are grey while the Spirit Gems are gone and turn green as
 they come home. Maren, the old Keeper, stands turned to stone at the shrine door. Kit, a grumpy
 wisp of pale green smoke who lives in her lantern, floats beside the hero and talks in a pop-up
