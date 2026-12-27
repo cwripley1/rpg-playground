@@ -23,7 +23,14 @@ func _ready() -> void:
 		for book in group.get_children():
 			book.collected.connect(_on_book_collected.bind(group.name))
 		if Progress.books_found_in(group.name) >= books_in[group.name]:
-			show_chests(group.name)
+			if group.name == "StoneGrove" and has_node("Mossgate"):
+				$Mossgate.set_open(true, false)
+			else:
+				show_chests(group.name)
+	if has_node("Mossgate"):
+		$Mossgate.needs_pages.connect($HUD.show_note)
+		if Progress.has_dungeon(&"rsh_mossgate_open"):
+			$Mossgate.set_open(true, false)
 	for chest in $Chests.get_children():
 		chest.opened_now.connect($HUD.show_note)
 		chest.opened_now.connect(_on_reward.bind(chest).unbind(1))
@@ -41,10 +48,11 @@ func _ready() -> void:
 	camera.limit_top = used.position.y * tile.y
 	camera.limit_right = used.end.x * tile.x
 	camera.limit_bottom = used.end.y * tile.y
-	Coop.start_level(self)      # shares the heroes when two phones play together
 	var story := Story.new()    # the statue, Kit, Corvin and the story's moments (story/)
 	story.setup(self)
 	add_child(story)
+	_apply_spawn_target()
+	Coop.start_level(self)      # shares the heroes when two phones play together
 	if View3DV2.enabled():
 		add_child(View3DV2.new())  # the upgraded HD-2D renderer (view3d_v2/view_3d_v2.gd)
 	elif View3D.enabled():
@@ -53,6 +61,19 @@ func _ready() -> void:
 		var lighter := preload("res://view3d/lighter.gd").new()
 		lighter.view = $View3D   # turns its heavier effects down for Lighter graphics
 		add_child(lighter)
+
+
+func _apply_spawn_target() -> void:
+	var target := Progress.spawn_at
+	Progress.spawn_at = &""
+	if target == &"mossgate" and has_node("Mossgate"):
+		$Player.position = $Mossgate.position + Vector2(0, 22)
+		$Player.facing = 2
+		$Player.safe_place = $Player.position
+	elif target == &"glade_statue" and has_node("Story") and $Story.keeper:
+		$Player.position = $Story.keeper.position + Vector2(22, 16)
+		$Player.facing = 2
+		$Player.safe_place = $Player.position
 
 
 ## The name of the area the hero is in: Shrine, StoneGrove, GaleCliffs, TideLake or
@@ -83,8 +104,13 @@ func _on_book_collected(area: String) -> void:
 	beep.play()
 	update_book_count()
 	if Progress.books_found_in(area) == books_in[area]:
-		show_chests(area)
-		$HUD.show_note("Two chests appeared!")
+		if area == "StoneGrove" and has_node("Mossgate"):
+			Progress.set_dungeon(&"rsh_mossgate_open")
+			$Mossgate.set_open(true, true)
+			$HUD.show_note("The Mossgate opened!")
+		else:
+			show_chests(area)
+			$HUD.show_note("Two chests appeared!")
 
 
 func show_chests(area: String) -> void:

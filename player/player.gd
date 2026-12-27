@@ -39,7 +39,7 @@ var active_item: StringName:       # the wheel item the item button uses
 	get: return Progress.active_item
 var jump_time := -1.0           # seconds into a jump, or -1 when on the ground
 var swing_time := -1.0          # seconds into a sword swing, or -1
-var swing_hit_guards := {}      # guard instance id -> true (hit at most once per swing)
+var swing_hit_guards := {}      # guard/target instance id -> true (hit at most once per swing)
 var fall_time := -1.0           # seconds into a fall down a hole, or -1
 var fall_into := Vector2.ZERO   # the middle of the hole we're falling into
 var held := false               # true while a story box is open in co-op: the hero waits
@@ -82,6 +82,12 @@ func _on_progress_changed() -> void:
 	_gems_seen = gems
 
 
+## Fills every heart back to max_health (used when pulling the sword in Rootstone Hollow).
+func heal_full() -> void:
+	health = max_health
+	health_changed.emit(health)
+
+
 func _physics_process(delta: float) -> void:
 	if is_falling():
 		update_fall(delta)
@@ -114,9 +120,9 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("use_item"):
 		use_item()
 	if Input.is_action_just_pressed("interact"):
-		var chest := chest_in_reach()
-		if chest:
-			chest.try_open()
+		var target := interactable_in_reach()
+		if target:
+			target.try_open()
 	update_jump(delta)
 	update_swing(delta)
 
@@ -139,6 +145,17 @@ func chest_in_reach() -> Node:
 	for chest in get_tree().get_nodes_in_group("chests"):
 		if chest.can_open_from(global_position):
 			return chest
+	return null
+
+
+## A chest or dungeon interactable (sword stone, gem stand, carving, mossgate) in reach, or null.
+func interactable_in_reach() -> Node:
+	var chest := chest_in_reach()
+	if chest:
+		return chest
+	for node in get_tree().get_nodes_in_group("interactables"):
+		if node.has_method("can_open_from") and node.can_open_from(global_position):
+			return node
 	return null
 
 
@@ -172,6 +189,12 @@ func _check_sword_hits() -> void:
 			if guard.global_position.distance_to(blade_center) <= 19.0:
 				swing_hit_guards[guard.get_instance_id()] = true
 				guard.struck_by_sword(global_position)
+	for target in get_tree().get_nodes_in_group(&"sword_targets"):
+		if target is Node2D and not swing_hit_guards.has(target.get_instance_id()):
+			var reach: float = target.get("sword_reach") if target.get("sword_reach") != null else 19.0
+			if target.global_position.distance_to(blade_center) <= reach:
+				swing_hit_guards[target.get_instance_id()] = true
+				target.struck_by_sword(global_position)
 
 
 func use_item() -> void:

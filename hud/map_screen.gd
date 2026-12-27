@@ -68,12 +68,25 @@ func _ready() -> void:
 
 func open(for_level: Node2D) -> void:
 	level = for_level
+	if is_dungeon_level():
+		area = ""
+		_touches.clear()
+		if _back:
+			_back.hide()
+		_time = 0.0
+		show()
+		queue_redraw()
+		return
 	build()
 	layout_whole_map()
 	_time = 0.0
 	show_whole_map()
 	show()
 	queue_redraw()
+
+
+func is_dungeon_level() -> bool:
+	return level != null and level.has_method("current_dungeon_room")
 
 
 ## Draws the level's tiles into map_texture.
@@ -263,7 +276,12 @@ func to_screen(world: Vector2) -> Vector2:
 # --- Drawing ------------------------------------------------------------------
 
 func _draw() -> void:
-	if not level or not map_texture:
+	if not level:
+		return
+	if is_dungeon_level():
+		_draw_dungeon_map()
+		return
+	if not map_texture:
 		return
 	# The game stays in view, dimmed, behind a card that holds the map (hud/ui_style.gd).
 	draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.8))
@@ -279,6 +297,63 @@ func _draw() -> void:
 		_draw_area_names()
 	_draw_hero()
 	_draw_titles()
+
+
+## Draws the Rootstone Hollow room map, showing rooms already visited and the hero's room.
+func _draw_dungeon_map() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.82))
+	var box := view_rect()
+	draw_style_box(_card, box.grow(4))
+	var rooms: Dictionary = level.ROOM_INFO
+	var cur: String = level.current_dungeon_room()
+	var cell_sz := Vector2(56, 22)
+	var gap := Vector2(14, 6)
+	var grid_w := 3 * cell_sz.x + 2 * gap.x
+	var grid_h := 5 * cell_sz.y + 4 * gap.y
+	var origin := box.position + (box.size - Vector2(grid_w, grid_h)) * 0.5
+
+	var room_center := func(id: String) -> Vector2:
+		var g: Vector2i = rooms[id].grid
+		return origin + Vector2(g.x * (cell_sz.x + gap.x), g.y * (cell_sz.y + gap.y)) + cell_sz * 0.5
+
+	# Draw links between visited rooms
+	for id in rooms:
+		if not Progress.has_visited_dungeon_room(StringName(id)):
+			continue
+		var a: Vector2 = room_center.call(id)
+		for nb in rooms[id].links:
+			if Progress.has_visited_dungeon_room(StringName(nb)):
+				var b: Vector2 = room_center.call(nb)
+				draw_line(a, b, Color(0.55, 0.65, 0.52), 2.5)
+
+	var font := get_theme_font("font", "Label")
+	var font_size := get_theme_font_size("font_size", "Label")
+	for id in rooms:
+		if not Progress.has_visited_dungeon_room(StringName(id)):
+			continue
+		var c: Vector2 = room_center.call(id)
+		var r := Rect2(c - cell_sz * 0.5, cell_sz)
+		var is_cur: bool = (String(id) == cur)
+		var fill := Color(0.32, 0.52, 0.34) if is_cur else Color(0.20, 0.28, 0.22)
+		var border := UiStyle.GOLD if is_cur else Color(0.52, 0.60, 0.50)
+		draw_rect(r, border)
+		draw_rect(r.grow(-1.5), fill)
+		var label_txt: String = rooms[id].name
+		draw_string(font, Vector2(r.position.x + 2, c.y + 3), label_txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 4, font_size - 1, PAPER)
+		if id == "9" and Progress.has_gem(&"stone"):
+			var icon: Texture2D = load("res://art/ui/gem_stone.png")
+			draw_texture(icon, Vector2(r.end.x - 12, r.position.y + 4))
+		if is_cur:
+			var pulse := fposmod(_time, 1.0)
+			var dot := Vector2(r.position.x + 7, c.y)
+			draw_arc(dot, 2.5 + pulse * 3.5, 0, TAU, 16, Color(HERO_COLOR, 1.0 - pulse), 1.0)
+			draw_circle(dot, 2.5, HERO_COLOR if fposmod(_time, 0.8) < 0.6 else PAPER)
+
+	var heading := "Rootstone Hollow: %s" % rooms.get(cur, {}).get("name", cur)
+	var hint := "Tap anywhere to close."
+	draw_string_outline(font, Vector2(0, 13), heading, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, 3, INK)
+	draw_string(font, Vector2(0, 13), heading, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, UiStyle.GOLD)
+	draw_string(font, Vector2(0, size.y - 4), hint, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, UiStyle.DIM)
 
 
 func _draw_whole_map() -> void:
@@ -392,6 +467,14 @@ func _draw_things() -> void:
 				draw_line(at + Vector2(-arm, -arm), at + Vector2(arm, arm), BLOCKER_COLOR, 1.5)
 				draw_line(at + Vector2(arm, -arm), at + Vector2(-arm, arm), BLOCKER_COLOR, 1.5)
 
+	var gate := level.get_node_or_null("Mossgate") as Node2D
+	if gate and inside.has_point(to_screen(gate.position)):
+		var gat := to_screen(gate.position)
+		var gcol := Color(0.95, 0.78, 0.30) if gate.is_open else Color(0.55, 0.65, 0.50)
+		var gsz := 3.5 if not zoomed else 5.0
+		draw_rect(Rect2(gat - Vector2(gsz, gsz), Vector2(gsz * 2.0, gsz * 2.0)), INK)
+		draw_rect(Rect2(gat - Vector2(gsz - 1.0, gsz - 1.0), Vector2((gsz - 1.0) * 2.0, (gsz - 1.0) * 2.0)), gcol)
+
 	# Other heroes, like a co-op friend, once something puts them in the group.
 	for marker in get_tree().get_nodes_in_group("map_marker"):
 		if marker is Node2D and marker.is_inside_tree() and inside.has_point(to_screen(marker.global_position)):
@@ -474,6 +557,11 @@ func hero_point() -> Vector2:
 # --- Input --------------------------------------------------------------------
 
 func _on_gui_input(event: InputEvent) -> void:
+	if is_dungeon_level():
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			accept_event()
+			closed.emit()
+		return
 	if area == "":
 		# The whole map: a tap on an area opens its map, a tap anywhere else closes.
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:

@@ -34,13 +34,13 @@ func run() -> void:
 	await test_shrine_needs_every_gem()
 	await test_sword_is_needed_for_gale_cliffs()
 
-	# Stone Grove: the books bring out the sword; the sword cuts the bush to the Stone gem.
+	# Stone Grove: the five pages wake the Mossgate, opening Dungeon 1: Rootstone Hollow.
 	await collect_books("StoneGrove")
-	await open_chest("StoneGroveItem")
-	check(Progress.has_item(&"sword"), "Stone Grove's chest gives the sword")
-	await clear("StoneGroveShrub")
-	await open_chest("StoneGroveGem")
-	check(Progress.has_gem(&"stone"), "the Stone gem is behind the bush")
+	check(main.get_node("Story/Dialogue").history.has(StoryLines.OPENING[0]), "the new game opened with Kit's quest")
+	check(main.get_node("Mossgate").is_open, "Stone Grove's five pages wake the Mossgate")
+	await play_rootstone_hollow()
+	check(Progress.has_item(&"sword"), "Rootstone Hollow gives the sword")
+	check(Progress.has_gem(&"stone"), "Rootstone Hollow gives the Stone gem")
 	check_hearts(4)
 
 	# Gale Cliffs: cut the bush on the path, then the boots jump the hole to the Gale gem.
@@ -76,7 +76,7 @@ func run() -> void:
 	await frames(200)               # Corvin speaks, the shrine lights up, then the ending
 	check(main.get_node("GemStands").is_lit, "the four gems light the shrine")
 	var said: Array = main.get_node("Story/Dialogue").history
-	check(said.has(StoryLines.OPENING[0]), "the new game opened with Kit's quest")
+	check(Progress.has_seen_story(&"opening"), "the opening stayed saved across the dungeon trip")
 	check(said.has(StoryLines.CORVIN_LAST[0]) and said.find(StoryLines.CORVIN_LAST[0]) < said.find(StoryLines.ENDING[0]),
 			"Corvin spoke before the gems went on their stands")
 	check(said.has(StoryLines.ENDING[-1]), "Kit had the last word")
@@ -248,6 +248,108 @@ func collect_books(area: String) -> void:
 			await go_to(book.position)
 	await frames(3)
 	check(Progress.books_found_in(area) == 5, "all 5 books found in %s" % area)
+
+
+## Walks into the Mossgate, solves all 10 rooms of Rootstone Hollow, beats the Warden,
+## takes the Stone gem, and warps back to the Life Tree glade.
+func play_rootstone_hollow() -> void:
+	var gate: Node2D = main.get_node("Mossgate")
+	await go_to(gate.position + Vector2(0, 16))
+	await hold(Vector2.UP, 30)
+	await frames(10)
+	check(current_scene.name == "RootstoneHollow", "walking into the Mossgate enters Rootstone Hollow")
+	var d := current_scene
+	player = d.get_node("Player")
+	# Room 1 -> 2 (east)
+	d.load_room("2", &"west")
+	await frames(3)
+	# Room 2: push stone onto held plate at (10, 5) -> south door opens
+	var push: Node2D = d.room_root.get_node("PushStone")
+	for step in [Vector2.DOWN, Vector2.DOWN, Vector2.RIGHT, Vector2.RIGHT, Vector2.RIGHT, Vector2.RIGHT, Vector2.RIGHT]:
+		push.try_push(step)
+		await frames(16)
+	await frames(4)
+	check(d.room_root.get_node("Door_South").is_open, "pushing the stone onto the plate opens Room 2's door")
+	# Room 3: guard walks onto patrol plate -> south door opens
+	d.load_room("3", &"north")
+	await frames(3)
+	var patrol_guard: Node2D = d.room_root.get_node("PatrolGuard")
+	patrol_guard.position = d.room_root.get_node("PatrolPlate").position
+	await frames(4)
+	check(d.room_root.get_node("Door_South").is_open, "the guard on the plate opens Room 3's door")
+	# Room 4: take sword from SwordStone, cut shrubs to Root Tunnel
+	d.load_room("4", &"north")
+	await frames(3)
+	player.position = d.room_root.get_node("SwordStone").position + Vector2(0, 16)
+	await frames(2)
+	await press_key(KEY_E)
+	await frames(4)
+	check(Progress.has_item(&"sword") and not d.room_root.get_node("Door_North").is_open,
+			"taking the sword from Sword Ring drops the north door shut")
+	# Room R: cut shrub over hidden plate, latch plate -> west door opens
+	d.load_room("R", &"east")
+	await frames(3)
+	d.room_root.get_node("RshTunnelPlateShrub").cut()
+	player.position = d.room_root.get_node("HiddenPlate").position
+	await frames(4)
+	check(d.room_root.get_node("Door_West").is_open, "stepping on the hidden latching plate opens Root Tunnel's door")
+	# Room 5: Crystal Pillars (flip C1 -> state 1, flip C1 -> state 0, flip C2 -> state 1 -> north gate open)
+	d.load_room("5", &"east")
+	await frames(3)
+	d.room_root.get_node("Crystal1").struck_by_sword(player.position)
+	await frames(3)
+	d.room_root.get_node("Crystal1").struck_by_sword(player.position)
+	await frames(3)
+	d.room_root.get_node("Crystal2").struck_by_sword(player.position)
+	await frames(3)
+	check(not d.room_root.get_node("Pillar_13_2").raised, "hitting C2 on the east ledge lowers the top Moss gate")
+	# Room 6: Guard Gallery (3 guards one at a time)
+	d.load_room("6", &"south")
+	await frames(3)
+	for i in 3:
+		var g: Node = d.room_root.get_node("GalleryGuard%d" % (i + 1))
+		g.take_hit(player.position)
+		g.take_hit(player.position)
+		await frames(4)
+	check(d.room_root.get_node("Door_North").is_open, "defeating all three guards unlocks Guard Gallery")
+	# Room 7: Turning Stones -> turn all 3 east
+	d.load_room("7", &"south")
+	await frames(3)
+	for st_name in ["TurningStone1", "TurningStone2", "TurningStone3"]:
+		var st: Node2D = d.room_root.get_node(st_name)
+		while not st.is_aligned():
+			st.struck_by_sword(player.position)
+			await frames(2)
+	check(d.room_root.get_node("Door_East").is_open and Progress.has_dungeon(&"rsh_room7_solved"),
+			"turning all three stones east opens the bars and awakens the root door")
+	# Room 8: Warden's Hall -> stun on stone and strike glowing back knot 6 times
+	d.load_room("8", &"south")
+	await frames(3)
+	var warden: Node2D = d.room_root.get_node("Warden")
+	var stone: Node2D = d.room_root.get_node("WardenStone1")
+	warden.charge_dir = Vector2.UP
+	warden._stick_in_stone(stone)
+	for hit in 6:
+		warden._hit_invuln = 0.0
+		warden.struck_by_sword(warden.knot_global_position())
+		await frames(2)
+	await frames(4)
+	check(Progress.has_dungeon(&"rsh_warden_beaten") and d.room_root.get_node("Door_North").is_open,
+			"beating the Warden opens the north root door")
+	# Room 9: take Stone gem and step on Warp Pad back to the Life Tree glade
+	d.load_room("9", &"south")
+	await frames(3)
+	player.position = d.room_root.get_node("RootGemStand").position + Vector2(0, 16)
+	await frames(2)
+	await press_key(KEY_E)
+	await frames(4)
+	var pad: Node2D = d.room_root.get_node("WarpPad")
+	check(pad.active and Progress.has_gem(&"stone"), "taking the Stone gem activates the warp pad")
+	player.position = pad.position
+	await frames(12)
+	await level_ready(false)
+	check(main.has_node("GemStands") and main.current_area() == "Shrine",
+			"the warp pad teleports the hero back to the Life Tree glade")
 
 
 ## Opens a shrub or cracked rock: walks up to it from the open side, faces it, and uses

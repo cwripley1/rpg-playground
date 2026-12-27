@@ -29,6 +29,9 @@ var books: Array[StringName] = []      # books picked up, like "StoneGrove/Book3
 var cleared: Array[StringName] = []    # blocker names, like "Shrub"
 var active_item: StringName = &""      # the wheel item the item button uses
 var story: Array[StringName] = []      # story moments already shown, like "opening" (story/story.gd)
+var dungeon: Array[StringName] = []    # dungeon state flags, like "rsh_mossgate_open"
+var dungeon_visited: Array[StringName] = []  # dungeon room ids already seen, for the dungeon map
+var spawn_at: StringName = &""         # transient spawn point when changing between overworld and dungeon
 
 
 func _ready() -> void:
@@ -100,7 +103,8 @@ func to_data() -> Dictionary:
 	return {
 		"version": SAVE_VERSION,
 		"items": items, "gems": gems, "opened": opened, "books": books, "cleared": cleared,
-		"active_item": active_item, "story": story,
+		"active_item": active_item, "story": story, "dungeon": dungeon,
+		"dungeon_visited": dungeon_visited,
 	}
 
 
@@ -185,6 +189,26 @@ func is_cleared(blocker: StringName) -> bool:
 	return blocker in cleared
 
 
+func set_dungeon(flag: StringName) -> void:
+	if flag not in dungeon:
+		dungeon.append(flag)
+		_changed()
+
+
+func has_dungeon(flag: StringName) -> bool:
+	return flag in dungeon
+
+
+func mark_dungeon_room(room_id: StringName) -> void:
+	if room_id not in dungeon_visited:
+		dungeon_visited.append(room_id)
+		_changed()
+
+
+func has_visited_dungeon_room(room_id: StringName) -> bool:
+	return room_id in dungeon_visited
+
+
 ## Forgets everything, as for a new game, and saves that.
 func reset() -> void:
 	_clear()
@@ -230,6 +254,8 @@ func _apply(data: Dictionary) -> void:
 		var active := StringName(str(data.get("active_item", "")))
 		active_item = active if active in items else &""
 		story = _names(data.get("story"))
+		dungeon = _names(data.get("dungeon"))
+		dungeon_visited = _names(data.get("dungeon_visited"))
 		# A game saved before the story was told has already begun: skip the opening.
 		if not data.has("story") and not (items.is_empty() and gems.is_empty() and books.is_empty()):
 			story.append(&"opening")
@@ -243,7 +269,10 @@ func _clear() -> void:
 	books.clear()
 	cleared.clear()
 	story.clear()
+	dungeon.clear()
+	dungeon_visited.clear()
 	active_item = &""
+	spawn_at = &""
 
 
 func _names(list) -> Array[StringName]:

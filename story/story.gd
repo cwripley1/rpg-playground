@@ -49,17 +49,21 @@ func _ready() -> void:
 	dialogue = Dialogue.new()
 	dialogue.player = player
 	add_child(dialogue)
-	_add_keeper()
-	_add_corvin()
-	_add_talk_button()
-	for group in main.get_node("Books").get_children():
-		for book in group.get_children():
-			book.collected.connect(_on_page_found.bind(String(group.name)))
-	Progress.changed.connect(_on_progress_changed)
 	var stands: Node = main.get_node_or_null("GemStands")
-	if stands and "before_lighting" in stands:
-		stands.before_lighting = _before_lighting
-	_start_opening()
+	if stands:
+		_add_keeper()
+		_add_corvin()
+		if "before_lighting" in stands:
+			stands.before_lighting = _before_lighting
+	_add_talk_button()
+	var books_node: Node = main.get_node_or_null("Books")
+	if books_node:
+		for group in books_node.get_children():
+			for book in group.get_children():
+				book.collected.connect(_on_page_found.bind(String(group.name)))
+	Progress.changed.connect(_on_progress_changed)
+	if stands:
+		_start_opening()
 
 
 func _exit_tree() -> void:
@@ -117,7 +121,8 @@ func corvin_here() -> bool:
 
 
 func _update_corvin() -> void:
-	corvin.visible = corvin_here()
+	if corvin:
+		corvin.visible = corvin_here()
 
 
 func _add_talk_button() -> void:
@@ -208,6 +213,9 @@ func kit_on_screen() -> Vector2:
 ## Asks Kit what to do next.
 func talk() -> void:
 	if dialogue.is_open():
+		return
+	if main.has_method("current_dungeon_room"):
+		dialogue.say([[StoryLines.KIT, StoryLines.dungeon_hint(main.current_dungeon_room(), Progress.items, Progress.gems, Progress.dungeon)]])
 		return
 	var area := ""
 	if main.has_method("current_area"):

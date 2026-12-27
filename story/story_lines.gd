@@ -28,7 +28,7 @@ const OPENING := [
 
 ## The first journal page found in each area. Kit says this before reading it.
 const AREA_FIRST := {
-	&"StoneGrove": [KIT, "One of Maren's journal pages. Five in each place, she always said. They'll lead us to her chest."],
+	&"StoneGrove": [KIT, "One of Maren's journal pages. Five in each place, she always said. Stone Grove's five should wake the Mossgate."],
 	&"GaleCliffs": [KIT, "More of her pages, up here in the wind. Hold on to it."],
 	&"TideLake": [KIT, "This one's damp. Maren never could keep a page dry."],
 	&"EmberCaves": [KIT, "Warm in here. Her last pages should be close."],
@@ -78,6 +78,26 @@ const GEMS := {
 	&"ember": [KIT, "The Ember gem. That's all four. Home, now. Through the shrine door."],
 }
 
+## Rootstone Hollow (Dungeon 1) lines and carvings (game design/dungeon design/DUNGEON_1_ROOTSTONE_HOLLOW.md).
+const RSH_ENTER := [
+	[KIT, "Smells like old roots and older secrets. Don't touch anything. Fine, touch that door. See? Stuck."],
+]
+const RSH_SWORD := [
+	[KIT, "Well, don't just hold it. Those bushes won't cut themselves."],
+]
+const RSH_WARDEN_BEATEN := [
+	[KIT, "It was only doing its job. Same as you, really."],
+]
+const RSH_WARP := [
+	[KIT, "Home's that way. Well, every way, if you step in the glowing bit."],
+]
+const RSH_SWORD_CARVING := [
+	[PAGE, "For the one who sweeps the roots."],
+]
+const RSH_TURNING_CARVING := [
+	[PAGE, "Turn every face to the heart of the roots."],
+]
+
 ## Corvin, inside the inner shrine, once the hero walks in without all four gems.
 const CORVIN_WAITING := [
 	[CORVIN, "You again. Her little sweeper."],
@@ -114,7 +134,11 @@ static func hint(items: Array, gems: Array, area: String, pages_left: int) -> St
 	if area != "" and area != "Shrine" and pages_left > 0:
 		return "%d of Maren's pages left around here. Keep looking." % pages_left
 	if not &"sword" in items:
+		if area == "StoneGrove" and pages_left == 0:
+			return "The Mossgate at the back of Stone Grove is open now. Step inside."
 		return "Stone Grove is west of the glade. Find Maren's five pages there."
+	if not &"stone" in gems and area == "StoneGrove":
+		return "The Stone gem is still down inside Rootstone Hollow. Head back through the Mossgate."
 	if not &"boots" in items:
 		return "That sword will cut the shrubs on the north path. Gale Cliffs is up there."
 	if not &"flippers" in items:
@@ -122,3 +146,39 @@ static func hint(items: Array, gems: Array, area: String, pages_left: int) -> St
 	if not &"bombs" in items:
 		return "The Ember Caves are south, behind the deep water. You can swim now. Go on."
 	return "You still need %d more gems. Check the places you've been for chests you haven't opened." % (4 - gems.size())
+
+
+## What Kit says when you tap it inside Rootstone Hollow.
+static func dungeon_hint(room_id: String, items: Array, gems: Array, dungeon_flags: Array = []) -> String:
+	match room_id:
+		"1":
+			if &"stone" in gems:
+				return "We've got the Stone gem. Head south to leave, or use the warp pad up north."
+			if &"rsh_room7_solved" in dungeon_flags:
+				return "The root door is glowing open. Whatever is keeping the Stone gem is just north."
+			return "The root door won't budge yet. East is the only way forward."
+		"2":
+			return "That floor plate only holds the door while something weighs it down. Try pushing the mossy stone."
+		"3":
+			return "No sword yet, so don't fight him. Watch his loop — the door opens whenever he steps on that plate."
+		"4":
+			if not &"sword" in items:
+				return "A sword in a ring of stones. Walk up and take it."
+			return "Well, don't just hold it. Cut through those shrubs in the south-west."
+		"R":
+			return "Check the shrubs carefully. One of those floor tiles has a stone border under the leaves."
+		"5":
+			return "Each sword hit on a crystal swaps the moss and root pillars. Try reaching the east ledge while moss is up."
+		"6":
+			return "One guard at a time. Use the center pillar for cover and strike with the sword."
+		"7":
+			return "Read Maren's carving on the north wall. Hit each standing stone with your sword to turn its face east."
+		"8":
+			if &"rsh_warden_beaten" in dungeon_flags:
+				return "The roots pulled back from the north door. Go claim the Stone gem."
+			return "Its stone front bounces the sword right off. Bait a charge into a standing stone and strike the glowing knot on its back!"
+		"9":
+			if &"stone" in gems:
+				return "Step into the glowing warp ring to go straight back to the Life Tree glade."
+			return "There it is — the Stone gem on its root stand. Go take it."
+	return "Keep moving. The Stone gem is somewhere in these roots."

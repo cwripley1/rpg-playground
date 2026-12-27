@@ -36,20 +36,23 @@ carry the gems home without wanting to keep them.
 
 ## The areas, in play order
 
-Each area hides five old books. Once all five are found, two treasure chests appear
-there: one holds the area's gem, the other an item. The item opens the way to the next area.
+Each area hides five old books. In Stone Grove the five pages wake the Mossgate, opening
+**Rootstone Hollow** beneath the grove where the sword and Stone gem wait. In Gale Cliffs,
+Tide Lake and Ember Caves, finding all five brings out two treasure chests: one holds the
+area's gem, the other an item that opens the next area.
 
-| # | Area | Element | Blocked by | Chest item | What the item does |
+| # | Area | Element | Blocked by | Reward item | What the item does |
 |---|---|---|---|---|---|
-| 1 | **Stone Grove** | Earth | Nothing, open from the start | Sword | Cuts shrubs |
+| 1 | **Stone Grove** (Rootstone Hollow) | Earth | Nothing, open from the start | Sword | Cuts shrubs |
 | 2 | **Gale Cliffs** | Wind | Shrubs | Jump boots | Jumps over holes |
 | 3 | **Tide Lake** | Water | Holes | Flippers | Swims through deep water |
 | 4 | **Ember Caves** | Fire | Deep water at the entrance | Bombs | Break cracked rock |
 
 ### 1. Stone Grove (earth)
 A quiet wood of mossy standing stones, close to the shrine. It's the first place
-the hero can reach. The chest waits in a clearing ringed by stones, and holds the
-**sword** and the **Stone gem**.
+the hero can reach. Its five journal pages wake the **Mossgate** at the back of
+the clearing, opening **Rootstone Hollow** — an old root-and-stone vault holding
+the **sword**, the Warden guardian, and the **Stone gem**.
 
 ### 2. Gale Cliffs (wind)
 High, windy ledges reached by a path that shrubs have grown over. The sword

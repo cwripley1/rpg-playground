@@ -48,7 +48,7 @@ func _initialize() -> void:
 	for guard in main.get_node("Enemies").get_children():
 		guard.process_mode = Node.PROCESS_MODE_DISABLED
 	var hud = main.get_node("HUD")
-	main.get_node("Player").position = main.get_node("Chests/StoneGroveItem").position + Vector2(0, 24)
+	main.get_node("Player").position = main.get_node("Mossgate").position + Vector2(0, 24)
 	for i in 40: await process_frame
 	await shot("game_full")
 	hud.open_settings()

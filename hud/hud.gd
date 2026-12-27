@@ -185,8 +185,8 @@ func _fit_top_bar() -> void:
 
 
 func _process(_delta: float) -> void:
-	# The green A action button lights up when there's a chest next to the hero to open.
-	var can_open: bool = is_instance_valid(player) and player.chest_in_reach() != null
+	# The green A action button lights up when there's a chest or dungeon interactable in reach.
+	var can_open: bool = is_instance_valid(player) and player.interactable_in_reach() != null
 	var open_icon: Sprite2D = $ActionButtons/Open/Icon
 	open_icon.modulate.a = 1.0 if can_open else 0.3
 	var open_btn: Node2D = $ActionButtons/Open

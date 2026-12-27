@@ -28,7 +28,7 @@ const RING := 8
 const CHUNK := 12
 const CAMERA_OFFSET := Vector3(0.0, 6.7, 6.1)
 
-const ON_FLOOR := "PASGTEQRUVkxy12345678p"
+const ON_FLOOR := "PASGTEQRUVkxy12345678pM"
 const HOLES := "26p"
 const GEM_IDS := [&"stone", &"gale", &"tide", &"ember"]
 const GEM_COLORS := [

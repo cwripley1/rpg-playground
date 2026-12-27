@@ -42,7 +42,7 @@ func run() -> void:
 	var books: int = main.get_node("Books").find_children("Sprite", "Sprite2D", true, false).size()
 	check(view.mirror.twins.size() >= books, "books, chests, guards and blockers get pictures too (%d)" % view.mirror.twins.size())
 	# Chests are 3D models that show up with the chest and open with it.
-	var chest: Node2D = main.get_node("Chests/StoneGroveItem")
+	var chest: Node2D = main.get_node("Chests/GaleCliffsItem")
 	var model: Dictionary = view.get_node("Things").chests.get(chest, {})
 	check(not model.is_empty() and not model.root.visible, "a hidden chest has a hidden 3D model")
 	chest.appear()
@@ -52,6 +52,7 @@ func run() -> void:
 	for i in 30: await process_frame
 	check(model.lid.rotation.x < -1.0, "its lid swings open when the chest opens")
 	check(not view.mirror.twins.has(chest.get_node("Sprite")) and view.mirror.twins.has(chest.reward), "the flat chest picture is left out, but the item rising out of it shows")
+	check(main.has_node("Mossgate"), "Stone Grove has the Mossgate entrance")
 	# Shrubs and cracked rocks are 3D models that go when cleared; bombs are 3D bombs.
 	var things = view.get_node("Things")
 	var shrub: Node2D = main.get_node("Blockers/Shrub")

@@ -16,7 +16,7 @@ func _initialize() -> void:
 	for guard in main.get_node("Enemies").get_children():
 		guard.process_mode = Node.PROCESS_MODE_DISABLED
 	var player: Node2D = main.get_node("Player")
-	var chest: Node2D = main.get_node("Chests/StoneGroveItem")
+	var chest: Node2D = main.get_node("Chests/GaleCliffsItem")
 	var books: Array = main.get_node("Books/StoneGrove").get_children()
 	# The books of Stone Grove, floating, with the hero beside one.
 	player.position = books[0].position + Vector2(-20, 6)
