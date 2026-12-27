@@ -148,8 +148,8 @@ func story_in_coop() -> void:
 func host_shared_world() -> void:
 	var guard: Node2D = current_scene.get_node("Enemies/Enemy1")
 	var before := guard.position
-	await seconds(0.5)
-	check(guard.position != before, "the host's guards walk their patrols")
+	check(await until(func(): return guard.position.distance_to(before) > 2.0, 1.0),
+			"the host's guards walk their patrols")
 	# The joiner picks up Book1; the host decides, and it's gone here too.
 	check(await until(func(): return not current_scene.has_node("Books/StoneGrove/Book1"), 15.0),
 			"a book the joiner picked up is gone on the host's screen")
