@@ -43,6 +43,7 @@ var swing_hit_guards := {}      # guard/target instance id -> true (hit at most 
 var fall_time := -1.0           # seconds into a fall down a hole, or -1
 var fall_into := Vector2.ZERO   # the middle of the hole we're falling into
 var held := false               # true while a story box is open in co-op: the hero waits
+var move_input := Vector2.ZERO  # intended movement direction before wall collision zeroes velocity
 ## The last place we stood clear of every hole. A fall starts again from here, at the
 ## edge of the hole on the side we walked in from.
 var safe_place := Vector2.ZERO
@@ -90,6 +91,7 @@ func heal_full() -> void:
 
 func _physics_process(delta: float) -> void:
 	if is_falling():
+		move_input = Vector2.ZERO
 		update_fall(delta)
 		return
 	# The keyboard and the on-screen stick both press these same four actions.
@@ -98,6 +100,7 @@ func _physics_process(delta: float) -> void:
 		direction = Vector2.ZERO    # Kit is talking (story/dialogue.gd); the friend plays on
 	if is_swinging():
 		direction = Vector2.ZERO    # stand still while the sword swings
+	move_input = direction
 	velocity = direction * speed
 	# Deep water stops us until we have the flippers. Holes don't stop us: we fall in.
 	set_collision_mask_value(4, not has_item(&"flippers"))

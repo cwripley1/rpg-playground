@@ -95,8 +95,14 @@ func _physics_process(delta: float) -> void:
 	velocity = position.direction_to(target) * speed
 	if position.distance_to(target) < speed * delta:
 		velocity = (target - position) / delta
-	move_and_slide()            # stops against the hero, instead of walking through
-	if position.distance_to(target) < 0.5:
+	move_and_slide()            # stops against walls, bushes, and the hero
+	var hit_wall := false
+	for i in get_slide_collision_count():
+		var col := get_slide_collision(i).get_collider()
+		if col is Node and not col.is_in_group(&"heroes"):
+			hit_wall = true
+			break
+	if position.distance_to(target) < 0.5 or (hit_wall and patrol_loop.is_empty()):
 		if not patrol_loop.is_empty():
 			if loop_index == loop_pause_at:
 				loop_wait = loop_pause_time

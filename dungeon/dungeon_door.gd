@@ -54,6 +54,20 @@ func _ready() -> void:
 	seal_body.add_child(seal_shape)
 	add_child(seal_body)
 
+	# Outer backstop behind the doorway trigger so a hero can never walk past the room edge during grace
+	var backstop := StaticBody2D.new()
+	backstop.name = "Backstop"
+	backstop.collision_layer = 1
+	backstop.collision_mask = 0
+	var bshape := CollisionShape2D.new()
+	var brect := RectangleShape2D.new()
+	brect.size = Vector2(24, 6) if horiz else Vector2(6, 24)
+	bshape.shape = brect
+	var out_dir := Vector2.UP if side == &"north" else (Vector2.DOWN if side == &"south" else (Vector2.LEFT if side == &"west" else Vector2.RIGHT))
+	bshape.position = out_dir * 9.0
+	backstop.add_child(bshape)
+	add_child(backstop)
+
 	trigger_area = Area2D.new()
 	trigger_area.name = "Trigger"
 	trigger_area.collision_layer = 0
@@ -72,7 +86,12 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if _grace > 0.0:
-		_grace -= delta
+		_grace = maxf(0.0, _grace - delta)
+	if _grace <= 0.0 and is_open and not _triggered and is_instance_valid(trigger_area) and trigger_area.monitoring:
+		for body in trigger_area.get_overlapping_bodies():
+			_on_trigger_body_entered(body)
+			if _triggered:
+				break
 
 
 func set_open(open: bool, play_sfx := false) -> void:

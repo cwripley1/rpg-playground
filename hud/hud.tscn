@@ -86,14 +86,18 @@ vertical_alignment = 1
 visible = false
 anchors_preset = 10
 anchor_right = 1.0
+offset_left = 28.0
 offset_top = 26.0
-offset_bottom = 44.0
+offset_right = -28.0
+offset_bottom = 68.0
 grow_horizontal = 2
 theme = SubResource("theme")
 theme_override_colors/font_outline_color = Color(0.08, 0.11, 0.11, 1)
-theme_override_constants/outline_size = 4
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
 horizontal_alignment = 1
-vertical_alignment = 1
+vertical_alignment = 0
+autowrap_mode = 3
 
 [node name="Joystick" type="VirtualJoystick" parent="."]
 anchors_preset = 2
@@ -245,6 +249,7 @@ theme_override_constants/separation = 12
 [node name="Label" type="Label" parent="Message/Box"]
 layout_mode = 2
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="PlayAgain" type="Button" parent="Message/Box"]
 custom_minimum_size = Vector2(100, 32)

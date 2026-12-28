@@ -472,11 +472,11 @@ func _build_room_r(from_side: StringName) -> void:
 	]:
 		_add_shrub(cell.x, cell.y, "RshTunnelShrub_%d_%d" % [cell.x, cell.y])
 
-	# First sword fight guard in the tunnel
+	# First sword fight guard in the tunnel (patrols clear of the (10, 5) shrub)
 	var guard: CharacterBody2D = ENEMY_SCENE.instantiate()
 	guard.name = "TunnelGuard"
 	guard.position = cell_center(13, 5)
-	guard.patrol = Vector2(-48, 0)
+	guard.patrol = Vector2(-32, 0)
 	guard.speed = 36.0
 	room_root.add_child(guard)
 
@@ -513,7 +513,7 @@ func _build_room_5(from_side: StringName) -> void:
 	add_pillar.call(13, 2, 0)
 
 	var crystals: Array[RootCrystal] = []
-	for spec in [["Crystal1", Vector2i(7, 7)], ["Crystal2", Vector2i(15, 3)]]:
+	for spec in [["Crystal1", Vector2i(7, 8)], ["Crystal2", Vector2i(15, 3)]]:
 		var c := RootCrystal.new()
 		c.name = spec[0]
 		c.position = cell_center(spec[1].x, spec[1].y)

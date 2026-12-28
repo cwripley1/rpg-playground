@@ -54,17 +54,18 @@ func _detect_push_direction() -> Vector2:
 			continue
 		if hero.get("held") or (hero.has_method("is_swinging") and hero.is_swinging()):
 			continue
-		var vel: Vector2 = hero.velocity if "velocity" in hero else Vector2.ZERO
-		if vel.length() < 10.0:
+		# Read intended movement direction (before move_and_slide zeroes velocity into solid walls).
+		var input_dir: Vector2 = hero.move_input if "move_input" in hero else Vector2.ZERO
+		if input_dir.length() < 0.25:
 			continue
 		var gap: Vector2 = position - hero.position
 		if absf(gap.x) > absf(gap.y):
 			var dx := signf(gap.x)
-			if absf(gap.x) <= 15.5 and absf(gap.y) <= 8.5 and signf(vel.x) == dx and absf(vel.x) > absf(vel.y) * 0.5:
+			if absf(gap.x) <= 15.0 and absf(gap.y) <= 9.0 and signf(input_dir.x) == dx and absf(input_dir.x) > absf(input_dir.y) * 0.5:
 				return Vector2(dx, 0)
 		else:
 			var dy := signf(gap.y)
-			if absf(gap.y) <= 15.5 and absf(gap.x) <= 8.5 and signf(vel.y) == dy and absf(vel.y) > absf(vel.x) * 0.5:
+			if absf(gap.y) <= 15.0 and absf(gap.x) <= 9.0 and signf(input_dir.y) == dy and absf(input_dir.y) > absf(input_dir.x) * 0.5:
 				return Vector2(0, dy)
 	return Vector2.ZERO
 

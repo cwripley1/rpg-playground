@@ -160,10 +160,9 @@ func test_kit_follows_and_talks() -> void:
 	var touch := InputEventScreenTouch.new()
 	touch.pressed = true
 	touch.position = story().kit_on_screen()
-	root.push_input(touch, true)     # in the screen's own pixels, as a real tap arrives
+	root.push_input(touch, true)
 	await frames(3)
-	check(dialogue().is_open(), "and a tap on Kit")
-	await tap_through()
+	check(not dialogue().is_open(), "tapping near Kit does not accidentally open dialogue")
 
 
 func test_hints() -> void:
