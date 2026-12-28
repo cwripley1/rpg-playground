@@ -11,7 +11,11 @@ Produces:
   - clang.wav         metallic stone deflection when sword hits the Warden's armor
   - warden_stomp.wav  heavy subterranean stomp shockwave
   - warp_chime.wav    warm ethereal ascending chord for the Rootstone warp pad
+  - door_reveal.wav   bouncy, cheerful tune for a far-off door opening (Room 1's root door)
+
+Each sound can be made on its own, e.g. python3 tools/make_dungeon_sounds.py door_reveal
 """
+import sys
 import math
 import random
 import struct
@@ -184,11 +188,63 @@ def make_warp_chime():
     save_wav("warp_chime.wav", out, peak=0.86)
 
 
+def make_door_reveal():
+    # An original, bouncy major-key tune: a skipping run up, a little turn, and a held top
+    # note with a sparkle. Plucked bell notes over a soft low root, about 1.7 seconds.
+    # (freq Hz, start s, length s, loudness)
+    C5, D5, E5, G5, A5, C6, D6, E6, G6 = 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5, 1567.98
+    tune = [
+        (C5, 0.00, 0.12, 0.8), (E5, 0.10, 0.12, 0.8), (G5, 0.20, 0.12, 0.85),
+        (E5, 0.30, 0.10, 0.7), (A5, 0.40, 0.12, 0.85), (C6, 0.50, 0.16, 0.9),
+        (D6, 0.68, 0.10, 0.8), (C6, 0.78, 0.10, 0.75), (E6, 0.88, 0.80, 1.0),
+        (G6, 0.88, 0.80, 0.45),
+    ]
+    bass = [(130.81, 0.00, 0.45, 0.5), (174.61, 0.40, 0.45, 0.5), (196.0, 0.86, 0.85, 0.55)]
+    total = int(1.75 * RATE)
+    out = [0.0] * total
+
+    def pluck(freq, start, length, loud, bright):
+        s0 = int(start * RATE)
+        ring = int(min(length + 0.35, total / RATE - start) * RATE)
+        for i in range(ring):
+            t = i / RATE
+            env = min(1.0, t / 0.006) * math.exp(-t * (3.2 if length > 0.5 else 7.5))
+            val = (
+                math.sin(2.0 * math.pi * freq * t)
+                + bright * 0.35 * math.sin(4.0 * math.pi * freq * t) * math.exp(-t * 9.0)
+                + bright * 0.15 * math.sin(6.0 * math.pi * freq * t) * math.exp(-t * 16.0)
+            )
+            if s0 + i < total:
+                out[s0 + i] += val * env * loud
+
+    for f, st, ln, ld in tune:
+        pluck(f, st, ln, ld, 1.0)
+    for f, st, ln, ld in bass:
+        pluck(f, st, ln, ld * 0.6, 0.2)
+    # A sparkle of quick high notes over the last held note.
+    rng = random.Random(707)
+    for k in range(7):
+        pluck(rng.choice([C6 * 2, E6 * 2, G6 * 2]), 0.95 + k * 0.07, 0.05, 0.18, 0.0)
+    # Gentle fade at the very end so it never clicks.
+    for i in range(total):
+        u = i / total
+        if u > 0.9:
+            out[i] *= (1.0 - u) / 0.1
+    save_wav("door_reveal.wav", out, peak=0.80)
+
+
+ALL = {
+    "stone_grind": make_stone_grind,
+    "puzzle_chime": make_puzzle_chime,
+    "pillar_thud": make_pillar_thud,
+    "crystal_ping": make_crystal_ping,
+    "clang": make_clang,
+    "warden_stomp": make_warden_stomp,
+    "warp_chime": make_warp_chime,
+    "door_reveal": make_door_reveal,
+}
+
+
 if __name__ == "__main__":
-    make_stone_grind()
-    make_puzzle_chime()
-    make_pillar_thud()
-    make_crystal_ping()
-    make_clang()
-    make_warden_stomp()
-    make_warp_chime()
+    for name in (sys.argv[1:] or ALL):
+        ALL[name]()

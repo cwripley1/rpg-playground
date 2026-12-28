@@ -367,6 +367,14 @@ func _add_door_3d(door: DungeonDoor) -> void:
 		door_light.omni_range = 3.8
 		door_light.position.y = 0.8
 		r.add_child(door_light)
+	elif door.kind == DungeonDoor.Kind.BARS:
+		# Dark until the bars open slowly, then a warm flash shows where they sink away.
+		door_light = OmniLight3D.new()
+		door_light.light_color = Color(0.70, 1.0, 0.55)
+		door_light.light_energy = 0.0
+		door_light.omni_range = 4.5
+		door_light.position.y = 0.9
+		r.add_child(door_light)
 
 	# Blocking barrier (hidden when door is open)
 	var barrier := Node3D.new()
@@ -397,9 +405,9 @@ func _add_door_3d(door: DungeonDoor) -> void:
 			crest.rotation.z = PI * 0.25
 			barrier.add_child(crest)
 
-	barrier.visible = not door.is_open
+	barrier.visible = door.open_t < 1.0
 	_dynamic_entries.append({
-		kind = &"door", node = door, root = r, slab = barrier,
+		kind = &"door", node = door, root = r, slab = barrier, height = bh,
 		thresh_mat = thresh_mat, light = door_light,
 	})
 
@@ -787,14 +795,15 @@ func _add_simple_chest_3d(chest: Node2D) -> void:
 func _add_room_decor_3d() -> void:
 	if level.current_room_id == "1":
 		# Stone-gem floor inlay in front of Room 1's north root door
-		var lit: bool = Progress.has_dungeon(&"rsh_room7_solved")
 		var inlay := MeshInstance3D.new()
 		inlay.mesh = box(Vector3(0.62, 0.04, 0.62))
-		inlay.material_override = _mat(Color(0.98, 0.78, 0.30) if lit else Color(0.46, 0.46, 0.38),
-				0.2, 0.4, 1.8 if lit else 0.1)
+		var inlay_mat := _mat(Color(0.46, 0.46, 0.38), 0.2, 0.4, 0.1)
+		inlay.material_override = inlay_mat
 		inlay.position = to_3d(level.cell_center(9, 2)) + Vector3(0.0, 0.025, 0.0)
 		inlay.rotation.y = PI * 0.25
 		room_3d.add_child(inlay)
+		# It lights up with the root door, also in the middle of the door's cutscene.
+		_dynamic_entries.append({kind = &"inlay", node = level, root = inlay, mat = inlay_mat})
 	elif level.current_room_id == "7":
 		# 3D moss/energy floor conduits linking each TurningStone to the east bars
 		var bars_pt := to_3d(level.cell_center(17, 5))
@@ -847,13 +856,26 @@ func _process(delta: float) -> void:
 				var fl := clampf((spr.modulate.r - 1.0) / 3.0, 0.0, 1.0) if spr else 0.0
 				entry.mat.emission_energy_multiplier = fl * 2.4
 			&"door":
-				entry.slab.visible = not n.is_open
+				# While a door opens slowly its bars or roots sink into the floor.
+				entry.slab.visible = n.open_t < 1.0
+				entry.slab.position.y = -n.open_t * (entry.height + 0.04)
+				if n.kind == DungeonDoor.Kind.BARS and is_instance_valid(entry.light):
+					var flash := sin(n.open_t * PI) if n.open_t < 1.0 else 0.0
+					entry.light.light_energy = flash * 4.0
+					entry.thresh_mat.emission = Color(0.55, 0.98, 0.45)
+					entry.thresh_mat.emission_energy_multiplier = 0.12 + flash * 2.5
 				if n.kind == DungeonDoor.Kind.ROOT_DOOR:
 					entry.thresh_mat.albedo_color = Color(0.95, 0.78, 0.30) if n.glowing else Color(0.22, 0.28, 0.22)
 					entry.thresh_mat.emission = entry.thresh_mat.albedo_color
 					entry.thresh_mat.emission_energy_multiplier = 1.6 if n.glowing else 0.1
 					if is_instance_valid(entry.light):
 						entry.light.light_energy = 1.6 if n.glowing else 0.0
+			&"inlay":
+				var lit: bool = n.root_symbol_lit()
+				var icol := Color(0.98, 0.78, 0.30) if lit else Color(0.46, 0.46, 0.38)
+				entry.mat.albedo_color = icol
+				entry.mat.emission = icol
+				entry.mat.emission_energy_multiplier = 1.8 if lit else 0.1
 			&"plate":
 				entry.pad.position.y = 0.04 if n.pressed else 0.09
 				entry.mat.emission_energy_multiplier = 1.2 if n.pressed else 0.0
@@ -917,6 +939,11 @@ const FIT_MARGIN_SIDE := 0.02
 var _fit_key := ""
 var _fit_target := Vector3.ZERO
 var _fit_distance := 0.0
+## A cutscene can move the camera off the room fit: focus_amount 0 shows the whole room,
+## 1 sits close in on focus_point (a 2D level position), and values between glide.
+const FOCUS_DISTANCE := 10.5
+var focus_point := Vector2.ZERO
+var focus_amount := 0.0
 
 
 func room_fit_points() -> Array[Vector3]:
@@ -974,6 +1001,24 @@ func _update_camera(delta: float) -> void:
 	if camera == null:
 		return
 	fit_room_camera()
-	var want := _fit_target + CAMERA_OFFSET.normalized() * _fit_distance
+	var want := _camera_want()
 	camera.position = camera.position.lerp(want, clampf(delta * 6.0, 0.0, 1.0))
+	camera.look_at(camera.position - CAMERA_OFFSET, Vector3.UP)
+
+
+func _camera_want() -> Vector3:
+	var dir := CAMERA_OFFSET.normalized()
+	var room_want := _fit_target + dir * _fit_distance
+	if focus_amount <= 0.0:
+		return room_want
+	var close_want := to_3d(focus_point) + dir * FOCUS_DISTANCE
+	return room_want.lerp(close_want, clampf(focus_amount, 0.0, 1.0))
+
+
+## Jumps the camera to where it wants to be, for a cut (behind a fade) instead of a glide.
+func snap_camera() -> void:
+	if camera == null:
+		return
+	fit_room_camera()
+	camera.position = _camera_want()
 	camera.look_at(camera.position - CAMERA_OFFSET, Vector3.UP)

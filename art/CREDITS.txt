@@ -91,6 +91,7 @@ sfx/
 ----
 grunt.wav and swish.wav were made for this game from scratch by tools/make_sounds.py.
 growl.wav, hit.wav and fall.wav were made for this game from scratch by tools/make_combat_art.py.
+door_reveal.wav and the other dungeon sounds were made for this game from scratch by tools/make_dungeon_sounds.py.
 No credit needed.
 
 

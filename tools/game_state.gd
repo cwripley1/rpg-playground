@@ -29,6 +29,7 @@ static func snapshot(tree: SceneTree, options := {}) -> Dictionary:
 		out["mode"] = "dungeon"
 		out["area"] = scene.current_area() if scene.has_method("current_area") else ""
 		out["dungeon_room"] = room_id
+		out["cutscene"] = bool(scene.get("cutscene_playing"))   # the hero waits while one plays
 		var info_dict = scene.get("ROOM_INFO")
 		if info_dict is Dictionary and info_dict.has(room_id):
 			out["room_name"] = String(info_dict[room_id].get("name", ""))

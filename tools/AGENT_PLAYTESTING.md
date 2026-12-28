@@ -4,7 +4,7 @@ Because 3D rendering (`view3d_v2/`, `dungeon/dungeon_view_3d.gd`) is a read-only
 
 ## Components
 
-- [`tools/game_state.gd`](game_state.gd) — Pure read-only observer (`GameState.snapshot(tree, options)`) returning a JSON-serializable snapshot of the active screen, player pose/health/items/interactable, HUD notes & dialogue, `Progress` flags, live entities (doors, push stones, plates, crystals, pillars, turning stones, guards, Warden boss, books, chests, blockers), and a compact ASCII walkability grid.
+- [`tools/game_state.gd`](game_state.gd) — Pure read-only observer (`GameState.snapshot(tree, options)`) returning a JSON-serializable snapshot of the active screen (with `cutscene: true` while a dungeon cutscene holds the hero), player pose/health/items/interactable, HUD notes & dialogue, `Progress` flags, live entities (doors, push stones, plates, crystals, pillars, turning stones, guards, Warden boss, books, chests, blockers), and a compact ASCII walkability grid.
 - [`tools/agent_driver.gd`](agent_driver.gd) — Strict **input-only** CLI driver reading newline-delimited JSON commands (from `--commands <file.jsonl>` or stdin) and emitting one JSON response per command (to stdout and optionally `--output <file.jsonl>`). It never teleports the player or calls internal puzzle/combat hooks.
 
 ## Running

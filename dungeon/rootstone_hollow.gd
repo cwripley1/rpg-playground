@@ -43,6 +43,18 @@ var _room7_moss_lines: Node2D = null
 var _room_doors := {}           # side StringName -> DungeonDoor
 var _transitioning := false
 
+## Room 7's cutscene: when the Turning Stones open the bars, the camera pans to them, then
+## on east into Room 1 to show its root door opening, then back to the hero.
+signal cutscene_finished
+const REVEAL_STORY := &"rsh_root_door_reveal"   # story flag: the root door's opening was shown
+var cutscene_playing := false
+var _peeking := false           # Room 1 is built only to be looked at, with the hero away
+var _root_symbol_unlit := false # the root door's mark stays dark until the cutscene lights it
+var _cam_point := Vector2.ZERO  # where the cutscene camera looks (2D level position)
+var _cam_amount := 0.0          # 0 = the normal view, 1 = close in on _cam_point
+var _cutscene_cam: Camera2D
+var _fade: ColorRect
+
 @onready var player: CharacterBody2D = $Player
 @onready var hud: CanvasLayer = $HUD
 @onready var music: AudioStreamPlayer = $Music
@@ -101,9 +113,20 @@ func cell_center(cx: int, cy: int) -> Vector2:
 
 func load_room(room_id: String, from_side: StringName = &"south") -> void:
 	_transitioning = false
-	current_room_id = room_id
 	Progress.mark_dungeon_room(StringName(room_id))
+	_build_room(room_id, from_side)
+	_place_hero_at_entry(from_side)
 
+	var info: Dictionary = ROOM_INFO.get(room_id, {})
+	if info.has("name"):
+		hud.show_note("Rootstone Hollow — %s" % info.name)
+	if room_id == "1" and _root_door_reveal_owed():
+		_play_root_door_reveal_here.call_deferred()
+
+
+## Takes down the room on screen and builds room_id in its place. The hero stays put.
+func _build_room(room_id: String, from_side: StringName = &"south") -> void:
+	current_room_id = room_id
 	# Clear previous room contents immediately so new room's node paths stay clean.
 	for child in room_root.get_children():
 		room_root.remove_child(child)
@@ -133,15 +156,10 @@ func load_room(room_id: String, from_side: StringName = &"south") -> void:
 		"9": _build_room_9()
 
 	_build_room_perimeter_and_floor()
-	_place_hero_at_entry(from_side)
 
 	var view := get_node_or_null("View3D")
 	if view and view.has_method("rebuild_room"):
 		view.rebuild_room()
-
-	var info: Dictionary = ROOM_INFO.get(room_id, {})
-	if info.has("name"):
-		hud.show_note("Rootstone Hollow — %s" % info.name)
 
 
 func _place_hero_at_entry(from_side: StringName) -> void:
@@ -298,7 +316,7 @@ func _draw_room_art(canvas: Node2D) -> void:
 	# Room 1 Stone-gem floor symbol inlay in front of the root door (K2)
 	if current_room_id == "1":
 		var sym_pos := cell_center(9, 2)
-		var lit := Progress.has_dungeon(&"rsh_room7_solved")
+		var lit := root_symbol_lit()
 		canvas.draw_circle(sym_pos, 10.0, Color(0.20, 0.24, 0.19))
 		canvas.draw_colored_polygon(PackedVector2Array([
 			sym_pos + Vector2(0, -6), sym_pos + Vector2(5, 0),
@@ -315,13 +333,16 @@ func _build_room_1() -> void:
 	_add_door(&"east", Vector2i(18, 5), DungeonDoor.Kind.OPEN, "2", &"west", true)
 	_add_door(&"west", Vector2i(0, 5), DungeonDoor.Kind.BARS, "7", &"east", solved7,
 		"Iron bars seal the west passage. They open from the far side.")
-	var root_door := _add_door(&"north", Vector2i(9, 0), DungeonDoor.Kind.ROOT_DOOR, "8", &"south", solved7,
+	# The root door shows as shut until its cutscene has played, so the player sees it open.
+	var shown_open := solved7 and not _root_door_reveal_owed()
+	var root_door := _add_door(&"north", Vector2i(9, 0), DungeonDoor.Kind.ROOT_DOOR, "8", &"south", shown_open,
 		"Sealed by roots. The Stone gem's mark sits dark above it.")
-	root_door.set_glowing(solved7)
+	root_door.set_glowing(shown_open)
+	_root_symbol_unlit = solved7 and not shown_open
 	# Flanking decorative mossy standing stones near the root door
 	_add_standing_stone(5, 2, "EntryStoneL")
 	_add_standing_stone(13, 2, "EntryStoneR")
-	if not Progress.has_seen_story(&"rsh_enter"):
+	if not _peeking and not Progress.has_seen_story(&"rsh_enter"):
 		Progress.mark_story(&"rsh_enter")
 		_say_soon(StoryLines.RSH_ENTER, 0.25)
 
@@ -684,8 +705,7 @@ func _check_room7_solved(east_bars: DungeonDoor) -> void:
 			return
 	Progress.set_dungeon(&"rsh_room7_solved")
 	DungeonSfx.play(self, &"puzzle_chime", 1.5, 0.0)
-	east_bars.set_open(true, true)
-	hud.show_note("The bars sank, and the root door awakened!")
+	_play_root_door_reveal(east_bars)
 
 
 func _build_room_8() -> void:
@@ -759,6 +779,215 @@ func _build_room_9() -> void:
 			_say_soon(StoryLines.RSH_WARP, 0.15 if Dialogue.instant else 4.5)
 	)
 	room_root.add_child(stand)
+
+
+# --- The root door's cutscene ------------------------------------------------------------
+# Room 7's Turning Stones open Room 1's root door, which is in another room. So when they
+# do, the game shows it: the camera pans to Room 7's bars as they sink, on east through
+# them into the Mossgate, where the root door's mark lights up and the roots sink away
+# with a cheerful tune, then back to the hero. The hero waits while it plays. In co-op each
+# phone plays it, since the stones turn on both. If it never finished (the game closed in
+# the middle, or an old save), it plays in Room 1 itself the next time the hero walks in.
+
+## Is the Stone gem's mark over the root door lit? (Room 1's floor inlay, 2D and 2.5D.)
+func root_symbol_lit() -> bool:
+	return current_room_id == "1" and Progress.has_dungeon(&"rsh_room7_solved") and not _root_symbol_unlit
+
+
+func _root_door_reveal_owed() -> bool:
+	return Progress.has_dungeon(&"rsh_room7_solved") and not Progress.has_seen_story(REVEAL_STORY) \
+		and not Progress.has_dungeon(&"rsh_warden_beaten")
+
+
+func _play_root_door_reveal(east_bars: DungeonDoor) -> void:
+	if cutscene_playing:
+		return
+	_begin_cutscene()
+	await _wait(0.45)                   # the last stone finishes turning and the chime rings
+	# 1. Pan over to the bars, which sink into the floor.
+	await _cam_glide(east_bars.position + Vector2(-TILE * 2, 0), 1.0, 0.8)
+	await _wait(0.3)
+	east_bars.open_slowly(0.9)
+	hud.show_note("The bars sank into the floor!")
+	await _wait(1.1)
+	# 2. Keep panning east through the bars, toward the Mossgate, and cut there.
+	_cam_glide(east_bars.position + Vector2(TILE * 3, 0), 1.0, 0.5)
+	await _fade_to(1.0, 0.5)
+	var back_at := player.position
+	var back_facing: int = player.facing
+	_peeking = true
+	_hide_heroes(true)
+	_build_room("1")
+	var root_door: DungeonDoor = _room_doors.get(&"north")
+	var look_at := root_door.position + Vector2(0, TILE)
+	_cam_set(look_at + Vector2(-TILE * 5, TILE), 1.0)     # come in from the west, like the pan
+	_snap_view()
+	_cam_glide(look_at, 1.0, 0.9)
+	await _fade_to(0.0, 0.45)
+	await _wait(0.5)
+	await _open_root_door(root_door)
+	await _wait(1.2)
+	await _fade_to(1.0, 0.45)
+	# 3. Back to the hero in Room 7, and out to the whole room.
+	_build_room("7")
+	_peeking = false
+	_hide_heroes(false)
+	player.position = back_at
+	player.facing = back_facing
+	player.safe_place = back_at
+	_cam_set(back_at, 1.0)
+	_snap_view()
+	await _fade_to(0.0, 0.4)
+	await _cam_glide(back_at, 0.0, 0.7)
+	_end_cutscene()
+	_say_soon(StoryLines.RSH_ROOT_DOOR_OPEN, 0.1)
+
+
+## The same cutscene without leaving Room 1: pan to the root door, open it, pan back.
+func _play_root_door_reveal_here() -> void:
+	if cutscene_playing or current_room_id != "1" or not _root_door_reveal_owed():
+		return
+	var root_door: DungeonDoor = _room_doors.get(&"north")
+	if root_door == null:
+		return
+	_begin_cutscene()
+	await _wait(0.4)
+	await _cam_glide(root_door.position + Vector2(0, TILE), 1.0, 0.9)
+	await _wait(0.3)
+	await _open_root_door(root_door)
+	await _wait(1.0)
+	await _cam_glide(player.position, 1.0, 0.6)
+	await _cam_glide(player.position, 0.0, 0.5)
+	_end_cutscene()
+
+
+## The mark lights up, the tune plays and the roots sink away.
+func _open_root_door(root_door: DungeonDoor) -> void:
+	_root_symbol_unlit = false
+	var art := room_root.get_node_or_null("RoomArt")
+	if art:
+		art.queue_redraw()
+	_pause_music_for(DungeonSfx.STREAMS[&"door_reveal"].get_length())
+	DungeonSfx.play(self, &"door_reveal", 0.0, 0.0)
+	await _wait(0.35)
+	root_door.set_glowing(true)
+	root_door.open_slowly(1.1)
+	hud.show_note("The root door in the Mossgate opened!")
+	await _wait(1.1)
+
+
+func _begin_cutscene() -> void:
+	cutscene_playing = true
+	player.in_cutscene = true
+	_cam_point = player.position
+	_cam_amount = 0.0
+	if get_node_or_null("View3D") == null:
+		var hero_cam: Camera2D = player.get_node("Camera")
+		_cutscene_cam = Camera2D.new()
+		_cutscene_cam.name = "CutsceneCamera"
+		_cutscene_cam.limit_left = hero_cam.limit_left
+		_cutscene_cam.limit_top = hero_cam.limit_top
+		_cutscene_cam.limit_right = hero_cam.limit_right
+		_cutscene_cam.limit_bottom = hero_cam.limit_bottom
+		_cutscene_cam.zoom = hero_cam.zoom
+		_cutscene_cam.position = hero_cam.get_screen_center_position()
+		add_child(_cutscene_cam)
+		_cutscene_cam.make_current()
+	if _fade == null:
+		var layer := CanvasLayer.new()
+		layer.name = "CutsceneFade"
+		layer.layer = 30
+		add_child(layer)
+		_fade = ColorRect.new()
+		_fade.color = Color(0, 0, 0, 0)
+		_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+		layer.add_child(_fade)
+	_apply_cam()
+
+
+func _end_cutscene() -> void:
+	_cam_amount = 0.0
+	_apply_cam()
+	if is_instance_valid(_cutscene_cam):
+		var hero_cam: Camera2D = player.get_node("Camera")
+		hero_cam.make_current()
+		_cutscene_cam.queue_free()
+	_cutscene_cam = null
+	if _fade:
+		_fade.color.a = 0.0
+	player.in_cutscene = false
+	cutscene_playing = false
+	Progress.mark_story(REVEAL_STORY)
+	cutscene_finished.emit()
+
+
+func _process(_delta: float) -> void:
+	if cutscene_playing:
+		_apply_cam()
+
+
+func _apply_cam() -> void:
+	var view := get_node_or_null("View3D")
+	if view and "focus_amount" in view:
+		view.focus_point = _cam_point
+		view.focus_amount = _cam_amount
+	if is_instance_valid(_cutscene_cam):
+		var hero_cam: Camera2D = player.get_node("Camera")
+		_cutscene_cam.position = player.position.lerp(_cam_point, _cam_amount)
+		_cutscene_cam.zoom = hero_cam.zoom * (1.0 + 0.6 * _cam_amount)
+
+
+func _cam_set(point: Vector2, amount: float) -> void:
+	_cam_point = point
+	_cam_amount = amount
+	_apply_cam()
+
+
+func _cam_glide(point: Vector2, amount: float, secs: float) -> void:
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(self, "_cam_point", point, secs)
+	tw.tween_property(self, "_cam_amount", amount, secs)
+	await tw.finished
+
+
+func _snap_view() -> void:
+	_apply_cam()
+	var view := get_node_or_null("View3D")
+	if view and view.has_method("snap_camera"):
+		view.snap_camera()
+	if is_instance_valid(_cutscene_cam):
+		_cutscene_cam.reset_smoothing()
+
+
+func _fade_to(alpha: float, secs: float) -> void:
+	if _fade == null:
+		return
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", alpha, secs)
+	await tw.finished
+
+
+func _wait(secs: float) -> void:
+	await get_tree().create_timer(secs, false).timeout
+
+
+## Hides both heroes while the camera looks at another room, and keeps this phone's hero
+## out of that room's walls and doors.
+func _hide_heroes(hide: bool) -> void:
+	for h in get_tree().get_nodes_in_group(&"heroes"):
+		if is_ancestor_of(h):
+			h.visible = not hide
+	player.process_mode = Node.PROCESS_MODE_DISABLED if hide else Node.PROCESS_MODE_INHERIT
+
+
+func _pause_music_for(secs: float) -> void:
+	rewards_playing += 1
+	music.stream_paused = true
+	await get_tree().create_timer(secs).timeout
+	rewards_playing -= 1
+	if rewards_playing == 0 and is_instance_valid(music):
+		music.stream_paused = false
 
 
 # --- Helpers -----------------------------------------------------------------------------

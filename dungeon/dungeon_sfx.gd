@@ -5,6 +5,7 @@ extends RefCounted
 const STREAMS := {
 	&"stone_grind": preload("res://art/sfx/stone_grind.wav"),
 	&"puzzle_chime": preload("res://art/sfx/puzzle_chime.wav"),
+	&"door_reveal": preload("res://art/sfx/door_reveal.wav"),
 	&"pillar_thud": preload("res://art/sfx/pillar_thud.wav"),
 	&"crystal_ping": preload("res://art/sfx/crystal_ping.wav"),
 	&"clang": preload("res://art/sfx/clang.wav"),
