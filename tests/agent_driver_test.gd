@@ -115,7 +115,7 @@ func test_agent_driver_jsonl_end_to_end() -> void:
 	], output, true)
 	var raw_log := "\n".join(output)
 	check(code == 0 and not ("SCRIPT ERROR" in raw_log),
-			"agent_driver.gd exits 0 with no SCRIPT ERROR")
+			"agent_driver.gd exits 0 cleanly without script errors")
 
 	var lines := FileAccess.get_file_as_string(out_path).strip_edges().split("\n", false)
 	check(lines.size() == cmds.size(), "agent_driver.gd writes one JSON response per command (%d/%d)" % [lines.size(), cmds.size()])
