@@ -24,7 +24,12 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if _entry_grace > 0.0:
-		_entry_grace -= delta
+		_entry_grace = maxf(0.0, _entry_grace - delta)
+	if _entry_grace <= 0.0 and is_open and not _entering:
+		for body in get_overlapping_bodies():
+			_on_body_entered(body)
+			if _entering:
+				break
 
 
 func set_open(open: bool, play_sfx := true) -> void:

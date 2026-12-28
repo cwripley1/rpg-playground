@@ -239,7 +239,7 @@ func show_note(text: String) -> void:
 	if _note_tween:
 		_note_tween.kill()
 	_note_tween = create_tween()
-	_note_tween.tween_interval(2.5)
+	_note_tween.tween_interval(3.4 if text.length() > 36 else 2.5)
 	_note_tween.tween_property($Note, "modulate:a", 0.0, 0.5)
 	_note_tween.tween_callback($Note.hide)
 

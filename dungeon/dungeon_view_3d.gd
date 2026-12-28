@@ -133,6 +133,30 @@ func faceted(mesh: Mesh) -> ArrayMesh:
 	return st.commit()
 
 
+func sparkle_particles(color: Color, amount: int) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = amount
+	p.lifetime = 2.5
+	var dot := SphereMesh.new()
+	dot.radius = 0.028
+	dot.height = 0.056
+	dot.radial_segments = 4
+	dot.rings = 2
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color * 2.4
+	dot.material = mat
+	p.mesh = dot
+	p.scale_amount_min = 0.55
+	p.scale_amount_max = 1.4
+	var fade := Curve.new()
+	fade.add_point(Vector2(0, 0))
+	fade.add_point(Vector2(0.22, 1))
+	fade.add_point(Vector2(1, 0))
+	p.scale_amount_curve = fade
+	return p
+
+
 func _build_light() -> void:
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
@@ -183,16 +207,20 @@ func rebuild_room() -> void:
 	fl.position = Vector3(rw * 0.5, 0.0, rh * 0.5)
 	room_3d.add_child(fl)
 
-	# Perimeter and interior mossy dungeon walls
+	# Perimeter and interior mossy dungeon walls (cutaway low along the south camera edge
+	# so south doors and bottom-row puzzles like Room R's hidden plate are never occluded).
 	var wall_box := box(Vector3(1.0, 1.45, 1.0))
+	var south_wall_box := box(Vector3(1.0, 0.36, 1.0))
 	var cap_box := box(Vector3(1.02, 0.12, 1.02))
+	var south_cut_y: int = level.room_floor_rect.end.y
 	for cell: Vector2i in level.room_walls:
+		var is_south_cut := cell.y >= south_cut_y
 		var wm := MeshInstance3D.new()
-		wm.mesh = wall_box
+		wm.mesh = south_wall_box if is_south_cut else wall_box
 		wm.material_override = wall_mat
-		wm.position = Vector3(cell.x + 0.5, 0.725, cell.y + 0.5)
+		wm.position = Vector3(cell.x + 0.5, 0.18 if is_south_cut else 0.725, cell.y + 0.5)
 		room_3d.add_child(wm)
-		if (cell.x + cell.y * 3) % 3 == 0:
+		if not is_south_cut and (cell.x + cell.y * 3) % 3 == 0:
 			var mc := MeshInstance3D.new()
 			mc.mesh = cap_box
 			mc.material_override = moss_mat
@@ -212,6 +240,7 @@ func rebuild_room() -> void:
 	# Populate 3D models for every entity inside Room
 	for child in room.get_children():
 		_add_entity_3d(child)
+	_add_room_decor_3d()
 
 
 func _add_entity_3d(node: Node) -> void:
@@ -305,15 +334,74 @@ func _add_door_3d(door: DungeonDoor) -> void:
 	r.position = to_3d(door.position)
 	room_3d.add_child(r)
 	var horiz := door.side in [&"north", &"south"]
-	var slab := MeshInstance3D.new()
-	slab.mesh = box(Vector3(1.1, 1.35, 0.35) if horiz else Vector3(0.35, 1.35, 1.1))
-	var mat := _mat(Color(0.54, 0.56, 0.58), 0.65, 0.4) if door.kind == DungeonDoor.Kind.BARS \
-		else (_mat(Color(0.36, 0.25, 0.14), 0.0, 0.9) if door.kind == DungeonDoor.Kind.ROOT_DOOR \
-		else tex_mat("rock_tex.png", Vector3.ONE, 0.9, 0.0, Color(0.62, 0.68, 0.58)))
-	slab.material_override = mat
-	slab.position.y = 0.68
-	r.add_child(slab)
-	_dynamic_entries.append({kind = &"door", node = door, root = r, slab = slab})
+	var is_south := door.side == &"south"
+
+	# Floor threshold mat so every open doorway reads unmistakably as an exit/passage
+	var thresh := MeshInstance3D.new()
+	thresh.mesh = box(Vector3(1.12, 0.05, 0.96) if horiz else Vector3(0.96, 0.05, 1.12))
+	var thresh_col := Color(0.36, 0.72, 0.34) if door.kind == DungeonDoor.Kind.EXIT \
+		else (Color(0.95, 0.78, 0.30) if door.kind == DungeonDoor.Kind.ROOT_DOOR and door.glowing \
+		else Color(0.22, 0.28, 0.22))
+	var thresh_emit := 1.4 if door.kind == DungeonDoor.Kind.EXIT \
+		else (1.5 if door.kind == DungeonDoor.Kind.ROOT_DOOR and door.glowing else 0.12)
+	var thresh_mat := _mat(thresh_col, 0.05, 0.7, thresh_emit)
+	thresh.material_override = thresh_mat
+	thresh.position.y = 0.025
+	r.add_child(thresh)
+
+	# Flanking carved stone jamb pillars (low on south edge so they never occlude)
+	var jamb_h := 0.56 if is_south else 1.50
+	var jamb_mat := tex_mat("rock_tex.png", Vector3.ONE, 0.88, 0.0, Color(0.70, 0.75, 0.66))
+	for s in [-1.0, 1.0]:
+		var jamb := MeshInstance3D.new()
+		jamb.mesh = box(Vector3(0.22, jamb_h, 0.48) if horiz else Vector3(0.48, jamb_h, 0.22))
+		jamb.material_override = jamb_mat
+		jamb.position = Vector3(s * 0.58, jamb_h * 0.5, 0.0) if horiz else Vector3(0.0, jamb_h * 0.5, s * 0.58)
+		r.add_child(jamb)
+
+	var door_light: OmniLight3D = null
+	if door.kind == DungeonDoor.Kind.EXIT or door.kind == DungeonDoor.Kind.ROOT_DOOR:
+		door_light = OmniLight3D.new()
+		door_light.light_color = Color(0.55, 0.95, 0.45) if door.kind == DungeonDoor.Kind.EXIT else Color(1.0, 0.80, 0.34)
+		door_light.light_energy = 1.6 if (door.kind == DungeonDoor.Kind.EXIT or door.glowing) else 0.0
+		door_light.omni_range = 3.8
+		door_light.position.y = 0.8
+		r.add_child(door_light)
+
+	# Blocking barrier (hidden when door is open)
+	var barrier := Node3D.new()
+	r.add_child(barrier)
+	var bh := 0.52 if is_south else 1.35
+	if door.kind == DungeonDoor.Kind.BARS:
+		var bar_mat := _mat(Color(0.68, 0.72, 0.76), 0.75, 0.32)
+		for i in 4:
+			var offset := -0.36 + i * 0.24
+			var bar := MeshInstance3D.new()
+			bar.mesh = box(Vector3(0.09, bh, 0.09))
+			bar.material_override = bar_mat
+			bar.position = Vector3(offset, bh * 0.5, 0.0) if horiz else Vector3(0.0, bh * 0.5, offset)
+			barrier.add_child(bar)
+	else:
+		var slab := MeshInstance3D.new()
+		slab.mesh = box(Vector3(1.08, bh, 0.36) if horiz else Vector3(0.36, bh, 1.08))
+		var smat := _mat(Color(0.36, 0.25, 0.14), 0.0, 0.9) if door.kind == DungeonDoor.Kind.ROOT_DOOR \
+			else tex_mat("rock_tex.png", Vector3.ONE, 0.9, 0.0, Color(0.62, 0.68, 0.58))
+		slab.material_override = smat
+		slab.position.y = bh * 0.5
+		barrier.add_child(slab)
+		if door.kind == DungeonDoor.Kind.ROOT_DOOR:
+			var crest := MeshInstance3D.new()
+			crest.mesh = box(Vector3(0.28, 0.28, 0.10))
+			crest.material_override = _mat(Color(0.96, 0.78, 0.30), 0.2, 0.3, 0.5)
+			crest.position = Vector3(0.0, bh * 0.56, 0.22)
+			crest.rotation.z = PI * 0.25
+			barrier.add_child(crest)
+
+	barrier.visible = not door.is_open
+	_dynamic_entries.append({
+		kind = &"door", node = door, root = r, slab = barrier,
+		thresh_mat = thresh_mat, light = door_light,
+	})
 
 
 func _add_push_stone_3d(stone: PushStone) -> void:
@@ -337,10 +425,11 @@ func _add_plate_3d(plate: FloorPlate) -> void:
 	var r := Node3D.new()
 	r.position = to_3d(plate.position)
 	room_3d.add_child(r)
+	# Distinctive wide stone border (K4 fair clue: peeks cleanly out beneath covering shrubs)
 	var frame := MeshInstance3D.new()
-	frame.mesh = box(Vector3(0.96, 0.06, 0.96))
-	frame.material_override = _mat(Color(0.46, 0.50, 0.44))
-	frame.position.y = 0.03
+	frame.mesh = box(Vector3(1.06, 0.08, 1.06))
+	frame.material_override = _mat(Color(0.68, 0.70, 0.58), 0.05, 0.8, 0.12)
+	frame.position.y = 0.04
 	r.add_child(frame)
 	var pad := MeshInstance3D.new()
 	pad.mesh = box(Vector3(0.72, 0.09, 0.72))
@@ -464,11 +553,23 @@ func _add_turning_stone_3d(stone: TurningStone) -> void:
 	# Carved Stone-gem face on the -Z side (so rotation.y = -visual_angle points North/East/South/West)
 	var gem := MeshInstance3D.new()
 	gem.mesh = box(Vector3(0.28, 0.28, 0.10))
-	var gmat := _mat(Color(0.96, 0.78, 0.28), 0.2, 0.3, 0.2)
+	var gmat := _mat(Color(0.96, 0.78, 0.28), 0.2, 0.3, 0.35)
 	gem.material_override = gmat
 	gem.position = Vector3(0.0, 0.65, -0.39)
 	gem.rotation.z = PI * 0.25
 	pivot.add_child(gem)
+	# Top-mounted directional pointer so the facing direction is readable from overhead even when pointing North
+	var shaft := MeshInstance3D.new()
+	shaft.mesh = box(Vector3(0.16, 0.10, 0.48))
+	shaft.material_override = gmat
+	shaft.position = Vector3(0.0, 1.20, -0.06)
+	pivot.add_child(shaft)
+	var tip := MeshInstance3D.new()
+	tip.mesh = box(Vector3(0.28, 0.10, 0.28))
+	tip.material_override = gmat
+	tip.position = Vector3(0.0, 1.20, -0.26)
+	tip.rotation.y = PI * 0.25
+	pivot.add_child(tip)
 	_dynamic_entries.append({kind = &"turning", node = stone, root = r, pivot = pivot, mat = gmat})
 
 
@@ -578,9 +679,25 @@ func _add_warden_3d(warden: WardenBoss) -> void:
 	ring.position.y = 0.06
 	ring.visible = false
 	r.add_child(ring)
+	# Floor charge telegraph arrow pointing along +Z of body_pivot
+	var charge_arrow := Node3D.new()
+	charge_arrow.visible = false
+	var arrow_mat := _mat(Color(1.0, 0.42, 0.20), 0.0, 0.3, 2.2)
+	var line := MeshInstance3D.new()
+	line.mesh = box(Vector3(0.20, 0.05, 1.9))
+	line.material_override = arrow_mat
+	line.position = Vector3(0.0, 0.06, 1.45)
+	charge_arrow.add_child(line)
+	var head := MeshInstance3D.new()
+	head.mesh = box(Vector3(0.46, 0.06, 0.46))
+	head.material_override = arrow_mat
+	head.position = Vector3(0.0, 0.06, 2.40)
+	head.rotation.y = PI * 0.25
+	charge_arrow.add_child(head)
+	body_pivot.add_child(charge_arrow)
 	_dynamic_entries.append({
 		kind = &"warden", node = warden, root = r, pivot = body_pivot,
-		stone_mat = stone_mat, knot_mat = kmat, ring = ring,
+		stone_mat = stone_mat, knot_mat = kmat, ring = ring, charge_arrow = charge_arrow,
 	})
 
 
@@ -635,6 +752,45 @@ func _add_simple_chest_3d(chest: Node2D) -> void:
 	_dynamic_entries.append({kind = &"follow", node = chest, root = r})
 
 
+func _add_room_decor_3d() -> void:
+	if level.current_room_id == "1":
+		# Stone-gem floor inlay in front of Room 1's north root door
+		var lit: bool = Progress.has_dungeon(&"rsh_room7_solved")
+		var inlay := MeshInstance3D.new()
+		inlay.mesh = box(Vector3(0.62, 0.04, 0.62))
+		inlay.material_override = _mat(Color(0.98, 0.78, 0.30) if lit else Color(0.46, 0.46, 0.38),
+				0.2, 0.4, 1.8 if lit else 0.1)
+		inlay.position = to_3d(level.cell_center(9, 2)) + Vector3(0.0, 0.025, 0.0)
+		inlay.rotation.y = PI * 0.25
+		room_3d.add_child(inlay)
+	elif level.current_room_id == "7":
+		# 3D moss/energy floor conduits linking each TurningStone to the east bars
+		var bars_pt := to_3d(level.cell_center(17, 5))
+		var room: Node2D = level.get_node_or_null("Room")
+		if room == null:
+			return
+		var idx := 0
+		for child in room.get_children():
+			if child is TurningStone:
+				var st_pt := to_3d(child.position)
+				var elbow_z := bars_pt.z + (idx - 1) * 0.28
+				var cmat := _mat(Color(0.28, 0.44, 0.28), 0.05, 0.7, 0.25)
+				var seg_v := MeshInstance3D.new()
+				var len_v := absf(elbow_z - st_pt.z)
+				seg_v.mesh = box(Vector3(0.14, 0.04, maxf(0.14, len_v)))
+				seg_v.material_override = cmat
+				seg_v.position = Vector3(st_pt.x, 0.025, (st_pt.z + elbow_z) * 0.5)
+				room_3d.add_child(seg_v)
+				var seg_h := MeshInstance3D.new()
+				var len_h := absf(bars_pt.x - st_pt.x)
+				seg_h.mesh = box(Vector3(maxf(0.14, len_h), 0.04, 0.14))
+				seg_h.material_override = cmat
+				seg_h.position = Vector3((st_pt.x + bars_pt.x) * 0.5, 0.025, elbow_z)
+				room_3d.add_child(seg_h)
+				_dynamic_entries.append({kind = &"conduit", node = child, root = seg_v, mat = cmat})
+				idx += 1
+
+
 func _process(delta: float) -> void:
 	_update_camera(delta)
 	var t := Time.get_ticks_msec() / 1000.0
@@ -659,6 +815,12 @@ func _process(delta: float) -> void:
 				entry.mat.emission_energy_multiplier = fl * 2.4
 			&"door":
 				entry.slab.visible = not n.is_open
+				if n.kind == DungeonDoor.Kind.ROOT_DOOR:
+					entry.thresh_mat.albedo_color = Color(0.95, 0.78, 0.30) if n.glowing else Color(0.22, 0.28, 0.22)
+					entry.thresh_mat.emission = entry.thresh_mat.albedo_color
+					entry.thresh_mat.emission_energy_multiplier = 1.6 if n.glowing else 0.1
+					if is_instance_valid(entry.light):
+						entry.light.light_energy = 1.6 if n.glowing else 0.0
 			&"plate":
 				entry.pad.position.y = 0.04 if n.pressed else 0.09
 				entry.mat.emission_energy_multiplier = 1.2 if n.pressed else 0.0
@@ -677,7 +839,13 @@ func _process(delta: float) -> void:
 				entry.body.position.y = lerpf(-0.46, 0.50, n.height_t)
 			&"turning":
 				entry.pivot.rotation.y = -n.visual_angle
-				entry.mat.emission_energy_multiplier = 2.0 if n.is_aligned() else 0.15
+				entry.mat.emission_energy_multiplier = 2.0 if n.is_aligned() else 0.35
+			&"conduit":
+				var lit: bool = n.is_aligned()
+				var col := Color(0.55, 0.98, 0.45) if lit else Color(0.28, 0.42, 0.28)
+				entry.mat.albedo_color = col
+				entry.mat.emission = col
+				entry.mat.emission_energy_multiplier = 1.8 if lit else 0.2
 			&"gem_stand":
 				entry.gem.visible = not n.is_taken
 				entry.light.light_energy = 0.2 if n.is_taken else 2.0 + sin(t * 2.4) * 0.3
@@ -696,6 +864,7 @@ func _process(delta: float) -> void:
 				entry.stone_mat.emission_energy_multiplier = n.flash * 2.5
 				entry.knot_mat.emission_energy_multiplier = (2.8 + sin(t * 9.0) * 0.8) if n.is_knot_exposed() else 0.15
 				entry.ring.visible = n.state == WardenBoss.State.STOMP_WINDUP or n.state == WardenBoss.State.STOMP_SLAM
+				entry.charge_arrow.visible = n.state == WardenBoss.State.CHARGE_WINDUP
 
 
 func _update_camera(delta: float) -> void:

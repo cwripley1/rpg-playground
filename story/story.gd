@@ -181,23 +181,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## A tap or click on Kit talks to it. It is read before the HUD's buttons and stick see
-## the tap, and only a tap right on Kit is kept from them.
-func _input(event: InputEvent) -> void:
-	if get_tree().paused or dialogue.is_open() or _hud_menu_open():
-		return
-	var tap_pos := Vector2(-99999, -99999)
-	if event is InputEventScreenTouch and event.pressed:
-		tap_pos = event.position
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION:
-		tap_pos = event.position
-	else:
-		return
-	if tap_pos.distance_to(kit_on_screen()) < TALK_RADIUS:
-		talk()
-		get_viewport().set_input_as_handled()
-
-
 ## Where this hero's Kit is on the screen, in the same pixels as a tap.
 func kit_on_screen() -> Vector2:
 	var kit: Kit = kits.get(player)
