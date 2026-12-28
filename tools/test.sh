@@ -36,6 +36,10 @@ grep -q "^0 failed" /tmp/dungeon_test.log
 timeout 180 "$HOME/godot/godot" --headless --fixed-fps 60 --path . --script tests/dungeon_test.gd -- --view3d-v2 2>&1 | tee /tmp/dungeon_test_v2.log
 if grep -q "SCRIPT ERROR" /tmp/dungeon_test_v2.log; then exit 1; fi
 grep -q "^0 failed" /tmp/dungeon_test_v2.log
+# Headless agent playtesting harness (tools/game_state.gd + tools/agent_driver.gd).
+timeout 180 "$HOME/godot/godot" --headless --fixed-fps 60 --path . --script tests/agent_driver_test.gd 2>&1 | tee /tmp/agent_driver_test.log
+if grep -q "SCRIPT ERROR" /tmp/agent_driver_test.log; then exit 1; fi
+grep -q "^0 failed" /tmp/agent_driver_test.log
 # Two copies of the game play co-op together, like two phones on the same Wi-Fi.
 tools/coop_test.sh
 VIEW3D=1 tools/coop_test.sh
