@@ -16,7 +16,11 @@ var target_room := ""
 var target_side: StringName = &"south"
 var is_open := true
 var glowing := false
+## How far open the door looks, from 0 (shut) to 1 (open). It only sits between the two
+## while open_slowly() plays, so the player can watch the door open.
+var open_t := 1.0
 var locked_note := ""
+var _open_tween: Tween
 var _triggered := false
 var _grace := 0.28
 
@@ -104,12 +108,39 @@ func set_open(open: bool, play_sfx := false) -> void:
 		DungeonSfx.play(self, &"stone_grind", 0.0, 0.04)
 
 
+## Opens the door with a short animation instead of all at once: the bars or the roots
+## sink into the floor while the stone grinds. The passage is open as soon as it starts.
+func open_slowly(duration := 1.0) -> void:
+	if _open_tween:
+		_open_tween.kill()
+	var was_open := is_open
+	is_open = true
+	_apply_state()
+	if was_open:
+		return
+	open_t = 0.0
+	DungeonSfx.play(self, &"stone_grind", 0.0, 0.04)
+	_open_tween = create_tween()
+	_open_tween.tween_method(_set_open_t, 0.0, 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func is_opening() -> bool:
+	return is_open and open_t < 1.0
+
+
+func _set_open_t(t: float) -> void:
+	open_t = t
+	queue_redraw()
+
+
 func set_glowing(on: bool) -> void:
 	glowing = on
 	queue_redraw()
 
 
 func _apply_state() -> void:
+	if not (_open_tween and _open_tween.is_running()):
+		open_t = 1.0 if is_open else 0.0
 	if is_instance_valid(seal_shape):
 		seal_shape.set_deferred("disabled", is_open)
 	if is_instance_valid(trigger_area):
@@ -153,7 +184,16 @@ func _draw() -> void:
 			draw_rect(inner.grow(-2.0), Color(0.45, 0.65, 0.36, 0.5))
 		elif glowing:
 			draw_rect(inner.grow(-2.0), Color(0.95, 0.78, 0.34, 0.55))
-		return
+		if open_t >= 1.0:
+			return
+		# Still opening: the barrier shrinks into the floor toward the room's wall.
+		var left := 1.0 - open_t
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, left) if horiz else Vector2(left, 1.0))
+	_draw_barrier(inner, horiz)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_barrier(inner: Rect2, horiz: bool) -> void:
 	match kind:
 		Kind.STONE:
 			draw_rect(inner, Color(0.45, 0.48, 0.43))

@@ -43,6 +43,7 @@ var swing_hit_guards := {}      # guard/target instance id -> true (hit at most 
 var fall_time := -1.0           # seconds into a fall down a hole, or -1
 var fall_into := Vector2.ZERO   # the middle of the hole we're falling into
 var held := false               # true while a story box is open in co-op: the hero waits
+var in_cutscene := false        # true while a cutscene plays (a door opening far away): the hero waits
 var move_input := Vector2.ZERO  # intended movement direction before wall collision zeroes velocity
 ## The last place we stood clear of every hole. A fall starts again from here, at the
 ## edge of the hole on the side we walked in from.
@@ -104,8 +105,8 @@ func _physics_process(delta: float) -> void:
 		return
 	# The keyboard and the on-screen stick both press these same four actions.
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	if held:
-		direction = Vector2.ZERO    # Kit is talking (story/dialogue.gd); the friend plays on
+	if held or in_cutscene:
+		direction = Vector2.ZERO    # Kit is talking (story/dialogue.gd), or a cutscene plays
 	if is_swinging():
 		direction = Vector2.ZERO    # stand still while the sword swings
 	move_input = direction
@@ -122,7 +123,7 @@ func _physics_process(delta: float) -> void:
 		if not over_hole():
 			safe_place = position
 	# The keyboard and the on-screen buttons both press these actions too.
-	if held:
+	if held or in_cutscene:
 		update_jump(delta)
 		update_swing(delta)
 		return

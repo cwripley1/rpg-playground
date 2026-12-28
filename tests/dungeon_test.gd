@@ -40,6 +40,8 @@ func run() -> void:
 	await test_room9_gem_and_warp_pad()
 	await test_room2_bomb_return_and_persistence()
 
+	await test_root_door_cutscene_owed()
+
 	print("%d failed" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -558,14 +560,63 @@ func test_room7_turning_stones_and_shortcut() -> void:
 			await attack_facing(Vector2.UP)
 			turns += 1
 		check(st.is_aligned(), "%s turned to face east with real sword hits" % st_name)
-	check(bars.is_open and Progress.has_dungeon(&"rsh_room7_solved"),
-			"aligning all 3 stones east sinks the bars and saves Room 7 solved")
+	check(Progress.has_dungeon(&"rsh_room7_solved"), "aligning all 3 stones east saves Room 7 solved")
+	await test_root_door_cutscene(d)
 	# Walk east through the lowered shortcut bars back to Room 1!
 	check(await walk_through_door(d, &"east", "1"), "walking east through shortcut bars returns to Room 1")
 	check(d.room_root.get_node("Door_West").is_open and d.room_root.get_node("Door_North").is_open
-			and d.room_root.get_node("Door_North").glowing,
-			"Room 1 west bars and glowing north root door are now open")
+			and d.room_root.get_node("Door_North").glowing and not d.cutscene_playing,
+			"Room 1 west bars and glowing north root door are already open, with no second cutscene")
 	check(await walk_through_door(d, &"north", "8"), "walking north through glowing root door enters Room 8 (Warden's Hall)")
+
+
+## The last stone starts a cutscene: the camera pans to Room 7's bars as they sink, on into
+## Room 1 to show the root door opening with a tune, then back to the hero, who waits.
+func test_root_door_cutscene(d: Node2D) -> void:
+	var player: CharacterBody2D = d.player
+	check(d.cutscene_playing and player.in_cutscene, "the last stone starts the root door cutscene")
+	var start := player.position
+	hold_dir_now(Vector2.LEFT)
+	await frames(30)
+	release_move()
+	check(player.position.distance_to(start) < 0.5, "the hero can't walk while the cutscene plays")
+	var bars: DungeonDoor = d.room_root.get_node("Door_East")
+	var saw_bars_opening := false
+	for _i in 200:
+		if not d.cutscene_playing or d.current_room_id != "7":
+			break
+		if bars.is_opening():
+			saw_bars_opening = true
+		await physics_frame
+	check(saw_bars_opening and d._cam_amount > 0.9, "the camera pans to the bars while they sink into the floor")
+	var peeked := false
+	var door_shut_at_first := false
+	var saw_door_opening := false
+	var door_open_at_end := false
+	var heroes_hidden := false
+	for _i in 600:
+		if not d.cutscene_playing:
+			break
+		if d.current_room_id == "1":
+			var door: DungeonDoor = d.room_root.get_node("Door_North")
+			if not peeked:
+				peeked = true
+				door_shut_at_first = not door.is_open and not door.glowing and not d.root_symbol_lit()
+				heroes_hidden = not player.visible
+			if door.is_opening():
+				saw_door_opening = true
+			if door.is_open and door.glowing and d.root_symbol_lit() and door.open_t >= 1.0:
+				door_open_at_end = true
+		await physics_frame
+	check(peeked and door_shut_at_first and heroes_hidden,
+			"the camera moves on into Room 1, where the root door is still shut and the hero isn't shown")
+	check(saw_door_opening and door_open_at_end, "the root door's mark lights up and the roots sink away")
+	check(not d.cutscene_playing and d.current_room_id == "7" and player.visible
+			and player.position.distance_to(start) < 0.5 and not player.in_cutscene,
+			"the camera comes back to the hero in Room 7, who can walk again")
+	check(Progress.has_seen_story(d.REVEAL_STORY) and d.room_root.get_node("Door_East").is_open,
+			"the cutscene is saved as shown and Room 7's bars stay open")
+	await frames(4)
 
 
 func test_room8_warden_real_boss_fight() -> void:
@@ -722,6 +773,8 @@ func test_room2_bomb_return_and_persistence() -> void:
 	change_scene_to_file("res://dungeon/rootstone_hollow.tscn")
 	await frames(8)
 	var d := current_scene
+	check(d.room_root.get_node("Door_North").is_open and d.room_root.get_node("Door_North").glowing
+			and not d.cutscene_playing, "after a reload the root door is simply open, with no cutscene")
 	check(await walk_through_door(d, &"east", "2"), "re-entering Room 2 with bombs via Room 1 east door")
 	var rock: Node2D = d.room_root.get_node("RshRoom2Rock")
 	await walk_room_to(d, rock.position + Vector2(-14, 0))
@@ -741,6 +794,24 @@ func test_room2_bomb_return_and_persistence() -> void:
 	if "--view3d-v2" in OS.get_cmdline_user_args():
 		check(d.has_node("View3D") and d.get_node("View3D").camera != null,
 				"Rootstone Hollow runs cleanly with DungeonView3D in 2.5D mode")
+
+
+## A save with Room 7 solved whose cutscene never finished (the game closed in the middle)
+## plays it in Room 1 itself the next time the hero walks in.
+func test_root_door_cutscene_owed() -> void:
+	Progress.dungeon.erase(&"rsh_warden_beaten")
+	Progress.story.erase(&"rsh_root_door_reveal")
+	change_scene_to_file("res://dungeon/rootstone_hollow.tscn")
+	await frames(8)
+	var d := current_scene
+	var door: DungeonDoor = d.room_root.get_node("Door_North")
+	check(d.cutscene_playing and (not door.is_open or door.is_opening()),
+			"the owed cutscene starts in Room 1 with the root door shut")
+	if d.cutscene_playing:
+		await d.cutscene_finished
+	check(door.is_open and door.glowing and d.current_room_id == "1" and not d.player.in_cutscene,
+			"it opens the root door and gives the hero back")
+	Progress.set_dungeon(&"rsh_warden_beaten")
 
 
 func press_key(key: Key) -> void:

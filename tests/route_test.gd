@@ -319,6 +319,8 @@ func play_rootstone_hollow() -> void:
 		while not st.is_aligned():
 			st.struck_by_sword(player.position)
 			await frames(2)
+	if d.cutscene_playing:
+		await d.cutscene_finished       # the camera shows the bars and the root door opening
 	check(d.room_root.get_node("Door_East").is_open and Progress.has_dungeon(&"rsh_room7_solved"),
 			"turning all three stones east opens the bars and awakens the root door")
 	# Room 8: Warden's Hall -> stun on stone and strike glowing back knot 6 times

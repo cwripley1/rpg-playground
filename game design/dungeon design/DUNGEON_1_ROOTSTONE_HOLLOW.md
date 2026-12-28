@@ -317,6 +317,12 @@ D....*....*****.....*.......D
   later starts right at the guardian's door.
 - **Feedback:** each correct stone glows, the third one plays the chime, and the bars sink
   into the floor.
+- **Showing the far door:** the root door is in another room, so the game shows it opening.
+  The hero waits while the camera pans to the bars as they sink, on east through them into
+  the Mossgate, where the Stone gem's mark lights up and the roots sink away with a cheerful
+  tune, then back to the hero. Kit adds: "Hear that? The root door back in the Mossgate just
+  woke up. Through the bars, then north!" If the game closes before the cutscene ends, it
+  plays in room 1 the next time the hero walks in (unless the Warden is already beaten).
 
 ### 8. Warden's Hall (guardian)
 

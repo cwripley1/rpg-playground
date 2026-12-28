@@ -85,6 +85,9 @@ const RSH_ENTER := [
 const RSH_SWORD := [
 	[KIT, "Well, don't just hold it. Those bushes won't cut themselves."],
 ]
+const RSH_ROOT_DOOR_OPEN := [
+	[KIT, "Hear that? The root door back in the Mossgate just woke up. Through the bars, then north!"],
+]
 const RSH_WARDEN_BEATEN := [
 	[KIT, "It was only doing its job. Same as you, really."],
 ]
