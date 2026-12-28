@@ -3,7 +3,7 @@ extends Node2D
 ## Ten interconnected rooms loaded one at a time, teaching:
 ##   1-3: without the sword (push stone + held plate, guard loop + held plate)
 ##   4:   Sword Ring (take the sword, cut shrubs to escape)
-##   R-7: with the sword (hidden latching plate, crystal toggle pillars, guard wave, turning stones)
+##   R-7: with the sword (hidden latching plate, crystal pillars woken in order, guard wave, turning stones)
 ##   8-9: Warden guardian boss fight, Stone gem on root stand, warp pad back to the Life Tree glade.
 
 const TILE := 16
@@ -12,6 +12,8 @@ const ROOM_H := 11
 const ENEMY_SCENE := preload("res://enemy/enemy.tscn")
 const BLOCKER_SCENE := preload("res://blockers/blocker.tscn")
 const CHEST_SCENE := preload("res://chests/chest.tscn")
+## Room 5's crystals in the order they must be hit (their socket dots: 1, 2, 3).
+const CRYSTAL_ORDER: Array[StringName] = [&"Crystal2", &"Crystal1", &"Crystal3"]
 
 ## Room graph metadata (for the dungeon map screen & room titles).
 const ROOM_INFO := {
@@ -32,6 +34,8 @@ var room_root: Node2D
 var room_walls := {}            # Vector2i -> true (solid wall tiles in active room)
 var room_floor_rect := Rect2i(1, 1, ROOM_W - 2, ROOM_H - 2)
 var crystal_state := 0          # Room 5 state: 0 moss up, 1 root up
+var _crystal_progress := 0      # Room 5: how many crystals are awake in the right order
+var _crystal_hint_shown := false
 var rewards_playing := 0
 var _wave_index := 0            # Room 6 guard wave counter
 var _turning_stones: Array = []
@@ -482,10 +486,17 @@ func _build_room_r(from_side: StringName) -> void:
 
 
 func _build_room_5(from_side: StringName) -> void:
-	# 5. Crystal Pillars: Teach -> Test -> Twist with two-state toggle crystals C1 & C2.
+	# 5. Crystal Pillars: A4 toggle crystals + A7 sequence (K1 clue). Three crystals must be
+	# woken in the order their dots show (ledge 1, hall 2, middle 3). Every hit still swaps the
+	# moss and root pillars, so reaching each crystal in its turn takes planning. A crystal hit
+	# out of turn puts every woken crystal back to sleep. The north door opens on the third.
+	var solved := Progress.has_dungeon(&"rsh_room5_solved")
 	crystal_state = 1 if from_side == &"north" else 0
+	_crystal_progress = CRYSTAL_ORDER.size() if solved else 0
+	_crystal_hint_shown = false
 	_add_door(&"east", Vector2i(18, 8), DungeonDoor.Kind.OPEN, "R", &"west", true)
-	_add_door(&"north", Vector2i(9, 0), DungeonDoor.Kind.OPEN, "6", &"south", true)
+	var north_door := _add_door(&"north", Vector2i(9, 0), DungeonDoor.Kind.STONE, "6", &"south",
+		solved or from_side == &"north", "The north door is sealed. Read Maren's carving by the east door.")
 
 	# Wall separating main hall (x=1..12) from the East Ledge (x=14..17), with gate at (13, 2)
 	for wy in [1, 3, 4, 5, 6]:
@@ -512,25 +523,61 @@ func _build_room_5(from_side: StringName) -> void:
 	# Ledge-to-North gate (13, 2): Moss pillar (UP in state 0, DOWN in state 1)
 	add_pillar.call(13, 2, 0)
 
+	var carving := DungeonCarving.new()
+	carving.name = "CrystalCarving"
+	carving.position = cell_center(15, 9)
+	carving.setup(StoryLines.RSH_CRYSTAL_CARVING)
+	carving.read.connect(_on_carving_read)
+	room_root.add_child(carving)
+
+	# Crystal1: the hall, by the east door (2 dots). Crystal2: the East Ledge (1 dot).
+	# Crystal3: the middle band between the pillar rows (3 dots).
 	var crystals: Array[RootCrystal] = []
-	for spec in [["Crystal1", Vector2i(7, 8)], ["Crystal2", Vector2i(15, 3)]]:
+	for spec in [["Crystal1", Vector2i(7, 8)], ["Crystal2", Vector2i(15, 3)], ["Crystal3", Vector2i(3, 4)]]:
 		var c := RootCrystal.new()
 		c.name = spec[0]
 		c.position = cell_center(spec[1].x, spec[1].y)
+		c.order_mark = CRYSTAL_ORDER.find(StringName(spec[0])) + 1
 		c.set_crystal_state(crystal_state)
+		c.set_lit(solved)
 		room_root.add_child(c)
 		crystals.append(c)
 
-	var flip_all := func():
-		crystal_state = 1 - crystal_state
-		DungeonSfx.play(self, &"pillar_thud", 0.0, 0.04)
-		for p in pillars:
-			p.set_room_state(crystal_state)
-		for c in crystals:
-			c.set_crystal_state(crystal_state)
-
 	for c in crystals:
-		c.toggled.connect(flip_all)
+		c.toggled.connect(_on_room5_crystal_hit.bind(c, crystals, pillars, north_door))
+
+
+## A sword hit on one of Room 5's crystals: swap the pillars, then check its turn.
+func _on_room5_crystal_hit(hit: RootCrystal, crystals: Array[RootCrystal], pillars: Array[TogglePillar],
+		north_door: DungeonDoor) -> void:
+	crystal_state = 1 - crystal_state
+	DungeonSfx.play(self, &"pillar_thud", 0.0, 0.04)
+	for p in pillars:
+		p.set_room_state(crystal_state)
+	for c in crystals:
+		c.set_crystal_state(crystal_state)
+	if _crystal_progress >= CRYSTAL_ORDER.size() or hit.lit:
+		return                  # solved, or waking one already awake: only the pillars move
+	if CRYSTAL_ORDER[_crystal_progress] == StringName(hit.name):
+		hit.set_lit(true)
+		_crystal_progress += 1
+		if _crystal_progress == CRYSTAL_ORDER.size():
+			Progress.set_dungeon(&"rsh_room5_solved")
+			DungeonSfx.play(self, &"puzzle_chime", 1.0, 0.0)
+			north_door.set_open(true, true)
+			hud.show_note("All three crystals are awake! The north door opened.")
+		return
+	# Out of turn: every woken crystal falls asleep again.
+	var had_any := _crystal_progress > 0
+	_crystal_progress = 0
+	for c in crystals:
+		c.set_lit(false)
+	if had_any:
+		DungeonSfx.play(self, &"clang", -4.0, 0.0)
+		hud.show_note("Wrong crystal! Their light went out. Start again from one dot.")
+	elif not _crystal_hint_shown:
+		_crystal_hint_shown = true
+		hud.show_note("The crystal stays dark. Count the dots on each crystal's base.")
 
 
 func _build_room_6() -> void:

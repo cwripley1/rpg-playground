@@ -210,6 +210,8 @@ static func _dungeon_entities(scene: Node) -> Dictionary:
 			entities["plates"].append(base)
 		elif child.is_in_group(&"root_crystals"):
 			base["state"] = int(child.get("state"))
+			base["order_mark"] = int(child.get("order_mark"))
+			base["lit"] = bool(child.get("lit"))
 			entities["crystals"].append(base)
 		elif child.is_in_group(&"toggle_pillars"):
 			base["group_state"] = int(child.get("group_state"))

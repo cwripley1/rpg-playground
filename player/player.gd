@@ -83,6 +83,14 @@ func _on_progress_changed() -> void:
 	_gems_seen = gems
 
 
+## Gives back `amount` hearts, up to max_health (a heart a guard dropped).
+func heal(amount := 1) -> void:
+	if health <= 0:
+		return
+	health = mini(health + amount, max_health)
+	health_changed.emit(health)
+
+
 ## Fills every heart back to max_health (used when pulling the sword in Rootstone Hollow).
 func heal_full() -> void:
 	health = max_health

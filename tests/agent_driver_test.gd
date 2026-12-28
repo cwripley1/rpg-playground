@@ -19,6 +19,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	HeartPickup.drop_chance = 0.0       # guards leave no hearts unless a test asks for one
 	Progress = root.get_node("Progress")
 	Progress.save_path = "user://agent_driver_test_save.json"
 	Progress.reset()

@@ -39,6 +39,7 @@ xvfb-run -a $HOME/godot/godot --path . --rendering-driver opengl3 --resolution 1
 - `--save-path <user://...>` — Isolated save file path (defaults to `user://agent_driver_save.json` and resets on start unless `--keep-save` is passed).
 - `--keep-save` — Keep existing save file instead of resetting.
 - `--items sword,bombs` — Optional comma-separated starting items for targeted room testing.
+- `--room <id>` and `--room-side <south|north|east|west>` — With the dungeon scene, start in that Rootstone Hollow room (`1`–`9` or `R`), entering from that side (default `east`). Setup only, like `--items`; everything after it is real input.
 - `--real-dialogue` — Keep typewriter dialogue delays instead of `Dialogue.instant = true`.
 - `--commands <path.jsonl>` — Batch command file; omit to read from stdin.
 - `--output <path.jsonl>` — Mirror JSON responses cleanly to a file (free of Godot startup banners).

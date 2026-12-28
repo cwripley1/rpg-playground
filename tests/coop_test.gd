@@ -18,6 +18,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	HeartPickup.drop_chance = 0.0       # guards leave no hearts unless a test asks for one
 	await process_frame         # let the autoloads join the tree first
 	coop = root.get_node("Coop")
 	coop.extra_announce_targets.append("127.0.0.1")    # one computer: announce to itself too

@@ -94,6 +94,10 @@ const RSH_WARP := [
 const RSH_SWORD_CARVING := [
 	[PAGE, "For the one who sweeps the roots."],
 ]
+const RSH_CRYSTAL_CARVING := [
+	[PAGE, "Wake my crystals by their dots: one, then two, then three."],
+	[PAGE, "Wake one out of turn and they all fall back asleep."],
+]
 const RSH_TURNING_CARVING := [
 	[PAGE, "Turn every face to the heart of the roots."],
 ]
