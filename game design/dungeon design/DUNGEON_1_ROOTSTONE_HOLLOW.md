@@ -35,7 +35,8 @@ The dungeon is built to teach, in this order:
   the dungeon. Gale Cliffs, Tide Lake and Ember Caves keep their chests until they get
   dungeons of their own. `LORE.md` should be updated to match when this is built.
 - **Hearts:** the hero has 3 hearts when they come in and 4 after the gem (the game already
-  adds a heart per gem). Every fight here is tuned for 3.
+  adds a heart per gem). Every fight here is tuned for 3. A defeated guard leaves a heart about
+  one time in four (here and everywhere else), and walking over it gives one heart back.
 
 ## Map
 
@@ -78,7 +79,9 @@ Route: 1 > 2 > 3 > 4 > R > 5 > 6 > 7 > 1 > 8 > 9.
 
 ### Legend for the room sketches
 
-Each room is about one phone screen. Sketches are rough, not to scale.
+Each room is about one phone screen. Sketches are rough, not to scale. In the 2.5D view the
+camera stays locked on the whole room (it doesn't follow the hero), pulled back just far
+enough that every door and puzzle piece is on screen below the hearts bar.
 
 | Mark | Meaning |
 |---|---|
@@ -228,28 +231,42 @@ D....*....*****.....*.......D
 
 ```
 ##########d##########
-#...v.v.v.v.v.v.....#
-#...^.^.^.^.^.^..C2.#
-#........C1.........#
-#...^.^.^.^.^.^.....#
-#...v.v.v.v.v.v.....D
+#...v.v.v.v.v.v.^...#
+#...v.v.v.v.v.v.#C2.#
+#..C3...........#...#
+#...^.^.^.^.^.^.#...#
+#...^.^.^.^.^.^.vvvv#
+#......C1...........D
+#..............K....#
 #####################
 ```
 
 - **What it's for:** a real sword puzzle, the first one that needs some thought.
-- **Primitives:** A4 two-state toggle switch (crystal). Here the two states are "moss up"
-  and "root up": each hit on a root crystal swaps which row of stone pillars is raised.
-- **Teach:** the hero walks in from the tunnel and finds the way on blocked by raised
-  pillars. Crystal C1 is right there. One hit swaps the pillars, and the way is open.
-- **Test:** halfway across, the next row is raised again. C1 is now behind lowered pillars
-  the hero just walked past, and can't be reached from here.
-- **Twist:** crystal C2 sits on a ledge that the hero can only reach while the pillars are
-  in the "moss up" state. The hero has to go back, set the state, climb to C2 and hit it from
-  the ledge so the last row drops. The north door is on the far side.
-- **Feedback:** every pillar moves at once, with a low stone thud.
-- **Co-op:** one player can stay on the ledge and hit C2 for the other (the doc's "Toggle
-  for a friend"). Both crystals stay reachable from both states for the solo player who gets
-  turned around, after a short walk back.
+- **Primitives:** A4 two-state toggle switch (crystal) + A7 sequence switches, with a K1
+  written clue (the "Crystal maze" and "Book order" combos). The two states are "moss up" and
+  "root up": every hit on any root crystal swaps which pillars are raised. On top of that, the
+  three crystals must be woken in order. Each crystal's base has dots (1, 2 or 3), and
+  Maren's carving `K` by the east door says: "Wake my crystals by their dots: one, then two,
+  then three. Wake one out of turn and they all fall back asleep."
+- **Where the crystals are:** C2 (1 dot) on the East Ledge, reached while the moss pillars
+  are up. C1 (2 dots) in the hall by the east door. C3 (3 dots) in the middle band between
+  the two pillar rows, reached only while the root pillars are up.
+- **Solution:** walk up the ledge and wake C2 (the pillars swap and the ledge entrance rises
+  behind the hero). Hit C2 again to drop the ledge entrance; an awake crystal stays awake.
+  Walk back down and wake C1, which drops the moss row. Walk into the middle band and wake C3:
+  the root row drops and the north door opens.
+- **Wrong turns:** C1 is right by the door, so most players hit it first. A crystal hit out of
+  turn only swaps the pillars and stays dark, with a one-time hint to count the dots. A wrong
+  crystal after others are awake (possible in co-op) puts them all back to sleep, with a
+  clang. Every spot in the room can still reach a crystal or the east door, so the room never
+  traps the hero, and walking out and back in resets it.
+- **Sword reach:** crystals can't be hit across a raised pillar row (their reach is shorter
+  than other sword targets), so the pillars really decide which crystal the hero can reach.
+- **Saved:** solving it is saved, so the door and the three lit crystals stay that way.
+- **Feedback:** every pillar moves at once, with a low stone thud. An awake crystal has a
+  sky-blue ring and its dots glow. The third one plays the puzzle chime.
+- **Co-op:** a second player can stand at another crystal and wake it in its turn (the doc's
+  "Toggle for a friend").
 
 ### 6. Guard Gallery
 
@@ -370,7 +387,7 @@ D....*....*****.....*.......D
 | 3 Old Patrol | E3 enemy as a tool + A1 held plate | No |
 | 4 Sword Ring | D3 cut small obstacles | Gets it here |
 | R Root Tunnel | D3 cut small obstacles + A2 latching plate, K4 clue | Yes |
-| 5 Crystal Pillars | A4 two-state toggle switch | Yes |
+| 5 Crystal Pillars | A4 two-state toggle switch + A7 sequence switches, K1 clue | Yes |
 | 6 Guard Gallery | E1 clear the room | Yes |
 | 7 Turning Stones | B6 rotating object + K1 written clue | Yes |
 | 8 Warden's Hall | E5 miniboss + E2 weakness puzzle | Yes |
@@ -391,8 +408,8 @@ What the save file should remember for this dungeon, alongside items, gems and c
 - Stone gem taken (the stand stays empty, the warp pad stays lit, so the hero can teleport
   out again if they walk back in).
 
-Rooms 2, 3 and 5 don't need saving: their doors open again from the far side, and the push
-stone resets when the hero leaves.
+Rooms 2 and 3 don't need saving: their doors open again from the far side, and the push
+stone resets when the hero leaves. Room 5 saves that its crystals are solved.
 
 ## Co-op
 
@@ -416,7 +433,7 @@ What the game doesn't have yet, roughly in the order the dungeon needs them:
 | Held and latching plates | 2, 3, R | Held: open while weighed down (hero, stone or guard). Latching: stays down. |
 | Guard on a fixed loop | 3 | A guard whose walk is a loop instead of back and forth. |
 | Sword stone | 4 | Like a chest, with the same fanfare, but the item is taken from a stone. |
-| Root crystal and pillars | 5 | A sword hit swaps every linked pillar between raised and lowered. |
+| Root crystal and pillars | 5 | A sword hit swaps every linked pillar between raised and lowered. Each crystal has order dots and an awake look for the sequence. |
 | Locked-in fight | 6 | Doors lock until every guard in the room is gone. |
 | Turning stone | 7 | Each sword hit turns it a quarter turn. |
 | The Warden | 8 | Stomp, charge, gets stuck on stones, weak spot on its back. |

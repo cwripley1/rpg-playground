@@ -20,6 +20,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	HeartPickup.drop_chance = 0.0       # guards leave no hearts unless a test asks for one
 	Progress = root.get_node("Progress")
 	# Three save files of the test's own. File 1 holds another game, which must stay as it is.
 	Progress.slot_pattern = "user://route_test_save_%d.json"
@@ -243,7 +244,7 @@ func open_chest(chest_name: String) -> void:
 
 func collect_books(area: String) -> void:
 	var books: Array = main.get_node("Books/" + area).get_children()
-	for book: Node2D in books:
+	for book in books:              # untyped: a book picked up on the way is already freed
 		if is_instance_valid(book):
 			await go_to(book.position)
 	await frames(3)
@@ -293,16 +294,14 @@ func play_rootstone_hollow() -> void:
 	player.position = d.room_root.get_node("HiddenPlate").position
 	await frames(4)
 	check(d.room_root.get_node("Door_West").is_open, "stepping on the hidden latching plate opens Root Tunnel's door")
-	# Room 5: Crystal Pillars (flip C1 -> state 1, flip C1 -> state 0, flip C2 -> state 1 -> north gate open)
+	# Room 5: Crystal Pillars, woken by their dots: ledge (1), hall (2), middle (3). The ledge
+	# crystal is hit twice, since its second hit lowers the ledge entrance again.
 	d.load_room("5", &"east")
 	await frames(3)
-	d.room_root.get_node("Crystal1").struck_by_sword(player.position)
-	await frames(3)
-	d.room_root.get_node("Crystal1").struck_by_sword(player.position)
-	await frames(3)
-	d.room_root.get_node("Crystal2").struck_by_sword(player.position)
-	await frames(3)
-	check(not d.room_root.get_node("Pillar_13_2").raised, "hitting C2 on the east ledge lowers the top Moss gate")
+	for crystal_name in ["Crystal2", "Crystal2", "Crystal1", "Crystal3"]:
+		d.room_root.get_node(crystal_name).struck_by_sword(player.position)
+		await frames(3)
+	check(d.room_root.get_node("Door_North").is_open, "waking Room 5's crystals in order opens the north door")
 	# Room 6: Guard Gallery (3 guards one at a time)
 	d.load_room("6", &"south")
 	await frames(3)

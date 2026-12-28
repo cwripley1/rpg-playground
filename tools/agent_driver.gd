@@ -33,6 +33,8 @@ var _save_path := "user://agent_driver_save.json"
 var _keep_save := false
 var _real_dialogue := false
 var _grant_items: Array[StringName] = []
+var _start_room := ""            # Rootstone Hollow room to start in (setup only, like --items)
+var _start_side := "east"
 
 
 func _initialize() -> void:
@@ -67,6 +69,14 @@ func _parse_args() -> void:
 				_keep_save = true
 			"--real-dialogue":
 				_real_dialogue = true
+			"--room":
+				if i + 1 < args.size():
+					_start_room = args[i + 1]
+					i += 1
+			"--room-side":
+				if i + 1 < args.size():
+					_start_side = args[i + 1]
+					i += 1
 			"--items":
 				if i + 1 < args.size():
 					for part in args[i + 1].split(",", false):
@@ -90,6 +100,10 @@ func _run() -> void:
 
 	change_scene_to_file(_scene_path)
 	await _frames(8)
+	if _start_room != "" and current_scene and current_scene.has_method("load_room"):
+		# Setup before any command, like --items: the room loads fresh with the hero at its door.
+		current_scene.load_room(_start_room, StringName(_start_side))
+		await _frames(4)
 
 	if _commands_path != "":
 		await _run_file(_commands_path)

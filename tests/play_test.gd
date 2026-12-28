@@ -12,6 +12,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	HeartPickup.drop_chance = 0.0       # guards leave no hearts unless a test asks for one
 	# The tests use their own save file and start from a new game.
 	Progress = root.get_node("Progress")
 	Progress.save_path = "user://test_save.json"
@@ -720,8 +721,8 @@ func test_sword_hurts_guards() -> void:
 ## Which way the hero walks into a blocker: away from the shrine's middle.
 func blocker_direction(blocker: Node2D) -> Vector2:
 	var away: Vector2 = blocker.position - current_scene.get_node("GemStands").position
-	if blocker.name == "ShrineWall":
-		return Vector2.UP           # into the inner shrine, from outside
+	if blocker.name in ["ShrineWall", "Shrub"]:
+		return Vector2.UP           # into the inner shrine from outside, and north out of the glade
 	if absf(away.x) > absf(away.y):
 		return Vector2(signf(away.x), 0)
 	return Vector2(0, signf(away.y))
@@ -768,6 +769,12 @@ func walk_grid() -> AStarGrid2D:
 		var data := ground.get_cell_tile_data(cell)
 		if data and data.get_collision_polygons_count(0) > 0:
 			grid.set_point_solid(cell)
+	# Pits off the paths aren't walls, but walking into one costs a heart, so go round them.
+	var blockers := current_scene.get_node_or_null("Blockers")
+	if blockers:
+		for pit in blockers.get_children():
+			if String(pit.name).begins_with("Pit"):
+				grid.set_point_solid(ground.local_to_map(pit.position))
 	return grid
 
 
@@ -875,7 +882,7 @@ func test_books_bring_out_chests() -> void:
 	check(not music.stream_paused, "the music carries on once the reward tune ends")
 	check(hud.get_node("Note").text == "You found the jump boots!", "a note says what was found")
 	# Open the gem chest with E.
-	player.position = gem_chest.position + Vector2(0, 16)
+	player.position = gem_chest.position + Vector2(16, 0)   # the open sand beside it, not the boulder below
 	await frames(3)
 	await press_key(KEY_E)
 	await frames(2)

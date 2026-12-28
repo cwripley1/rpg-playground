@@ -19,6 +19,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	HeartPickup.drop_chance = 0.0       # guards leave no hearts unless a test asks for one
 	Progress = root.get_node("Progress")
 	Progress.save_path = "user://dungeon_test_save.json"
 	Progress.reset()
@@ -31,6 +32,7 @@ func run() -> void:
 	await test_room3_guard_loop_and_door()
 	await test_room4_sword_ring()
 	await test_room_r_root_tunnel()
+	await test_room5_wrong_order_resets()
 	await test_room5_crystal_pillars()
 	await test_room6_guard_gallery()
 	await test_room7_turning_stones_and_shortcut()
@@ -425,27 +427,92 @@ func test_room5_crystal_pillars() -> void:
 	var d := current_scene
 	var c1: Node2D = d.room_root.get_node("Crystal1")
 	var c2: Node2D = d.room_root.get_node("Crystal2")
+	var c3: Node2D = d.room_root.get_node("Crystal3")
+	var north: Node2D = d.room_root.get_node("Door_North")
 	var row1: Node2D = d.room_root.get_node("Pillar_6_6")
 	var row2: Node2D = d.room_root.get_node("Pillar_6_3")
 	var ledge_entry: Node2D = d.room_root.get_node("Pillar_15_6")
 	var top_gate: Node2D = d.room_root.get_node("Pillar_13_2")
 	check(d.crystal_state == 0 and row1.raised and not ledge_entry.raised and not row2.raised and top_gate.raised,
 			"Room 5 starts in state 0 (moss up, root down)")
-	# Teach: walk to Crystal1 at (7, 8) and hit with real KEY_J -> State 1
+	check(c2.order_mark == 1 and c1.order_mark == 2 and c3.order_mark == 3,
+			"the crystals' dots give the order: ledge 1, hall 2, middle 3")
+	check(not north.is_open and d.room_root.has_node("CrystalCarving"),
+			"the north door starts sealed, with Maren's carving telling the order")
+	# Out of turn: the hall crystal first only swaps the pillars and stays dark.
 	await walk_room_to(d, c1.position + Vector2(14, 0))
 	await attack_facing(Vector2.LEFT)
-	check(d.crystal_state == 1 and not row1.raised and row2.raised and ledge_entry.raised,
-			"hitting C1 swaps pillars to state 1 (Row 1 drops, Row 2 & East Ledge rise)")
-	# Twist: hit C1 again -> State 0 opens East Ledge!
+	check(d.crystal_state == 1 and not row1.raised and row2.raised and ledge_entry.raised and not c1.lit,
+			"hitting the 2-dot crystal first swaps the pillars but it stays dark")
 	await attack_facing(Vector2.LEFT)
-	check(d.crystal_state == 0 and not ledge_entry.raised, "hitting C1 again opens the East Ledge")
-	# Actually walk up the East Ledge to Crystal2 at (15, 3) and hit with KEY_J!
+	check(d.crystal_state == 0 and not ledge_entry.raised and not c1.lit, "hitting it again opens the East Ledge")
+	# 1: walk up the East Ledge to the 1-dot crystal and wake it.
 	await walk_room_to(d, c2.position + Vector2(0, 14))
 	await attack_facing(Vector2.UP)
-	check(d.crystal_state == 1 and not top_gate.raised, "hitting C2 on the East Ledge drops the top gate (13, 2)")
-	# Actually walk through the dropped gate at (13, 2) to the north door!
-	check(await walk_room_to(d, cell_center(13, 2)), "hero walks cleanly through the lowered top gate (13, 2)")
+	check(d.crystal_state == 1 and c2.lit and ledge_entry.raised and not top_gate.raised,
+			"the 1-dot crystal on the ledge wakes first (and the ledge entrance rises behind the hero)")
+	check(not north.is_open, "one awake crystal doesn't open the north door")
+	# Hit it again to lower the ledge entrance: an awake crystal stays awake.
+	await attack_facing(Vector2.UP)
+	check(d.crystal_state == 0 and c2.lit and not ledge_entry.raised, "hitting an awake crystal again only swaps the pillars")
+	# 2: back down to the hall crystal.
+	check(await walk_room_to(d, c1.position + Vector2(14, 0)), "hero walks back down off the ledge to the hall crystal")
+	await attack_facing(Vector2.LEFT)
+	check(d.crystal_state == 1 and c1.lit and c2.lit and not row1.raised, "the 2-dot crystal wakes second and Row 1 drops")
+	# 3: through the dropped row to the middle crystal.
+	check(await walk_room_to(d, c3.position + Vector2(14, 0)), "hero walks through the dropped Row 1 to the middle crystal")
+	await attack_facing(Vector2.LEFT)
+	check(c3.lit and north.is_open and Progress.has_dungeon(&"rsh_room5_solved") and not row2.raised,
+			"the 3-dot crystal wakes last: the north door opens and Row 2 drops")
+	check(await walk_room_to(d, cell_center(9, 1)), "hero walks through the dropped Row 2 to the north door")
 	check(await walk_through_door(d, &"north", "6"), "walking north out of Room 5 enters Room 6 (Guard Gallery)")
+
+
+## A crystal hit out of turn puts every awake crystal back to sleep (two heroes in co-op can
+## do this). Checked straight on the room's crystals, then the room is left as it was.
+func test_room5_wrong_order_resets() -> void:
+	var d := current_scene
+	d.load_room("5", &"east")
+	await frames(3)
+	var c1: Node = d.room_root.get_node("Crystal1")
+	var c2: Node = d.room_root.get_node("Crystal2")
+	var c3: Node = d.room_root.get_node("Crystal3")
+	c2.struck_by_sword(d.player.position)
+	await frames(2)
+	check(c2.lit, "the 1-dot crystal wakes")
+	c3.struck_by_sword(d.player.position)
+	await frames(2)
+	check(not c2.lit and not c3.lit and not d.room_root.get_node("Door_North").is_open,
+			"a crystal out of turn puts the awake ones back to sleep")
+	for c in [c2, c1, c3]:
+		c.struck_by_sword(d.player.position)
+		await frames(2)
+	check(c1.lit and c2.lit and c3.lit and d.room_root.get_node("Door_North").is_open,
+			"waking them again in order opens the north door")
+	# Leave Room 5 unsolved for the walk-through test that comes next.
+	Progress.dungeon.erase(&"rsh_room5_solved")
+	d.load_room("5", &"east")
+	await frames(3)
+
+
+## A defeated guard can leave a heart; walking over it gives one heart back.
+func test_heart_drop_heals(d: Node) -> void:
+	var hearts := get_nodes_in_group_under(d.room_root, &"heart_pickups")
+	check(hearts.size() == 1, "a defeated guard left a heart (drop chance set to 1 for the test)")
+	if hearts.is_empty():
+		return
+	var heart: Node2D = hearts[0]
+	d.player.health = d.player.max_health - 1
+	d.player.health_changed.emit(d.player.health)
+	await walk_room_to(d, heart.position)
+	await frames(4)
+	check(d.player.health == d.player.max_health and not is_instance_valid(heart),
+			"walking over the heart gives one heart back and it's gone")
+	check(absf(HeartPickup.DROP_CHANCE - 0.25) < 0.001, "guards drop a heart about one time in four")
+
+
+func get_nodes_in_group_under(parent: Node, group: StringName) -> Array:
+	return get_nodes_in_group(group).filter(func(n): return parent.is_ancestor_of(n))
 
 
 func test_room6_guard_gallery() -> void:
@@ -459,8 +526,13 @@ func test_room6_guard_gallery() -> void:
 		var g: Node2D = d.room_root.get_node("GalleryGuard%d" % (i + 1))
 		# Heal between waves so deterministic test focuses on room progression even if grazed
 		d.player.heal_full()
+		if i == 0:
+			HeartPickup.drop_chance = 1.0
 		check(await fight_guard_real(d, g), "GalleryGuard%d defeated with real combat" % (i + 1))
 		await frames(4)
+		if i == 0:
+			HeartPickup.drop_chance = 0.0
+			await test_heart_drop_heals(d)
 		if i < 2:
 			check(d.room_root.has_node("GalleryGuard%d" % (i + 2)), "Guard %d steps out after Guard %d falls" % [i + 2, i + 1])
 	check(north.is_open and south.is_open and Progress.has_dungeon(&"rsh_room6_cleared"),

@@ -523,7 +523,39 @@ func _add_crystal_3d(cryst: RootCrystal) -> void:
 	lt.omni_range = 3.5
 	lt.position.y = 0.85
 	r.add_child(lt)
-	_dynamic_entries.append({kind = &"crystal", node = cryst, root = r, shard = shard, mat = cmat, light = lt})
+	# Low stone socket with the crystal's order dots on its camera-facing side (Room 5's
+	# sequence clue), and a sky-blue ring that circles it once the crystal is woken in turn.
+	var socket := MeshInstance3D.new()
+	var sock := CylinderMesh.new()
+	sock.top_radius = 0.34
+	sock.bottom_radius = 0.40
+	sock.height = 0.18
+	sock.radial_segments = 8
+	socket.mesh = faceted(sock)
+	socket.material_override = _mat(Color(0.40, 0.43, 0.39))
+	socket.position.y = 0.09
+	r.add_child(socket)
+	var dot_mat := _mat(Color(0.90, 0.92, 0.82), 0.0, 0.5, 0.6)
+	for i in cryst.order_mark:
+		var dot := MeshInstance3D.new()
+		var ds := SphereMesh.new()
+		ds.radius = 0.095
+		ds.height = 0.19
+		dot.mesh = ds
+		dot.material_override = dot_mat
+		dot.position = Vector3((float(i) - (cryst.order_mark - 1) * 0.5) * 0.27, 0.15, 0.44)
+		r.add_child(dot)
+	var halo := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.44
+	tm.outer_radius = 0.58
+	halo.mesh = tm
+	halo.material_override = _mat(Color(0.55, 0.95, 1.0), 0.0, 0.3, 1.8)
+	halo.position.y = 0.68
+	halo.visible = cryst.lit
+	r.add_child(halo)
+	_dynamic_entries.append({kind = &"crystal", node = cryst, root = r, shard = shard, mat = cmat, light = lt,
+		halo = halo, dot_mat = dot_mat})
 
 
 func _add_pillar_3d(pillar: TogglePillar) -> void:
@@ -798,8 +830,9 @@ func _process(delta: float) -> void:
 		if is_instance_valid(_torch_lights[i]):
 			_torch_lights[i].light_energy = 1.3 + sin(t * 4.2 + i * 2.1) * 0.14
 	for entry in _dynamic_entries.duplicate():
-		var n: Node = entry.node
-		var r: Node3D = entry.root
+		# Untyped: a defeated guard is already freed, and a typed variable can't hold it.
+		var n = entry.node
+		var r = entry.root
 		if not is_instance_valid(n) or not is_instance_valid(r):
 			if is_instance_valid(r):
 				r.queue_free()
@@ -835,6 +868,13 @@ func _process(delta: float) -> void:
 				entry.light.light_color = col
 				entry.shard.rotation.y = t * 1.4
 				entry.shard.position.y = 0.68 + sin(t * 2.5) * 0.06
+				entry.halo.visible = n.lit
+				entry.halo.rotation = Vector3(0.35, -t * 0.9, 0.0)
+				entry.halo.position.y = entry.shard.position.y
+				var dot_col := Color(0.55, 0.95, 1.0) if n.lit else Color(0.90, 0.92, 0.82)
+				entry.dot_mat.albedo_color = dot_col
+				entry.dot_mat.emission = dot_col
+				entry.dot_mat.emission_energy_multiplier = 1.8 if n.lit else 0.5
 			&"pillar":
 				entry.body.position.y = lerpf(-0.46, 0.50, n.height_t)
 			&"turning":
@@ -867,14 +907,73 @@ func _process(delta: float) -> void:
 				entry.charge_arrow.visible = n.state == WardenBoss.State.CHARGE_WINDUP
 
 
+## The camera stays locked on the whole room, like an old top-down adventure, so the hero
+## can always see every door and puzzle piece, even from the far side of the room. It sits
+## back along CAMERA_OFFSET's angle as far as it needs to fit the room on screen, below the
+## HUD's top bar. The fit is worked out again when the room or the screen size changes.
+const FIT_MARGIN_TOP := 0.13            # share of the screen the HUD's hearts bar covers
+const FIT_MARGIN_BOTTOM := 0.03
+const FIT_MARGIN_SIDE := 0.02
+var _fit_key := ""
+var _fit_target := Vector3.ZERO
+var _fit_distance := 0.0
+
+
+func room_fit_points() -> Array[Vector3]:
+	var rw := float(level.ROOM_W)
+	var rh := float(level.ROOM_H)
+	return [Vector3(0, 0, 0), Vector3(rw, 0, 0), Vector3(0, 0, rh), Vector3(rw, 0, rh),
+		Vector3(0, 1.45, 0), Vector3(rw, 1.45, 0)]
+
+
+## Where the camera looks and how far back it sits to show the whole room.
+func fit_room_camera() -> void:
+	var size := get_viewport().get_visible_rect().size
+	var key := "%s %dx%d" % [level.current_room_id, int(size.x), int(size.y)]
+	if key == _fit_key:
+		return
+	_fit_key = key
+	var dir := CAMERA_OFFSET.normalized()
+	var center := Vector3(level.ROOM_W * 0.5, 0.0, level.ROOM_H * 0.5)
+	var saved := camera.global_transform
+	var pts := room_fit_points()
+	var shift := 0.0
+	var lo := 4.0
+	var hi := 60.0
+	for _i in 22:
+		var d := (lo + hi) * 0.5
+		var fits := false
+		for _j in 4:
+			var target := center + Vector3(0, 0, shift)
+			camera.global_transform = Transform3D(Basis(), target + dir * d).looking_at(target, Vector3.UP)
+			var min_x := INF
+			var max_x := -INF
+			var min_y := INF
+			var max_y := -INF
+			for p in pts:
+				var sp := camera.unproject_position(p)
+				min_x = minf(min_x, sp.x / size.x)
+				max_x = maxf(max_x, sp.x / size.x)
+				min_y = minf(min_y, sp.y / size.y)
+				max_y = maxf(max_y, sp.y / size.y)
+			fits = min_x >= FIT_MARGIN_SIDE and max_x <= 1.0 - FIT_MARGIN_SIDE \
+				and min_y >= FIT_MARGIN_TOP and max_y <= 1.0 - FIT_MARGIN_BOTTOM
+			# Slide the look point so the room sits in the middle of the free band.
+			var gap := (min_y - FIT_MARGIN_TOP) - (1.0 - FIT_MARGIN_BOTTOM - max_y)
+			shift += gap * level.ROOM_H * 0.5
+		if fits:
+			hi = d
+		else:
+			lo = d
+	camera.global_transform = saved
+	_fit_distance = hi
+	_fit_target = center + Vector3(0, 0, shift)
+
+
 func _update_camera(delta: float) -> void:
 	if camera == null:
 		return
-	var h := hero()
-	var center := Vector3(level.ROOM_W * 0.5, 0.5, level.ROOM_H * 0.5)
-	var target := center
-	if h:
-		# Blend slightly toward the hero while keeping the single-screen room cleanly framed
-		target = center.lerp(to_3d(h.global_position) + Vector3(0.0, 0.5, 0.0), 0.38)
-	camera.position = camera.position.lerp(target + CAMERA_OFFSET, clampf(delta * 6.0, 0.0, 1.0))
+	fit_room_camera()
+	var want := _fit_target + CAMERA_OFFSET.normalized() * _fit_distance
+	camera.position = camera.position.lerp(want, clampf(delta * 6.0, 0.0, 1.0))
 	camera.look_at(camera.position - CAMERA_OFFSET, Vector3.UP)

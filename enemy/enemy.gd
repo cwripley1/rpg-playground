@@ -6,7 +6,7 @@ extends CharacterBody2D
 ##
 ## The hero's sword fights back: each hit flashes the guard, knocks it back a step and
 ## stops it striking for a moment. Two hits (Items.GUARD_SWORD_HITS) defeat it, with a burst, and it's gone
-## until the level starts again.
+## until the level starts again. About one in four leaves a heart that heals (HeartPickup).
 ##
 ## In co-op the host's guards decide every strike, on either hero, and every sword hit
 ## on a guard; the joiner's guards only follow the host's and show what it sends (see
@@ -239,8 +239,21 @@ func defeat() -> void:
 	fx_parent.add_child(mist)
 	mist.emitting = true
 	get_tree().create_timer(1.0).timeout.connect(mist.queue_free)
+	if HeartPickup.rolls_heart(self):
+		drop_heart()
 	defeated.emit()
 	queue_free()
+
+
+## Leaves a heart where the guard fell (items/heart_pickup.gd).
+func drop_heart() -> void:
+	var heart := HeartPickup.new()
+	heart.name = "Heart_%s" % name
+	var host := get_parent()
+	if host.name == "Enemies" and host.get_parent() != null:
+		host = host.get_parent()    # keep the Enemies list for guards only
+	heart.position = host.to_local(global_position) if host is Node2D else position
+	host.add_child.call_deferred(heart)
 
 
 ## Slides the knockback out over a few frames, stopping at walls.

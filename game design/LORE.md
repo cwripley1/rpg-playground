@@ -55,7 +55,9 @@ the clearing, opening **Rootstone Hollow** — an old root-and-stone vault holdi
 the **sword**, the Warden guardian, and the **Stone gem**.
 
 ### 2. Gale Cliffs (wind)
-High, windy ledges reached by a path that shrubs have grown over. The sword
+High, windy ledges reached by a path that shrubs have grown over. The path leaves the Life
+Tree glade on its east side, where the hero can see it, since a wall of trees stands right
+behind the tree. The sword
 cuts through them. The chest sits on the highest ledge, with the **jump boots**
 and the **Gale gem**.
 

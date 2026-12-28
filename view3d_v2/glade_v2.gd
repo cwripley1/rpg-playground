@@ -13,6 +13,9 @@ extends Node3D
 const LEAF_SHADER := "res://view3d_v2/shaders/life_leaves_v2.gdshader"
 ## How fast the leaves move toward their new colour (per second).
 const LEAF_SPEED := 0.8
+## The path north to Gale Cliffs leaves the glade here, to the east of the Life Tree, so the
+## hero can see it. A wall of trees fills the forest right behind the tree.
+const NORTH_PATH_X := 37
 
 var view: Node3D                    # the View3DV2 that owns this
 var tree_root: Node3D               # "LifeTree"
@@ -402,6 +405,7 @@ func _root_piece(at: Vector3, dir: Vector2, radius: float, length: float, mat: M
 
 ## Dense forest backdrop behind the north border of the glade so distant canyon cliffs
 ## stay tucked behind the woodland canopy when the glade camera frames the Life Tree.
+## It runs unbroken behind the tree, with one gap for the north path on the east side.
 func build_north_backdrop(a: Vector2i) -> void:
 	var oak_mesh: ArrayMesh = view.build_tree_cluster_mesh(2.4, 2.15)
 	var mat := StandardMaterial3D.new()
@@ -416,9 +420,9 @@ func build_north_backdrop(a: Vector2i) -> void:
 	var tints := []
 	for row in 2:
 		for dx in range(-12, 14, 2):
-			if row == 0 and absi(dx) <= 1:
-				continue   # keep the north path opening clear
 			var bx := float(a.x) + dx + (1.0 if row == 1 else 0.0) + _rng.randf_range(-0.35, 0.35)
+			if absf(bx - (NORTH_PATH_X + 1.0)) < 2.2:
+				continue   # keep the north path, to the east of the tree, clear
 			var bz := float(a.y) - (5.4 + float(row) * 1.4) + _rng.randf_range(-0.4, 0.4)
 			var s := _rng.randf_range(1.25, 1.65)
 			var yaw := _rng.randf_range(-0.35, 0.35)
