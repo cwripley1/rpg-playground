@@ -260,7 +260,8 @@ func copy(s: Sprite2D, t: Sprite3D) -> void:
 			rp.position = Vector3(base.x / 16.0, -0.075, base.y / 16.0)
 			rp.scale = Vector3(pulse_r, 1.0, pulse_r)
 
-	var z_nudge := 0.02 * s.z_index + (0.06 if s.name == "Slash" else 0.0)
+	var shield_nudge := (0.28 * signf(s.z_index)) if s.name == "Shield" else 0.0
+	var z_nudge := 0.02 * s.z_index + (0.06 if s.name == "Slash" else 0.0) + shield_nudge
 	t.position = Vector3(middle.x / 16.0, up, base.y / 16.0 + z_nudge)
 	t.rotation = Vector3(deg_to_rad(LEAN), turn_y, tilt_z)
 	t.render_priority = clampi(s.z_index, -10, 10)
