@@ -32,6 +32,7 @@ var story: Array[StringName] = []      # story moments already shown, like "open
 var dungeon: Array[StringName] = []    # dungeon state flags, like "rsh_mossgate_open"
 var dungeon_visited: Array[StringName] = []  # dungeon room ids already seen, for the dungeon map
 var coins := 0                  # gold coins collected from defeated guards
+var sword_level := 0            # 0 = base (1 dmg), 1 = Honed (2 dmg), 2 = Spirit (3 dmg)
 var spawn_at: StringName = &""         # transient spawn point when changing between overworld and dungeon
 
 
@@ -105,7 +106,7 @@ func to_data() -> Dictionary:
 		"version": SAVE_VERSION,
 		"items": items, "gems": gems, "opened": opened, "books": books, "cleared": cleared,
 		"active_item": active_item, "story": story, "dungeon": dungeon,
-		"dungeon_visited": dungeon_visited, "coins": coins,
+		"dungeon_visited": dungeon_visited, "coins": coins, "sword_level": sword_level,
 	}
 
 
@@ -226,6 +227,13 @@ func spend_coins(amount: int) -> bool:
 	return true
 
 
+## Upgrades sword power one level (max Items.SWORD_UPGRADE_COSTS.size()).
+func upgrade_sword() -> int:
+	sword_level = mini(sword_level + 1, Items.SWORD_UPGRADE_COSTS.size())
+	_changed()
+	return sword_level
+
+
 ## Forgets everything, as for a new game, and saves that.
 func reset() -> void:
 	_clear()
@@ -274,6 +282,7 @@ func _apply(data: Dictionary) -> void:
 		dungeon = _names(data.get("dungeon"))
 		dungeon_visited = _names(data.get("dungeon_visited"))
 		coins = maxi(0, int(data.get("coins", 0)))
+		sword_level = clampi(int(data.get("sword_level", 0)), 0, Items.SWORD_UPGRADE_COSTS.size())
 		# A game saved before the story was told has already begun: skip the opening.
 		if not data.has("story") and not (items.is_empty() and gems.is_empty() and books.is_empty()):
 			story.append(&"opening")
@@ -290,6 +299,7 @@ func _clear() -> void:
 	dungeon.clear()
 	dungeon_visited.clear()
 	coins = 0
+	sword_level = 0
 	active_item = &""
 	spawn_at = &""
 

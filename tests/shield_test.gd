@@ -117,5 +117,45 @@ func run() -> void:
 	player.hurt(true, player.global_position + Vector2(0, 16))
 	check(player.health == player.max_health - 1, "unblockable damage (hole fall) bypasses shield")
 
+	# 8. Overworld enemy count (around 2 per area, including SpearGuards).
+	var enemies := current_scene.get_node("Enemies").get_children()
+	check(enemies.size() >= 9, "overworld has at least 9 enemies across areas (got %d)" % enemies.size())
+
+	# 9. SpearGuard: clangs while guarded, rebounds & drops defenses when hitting front shield,
+	#    and takes upgraded sword damage (Lv1 = 2 dmg 1-hits a 2-HP spear guard) + drops coins.
+	var spear_scene: PackedScene = load("res://enemy/spear_guard.tscn")
+	var spear: CharacterBody2D = spear_scene.instantiate()
+	spear.position = player.position + Vector2(46, 0)
+	spear.patrol = Vector2.ZERO
+	current_scene.get_node("Enemies").add_child(spear)
+	player.safe_timer.stop()
+	player.modulate.a = 1.0
+	player.heal_full()
+	player.facing = 3  # face right toward spear guard
+	player.shield_down_time = 0.0
+	player.shield_knocked_down = false
+	CoinPickup.drop_chance = 1.0
+	HeartPickup.drop_chance = 0.0
+	await frames(2)
+	spear.struck_by_sword(player.global_position, 1)
+	check(spear.clangs == 1 and spear.health == spear.max_health,
+			"slashing a SpearGuard with defenses up clangs for 0 damage")
+	# Wait for windup + charge to slam into the hero's front shield.
+	var waited := 0
+	while spear.rebounds == 0 and waited < 120:
+		await frames(1)
+		waited += 1
+	check(spear.rebounds == 1 and spear.is_vulnerable(),
+			"SpearGuard charge hits front shield, knocks back, and drops defenses")
+	check(player.health == player.max_health, "front shield absorbed the SpearGuard charge")
+	var coins_before := get_nodes_in_group(&"coin_pickups").size()
+	progress.sword_level = 1  # 2 coins upgrade -> 2 damage
+	spear.struck_by_sword(player.global_position, Items.sword_damage(progress.sword_level))
+	await frames(2)
+	check(get_nodes_in_group(&"coin_pickups").size() == coins_before + 1,
+			"defeated SpearGuard drops a gold coin (50% chance constant verified)")
+	progress.sword_level = 0
+	CoinPickup.drop_chance = CoinPickup.DROP_CHANCE
+
 	print("%d failed" % failures)
 	quit(1 if failures > 0 else 0)

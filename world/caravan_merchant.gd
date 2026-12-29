@@ -53,25 +53,41 @@ func can_open_from(pos: Vector2) -> bool:
 	return pos.distance_to(counter) <= INTERACT_REACH
 
 
-## Sells 1 heart for HEART_PRICE coins when the hero is hurt and can afford it.
+## Sells 1 heart for HEART_PRICE (2) coins when hurt, or upgrades sword power
+## (2 coins for Lv1 = 2 dmg, 4 coins for Lv2 = 3 dmg).
 func try_open() -> bool:
 	var player: Node = level.get_node_or_null("Player") if level else null
 	var hud: Node = level.get_node_or_null("HUD") if level else null
 	if player == null:
 		return false
-	if player.health >= player.max_health:
+	if player.health < player.max_health:
+		if not Progress.spend_coins(HEART_PRICE):
+			if hud and hud.has_method("show_note"):
+				hud.show_note("Goblin: Hearts cost %d coins each! You have %d." % [HEART_PRICE, Progress.coins])
+			return false
+		player.heal(1)
+		if _buy_sfx:
+			_buy_sfx.play()
 		if hud and hud.has_method("show_note"):
-			hud.show_note("Goblin: Full hearts already! Come back when you're hurt.")
-		return false
-	if not Progress.spend_coins(HEART_PRICE):
+			hud.show_note("Goblin: One heart for %d coins! Pleasure doin' business!" % HEART_PRICE)
+		purchased.emit()
+		return true
+	# Full hearts: offer the next sword power upgrade (2 coins, then 4 coins).
+	var level_idx := Progress.sword_level
+	if level_idx >= Items.SWORD_UPGRADE_COSTS.size():
 		if hud and hud.has_method("show_note"):
-			hud.show_note("Goblin: Hearts cost %d coins each! You have %d." % [HEART_PRICE, Progress.coins])
+			hud.show_note("Goblin: Full hearts and max sword! Come back when you're hurt.")
 		return false
-	player.heal(1)
+	var cost: int = Items.SWORD_UPGRADE_COSTS[level_idx]
+	if not Progress.spend_coins(cost):
+		if hud and hud.has_method("show_note"):
+			hud.show_note("Goblin: Sword Lv%d costs %d coins! You have %d." % [level_idx + 1, cost, Progress.coins])
+		return false
+	var next_lv: int = Progress.upgrade_sword()
 	if _buy_sfx:
 		_buy_sfx.play()
 	if hud and hud.has_method("show_note"):
-		hud.show_note("Goblin: One heart for %d coins! Pleasure doin' business!" % HEART_PRICE)
+		hud.show_note("Goblin: Sword upgraded to Lv%d (%d dmg) for %d coins!" % [next_lv, Items.sword_damage(next_lv), cost])
 	purchased.emit()
 	return true
 

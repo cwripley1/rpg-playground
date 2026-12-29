@@ -237,10 +237,18 @@ func test_caravan_merchant() -> void:
 		return
 	var player: Node2D = current_scene.get_node("Player")
 	check(caravan.can_open_from(caravan.global_position + Vector2(0, 14)), "hero can interact from in front of the cart")
-	# Full hearts: merchant won't charge.
-	Progress.coins = 5
+	# Full hearts + base sword: upgrades sword to Lv1 (2 coins), then Lv2 (4 coins), then refuses.
+	Progress.sword_level = 0
+	Progress.coins = 7
 	player.heal_full()
-	check(not caravan.try_open() and Progress.coins == 5, "won't sell a heart when hearts are already full")
+	check(caravan.try_open() and Progress.sword_level == 1 and Progress.coins == 5
+			and Items.sword_damage(Progress.sword_level) == 2,
+			"upgrades sword to Lv1 (2 dmg) for 2 coins")
+	check(caravan.try_open() and Progress.sword_level == 2 and Progress.coins == 1
+			and Items.sword_damage(Progress.sword_level) == 3,
+			"upgrades sword to Lv2 (3 dmg) for 4 coins")
+	check(not caravan.try_open() and Progress.coins == 1,
+			"won't charge when hearts are full and sword is already max level")
 	# Hurt, but fewer than 2 coins: refused.
 	player.health = player.max_health - 1
 	Progress.coins = 1
@@ -251,6 +259,7 @@ func test_caravan_merchant() -> void:
 	check(caravan.try_open() and Progress.coins == 2 and player.health == player.max_health,
 			"sells 1 heart for 2 coins and heals the hero")
 	Progress.coins = 0
+	Progress.sword_level = 0
 
 
 func test_old_saves_skip_the_opening() -> void:

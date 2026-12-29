@@ -693,6 +693,7 @@ func test_last_heart_fall() -> void:
 ## strike for a moment, and two hits defeat it with a burst.
 func test_sword_hurts_guards() -> void:
 	var player := current_scene.get_node("Player")
+	var total_guards: int = current_scene.get_node("Enemies").get_child_count()
 	var guard := current_scene.get_node("Enemies").get_child(0)
 	guard.speed = 0.0
 	check(Progress.has_item(&"sword"), "the hero has the sword for this test")
@@ -715,10 +716,10 @@ func test_sword_hurts_guards() -> void:
 			check(root.get_tree().get_nodes_in_group(&"hit_bursts").size() > 0, "a defeated guard goes with a burst")
 		await frames(25)            # the swing ends
 	await frames(2)
-	check(current_scene.get_node("Enemies").get_child_count() == 3, "the other guards are still there")
+	check(current_scene.get_node("Enemies").get_child_count() == total_guards - 1, "the other guards are still there")
 	current_scene.get_node("HUD")._on_play_again_pressed()
 	await frames(10)
-	check(current_scene.get_node("Enemies").get_child_count() == 4, "Play again brings the guards back")
+	check(current_scene.get_node("Enemies").get_child_count() == total_guards, "Play again brings the guards back")
 
 
 ## Which way the hero walks into a blocker: away from the shrine's middle.
