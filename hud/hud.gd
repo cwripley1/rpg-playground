@@ -13,6 +13,7 @@ const SLOT_EMPTY := preload("res://art/ui/slot_empty.png")
 var player: Node                # set by main.gd
 var slots := {}
 var _note_tween: Tween                 # item id -> its button in the wheel
+var _coins_shown := 0
 
 @onready var hearts: Array = $Hearts.get_children()
 @onready var heart_template: Sprite2D = $Hearts/Heart1
@@ -43,7 +44,10 @@ func _ready() -> void:
 		gem.position = Vector2(i * 13, 0)
 		$Gems.add_child(gem)
 	Progress.changed.connect(show_gems)
+	Progress.changed.connect(show_coins)
 	show_gems()
+	_coins_shown = Progress.coins
+	show_coins()
 	Updates.checked.connect(_on_update_checked)
 	_on_update_checked(Updates.state)    # the check at launch may already be done
 	_add_save_files_button()
@@ -59,7 +63,7 @@ func _restyle() -> void:
 	var big := UiStyle.big_theme()
 	for node: Control in [$Settings, $MapScreen, $UpdateNotice]:
 		node.theme = small
-	for node: Control in [$ItemWheel, $Message, $Note, $BookCount]:
+	for node: Control in [$ItemWheel, $Message, $Note, $BookCount, $CoinCount]:
 		node.theme = big
 	$Settings.color = UiStyle.SHADE
 	$ItemWheel.color = UiStyle.SHADE
@@ -97,6 +101,14 @@ func _restyle() -> void:
 	add_child(bar)
 	move_child(bar, 0)
 	_fit_top_bar()
+	# A small plate behind the gold coin counter below the top bar.
+	var coin_bar := Panel.new()
+	coin_bar.name = "CoinBar"
+	coin_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coin_bar.add_theme_stylebox_override("panel", UiStyle.plate())
+	add_child(coin_bar)
+	move_child(coin_bar, 1)
+	_fit_coin_bar()
 	# Round glass plates behind the settings cog and the map button.
 	for button: Control in [$Cog, $MapButton]:
 		var disc := Panel.new()
@@ -167,11 +179,12 @@ func _restyle() -> void:
 ## Fades the hearts, book count, gems and cog out (or back in) without changing what
 ## they show.
 func _show_top_bar(shown: bool) -> void:
-	for node: CanvasItem in [$Hearts, $Gems, $BookIcon, $BookCount, $Cog]:
+	for node: CanvasItem in [$Hearts, $Gems, $BookIcon, $BookCount, $CoinIcon, $CoinCount, $Cog]:
 		node.modulate.a = 1.0 if shown else 0.0
-	var bar := get_node_or_null("TopBar") as CanvasItem
-	if bar:
-		bar.modulate.a = 1.0 if shown else 0.0
+	for bar_name in ["TopBar", "CoinBar"]:
+		var bar := get_node_or_null(bar_name) as CanvasItem
+		if bar:
+			bar.modulate.a = 1.0 if shown else 0.0
 
 
 ## The plate behind the hearts reaches just past the last gem, however many hearts show.
@@ -182,6 +195,16 @@ func _fit_top_bar() -> void:
 	var right: float = $Gems.position.x + (Progress.GEMS.size() - 1) * 13 + 9
 	bar.position = Vector2(4, 3)
 	bar.size = Vector2(right - 4, 22)
+
+
+## Sizes the plate behind the gold coin counter to fit the current digit count.
+func _fit_coin_bar() -> void:
+	var bar := get_node_or_null("CoinBar") as Panel
+	if not bar:
+		return
+	var digits: int = maxi(1, $CoinCount.text.length())
+	bar.position = Vector2(4, 27)
+	bar.size = Vector2(26 + digits * 8, 18)
 
 
 func _process(_delta: float) -> void:
@@ -282,6 +305,17 @@ func show_gems() -> void:
 			gem.scale = Vector2(1.75, 1.75)
 			create_tween().tween_property(gem, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		gem.texture = next_tex
+
+
+## Shows the total gold coins collected, popping the icon when a new coin is picked up.
+func show_coins() -> void:
+	var count := Progress.coins
+	$CoinCount.text = str(count)
+	_fit_coin_bar()
+	if count > _coins_shown:
+		$CoinIcon.scale = Vector2(1.5, 1.5)
+		create_tween().tween_property($CoinIcon, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_coins_shown = count
 
 
 ## Pauses the game while the wheel is open.

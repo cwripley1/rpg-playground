@@ -6,7 +6,8 @@ extends CharacterBody2D
 ##
 ## The hero's sword fights back: each hit flashes the guard, knocks it back a step and
 ## stops it striking for a moment. Two hits (Items.GUARD_SWORD_HITS) defeat it, with a burst, and it's gone
-## until the level starts again. About one in four leaves a heart that heals (HeartPickup).
+## until the level starts again. About one in four leaves a heart that heals (HeartPickup),
+## and half leave a gold coin (CoinPickup).
 ##
 ## In co-op the host's guards decide every strike, on either hero, and every sword hit
 ## on a guard; the joiner's guards only follow the host's and show what it sends (see
@@ -239,8 +240,11 @@ func defeat() -> void:
 	fx_parent.add_child(mist)
 	mist.emitting = true
 	get_tree().create_timer(1.0).timeout.connect(mist.queue_free)
-	if HeartPickup.rolls_heart(self):
+	var dropped_heart := HeartPickup.rolls_heart(self)
+	if dropped_heart:
 		drop_heart()
+	if CoinPickup.rolls_coin(self):
+		drop_coin(Vector2(16, 0) if dropped_heart else Vector2.ZERO)
 	defeated.emit()
 	queue_free()
 
@@ -254,6 +258,18 @@ func drop_heart() -> void:
 		host = host.get_parent()    # keep the Enemies list for guards only
 	heart.position = host.to_local(global_position) if host is Node2D else position
 	host.add_child.call_deferred(heart)
+
+
+## Leaves a gold coin where the guard fell (items/coin_pickup.gd).
+func drop_coin(offset := Vector2.ZERO) -> void:
+	var coin := CoinPickup.new()
+	coin.name = "Coin_%s" % name
+	var host := get_parent()
+	if host.name == "Enemies" and host.get_parent() != null:
+		host = host.get_parent()    # keep the Enemies list for guards only
+	var drop_pos := global_position + offset
+	coin.position = host.to_local(drop_pos) if host is Node2D else position + offset
+	host.add_child.call_deferred(coin)
 
 
 ## Slides the knockback out over a few frames, stopping at walls.

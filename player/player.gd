@@ -37,6 +37,8 @@ var owned: Array[StringName]:
 	get: return Progress.items
 var active_item: StringName:       # the wheel item the item button uses
 	get: return Progress.active_item
+var coins: int:                    # gold coins collected, backed by Progress
+	get: return Progress.coins
 var jump_time := -1.0           # seconds into a jump, or -1 when on the ground
 var swing_time := -1.0          # seconds into a sword swing, or -1
 var swing_hit_guards := {}      # guard/target instance id -> true (hit at most once per swing)
@@ -96,6 +98,11 @@ func heal(amount := 1) -> void:
 func heal_full() -> void:
 	health = max_health
 	health_changed.emit(health)
+
+
+## Adds `amount` gold coins to the hero's count (a coin a guard dropped).
+func collect_coin(amount := 1) -> void:
+	Progress.add_coins(amount)
 
 
 func _physics_process(delta: float) -> void:

@@ -98,6 +98,7 @@ static func _player_state(player: Node2D, progress: Node) -> Dictionary:
 		"items": _str_array(progress.get("items")) if progress else [],
 		"active_item": String(progress.get("active_item")) if progress else "",
 		"gems": _str_array(progress.get("gems")) if progress else [],
+		"coins": int(progress.get("coins")) if progress else 0,
 		"interactable": interact_info,
 	}
 
