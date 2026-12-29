@@ -114,7 +114,7 @@ func _physics_process(delta: float) -> void:
 					_stick_in_stone(col)
 				elif col is Node and col.is_in_group(&"heroes"):
 					if col.name != "Friend" and col.has_method("hurt"):
-						col.hurt()
+						col.hurt(false, global_position)
 					_spawn_burst(col.global_position)
 					_enter_state(State.IDLE)
 				else:
@@ -150,7 +150,7 @@ func _do_stomp_slam() -> void:
 				continue
 			if hero.global_position.distance_to(global_position) <= STOMP_RADIUS:
 				if hero.has_method("hurt"):
-					hero.hurt()
+					hero.hurt(false, global_position)
 				_spawn_burst(hero.global_position)
 
 

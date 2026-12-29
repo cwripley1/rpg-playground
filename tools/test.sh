@@ -40,6 +40,10 @@ grep -q "^0 failed" /tmp/dungeon_test_v2.log
 timeout 180 "$HOME/godot/godot" --headless --fixed-fps 60 --path . --script tests/agent_driver_test.gd 2>&1 | tee /tmp/agent_driver_test.log
 if grep -q "SCRIPT ERROR" /tmp/agent_driver_test.log; then exit 1; fi
 grep -q "^0 failed" /tmp/agent_driver_test.log
+# Shield state & combat rules (game design/COMBAT.md).
+timeout 180 "$HOME/godot/godot" --headless --fixed-fps 60 --path . --script tests/shield_test.gd 2>&1 | tee /tmp/shield_test.log
+if grep -q "SCRIPT ERROR" /tmp/shield_test.log; then exit 1; fi
+grep -q "^0 failed" /tmp/shield_test.log
 # Two copies of the game play co-op together, like two phones on the same Wi-Fi.
 tools/coop_test.sh
 VIEW3D=1 tools/coop_test.sh
