@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://chests/chest.tscn" id="3_kek77"]
 [ext_resource type="PackedScene" path="res://book/book.tscn" id="3_ycdy4"]
 [ext_resource type="PackedScene" path="res://enemy/enemy.tscn" id="5_vivmo"]
+[ext_resource type="PackedScene" path="res://enemy/spear_guard.tscn" id="spear_guard"]
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="7_yaehf"]
 [ext_resource type="AudioStream" path="res://art/theme_plain.ogg" id="9_cegan"]
 [ext_resource type="PackedScene" path="res://shrine/shrine.tscn" id="10_4c57u"]
@@ -271,6 +272,26 @@ patrol = Vector2(0, 64)
 
 [node name="Enemy4" parent="Enemies" unique_id=1162987045 instance=ExtResource("5_vivmo")]
 position = Vector2(104, 360)
+
+[node name="Enemy5" parent="Enemies" instance=ExtResource("5_vivmo")]
+position = Vector2(408, 552)
+patrol = Vector2(48, 0)
+
+[node name="SpearGuard1" parent="Enemies" instance=ExtResource("spear_guard")]
+position = Vector2(520, 88)
+patrol = Vector2(40, 0)
+
+[node name="SpearGuard2" parent="Enemies" instance=ExtResource("spear_guard")]
+position = Vector2(200, 424)
+patrol = Vector2(-48, 0)
+
+[node name="SpearGuard3" parent="Enemies" instance=ExtResource("spear_guard")]
+position = Vector2(792, 408)
+patrol = Vector2(48, 0)
+
+[node name="SpearGuard4" parent="Enemies" instance=ExtResource("spear_guard")]
+position = Vector2(536, 568)
+patrol = Vector2(48, 0)
 
 [node name="Player" parent="." unique_id=1915779788 instance=ExtResource("7_yaehf")]
 position = Vector2(472, 376)

@@ -80,7 +80,7 @@ func wanted(s: Node) -> bool:
 		return false
 	if s.name == "Sprite" and owner_node.scene_file_path == "res://items/bomb.tscn":
 		return false
-	if s.name == "Sprite" and owner_node.is_in_group("guards"):
+	if s.name == "Sprite" and owner_node.is_in_group("guards") and not owner_node.is_in_group("spear_guards"):
 		return false # guards are 3D polygonal models in things_3d_v2.gd
 	if s.get_canvas_layer_node() != null:
 		return false

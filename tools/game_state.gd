@@ -244,7 +244,10 @@ static func _dungeon_entities(scene: Node) -> Dictionary:
 		elif child.is_in_group(&"guards"):
 			base["health"] = int(child.get("health"))
 			base["max_health"] = int(child.get("max_health"))
-			base["stunned"] = snappedf(float(child.get("stunned")), 0.01)
+			base["stunned"] = snappedf(float(child.get("stunned")), 0.01) if child.get("stunned") != null else 0.0
+			if child.is_in_group(&"spear_guards"):
+				base["kind"] = "spear_guard"
+				base["vulnerable"] = child.is_vulnerable() if child.has_method("is_vulnerable") else false
 			entities["enemies"].append(base)
 		elif child.is_in_group(&"sword_stones"):
 			base["kind"] = "sword_stone"

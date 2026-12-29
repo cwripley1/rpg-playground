@@ -166,20 +166,20 @@ func show_strike(hero: Node2D) -> void:
 
 
 ## The hero's sword reached us. In co-op the joiner asks the host, which decides.
-func struck_by_sword(from: Vector2) -> void:
+func struck_by_sword(from: Vector2, damage := 1) -> void:
 	if health <= 0:
 		return
 	if Coop.follows_host():
-		Coop.strike_guard(self, from)
+		Coop.strike_guard(self, from, damage)
 		return
-	take_hit(from)
+	take_hit(from, damage)
 
 
 ## One sword hit: on the host, or playing alone.
-func take_hit(from: Vector2) -> void:
+func take_hit(from: Vector2, damage := 1) -> void:
 	if health <= 0:
 		return
-	health -= 1
+	health = maxi(0, health - maxi(1, damage))
 	wind_up = -1.0              # the strike it was winding up is lost
 	stunned = STUN
 	knock = from.direction_to(global_position) * KNOCKBACK

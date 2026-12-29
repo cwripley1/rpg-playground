@@ -5,6 +5,7 @@ extends Node3D
 ## animated goblin merchant who hops happily when you buy a heart.
 
 const HEART_TEX := preload("res://art/heart.png")
+const SWORD_TEX := preload("res://art/ui/icon_sword.png")
 
 var level: Node2D
 var view: Node3D
@@ -205,6 +206,13 @@ func _build_cart(parent: Node3D) -> void:
 	parent.add_child(heart_sprite)
 	for ci in 3:
 		_cyl(parent, 0.08, 0.08, 0.032, Vector3(-0.28 + (ci % 2) * 0.13, 0.77 + (ci / 2) * 0.032, 0.69), gold, Vector3.ZERO, 10)
+	var sword_sprite := Sprite3D.new()
+	sword_sprite.texture = SWORD_TEX
+	sword_sprite.pixel_size = 0.022
+	sword_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sword_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sword_sprite.position = Vector3(0.06, 0.94, 0.68)
+	parent.add_child(sword_sprite)
 	_box(parent, Vector3(0.32, 0.24, 0.24), Vector3(0.32, 0.86, 0.65), wood_dark)
 
 

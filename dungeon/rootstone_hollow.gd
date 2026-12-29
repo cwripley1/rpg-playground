@@ -10,6 +10,7 @@ const TILE := 16
 const ROOM_W := 19
 const ROOM_H := 11
 const ENEMY_SCENE := preload("res://enemy/enemy.tscn")
+const SPEAR_GUARD_SCENE := preload("res://enemy/spear_guard.tscn")
 const BLOCKER_SCENE := preload("res://blockers/blocker.tscn")
 const CHEST_SCENE := preload("res://chests/chest.tscn")
 ## Room 5's crystals in the order they must be hit (their socket dots: 1, 2, 3).
@@ -427,6 +428,12 @@ func _build_room_3(from_side: StringName) -> void:
 	guard.loop_pause_time = 1.4
 	room_root.add_child(guard)
 
+	var spear: CharacterBody2D = SPEAR_GUARD_SCENE.instantiate()
+	spear.name = "Room3SpearGuard"
+	spear.position = cell_center(14, 7)
+	spear.patrol = Vector2(0, -32)
+	room_root.add_child(spear)
+
 
 func _build_room_4() -> void:
 	# 4. Sword Ring: four standing stones, Sword Stone in center, shrubs sealing SW exit.
@@ -504,6 +511,12 @@ func _build_room_r(from_side: StringName) -> void:
 	guard.patrol = Vector2(-32, 0)
 	guard.speed = 36.0
 	room_root.add_child(guard)
+
+	var spear: CharacterBody2D = SPEAR_GUARD_SCENE.instantiate()
+	spear.name = "TunnelSpearGuard"
+	spear.position = cell_center(15, 7)
+	spear.patrol = Vector2(0, -24)
+	room_root.add_child(spear)
 
 
 func _build_room_5(from_side: StringName) -> void:

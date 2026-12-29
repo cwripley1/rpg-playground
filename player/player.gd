@@ -226,17 +226,19 @@ func swing_sword() -> void:
 func _check_sword_hits() -> void:
 	var forward: Vector2 = FACING_VECTORS[facing]
 	var blade_center := global_position + forward * 10.0
+	var dmg: int = Items.sword_damage(Progress.sword_level)
 	for guard in get_tree().get_nodes_in_group(&"guards"):
 		if guard is Node2D and not swing_hit_guards.has(guard.get_instance_id()):
 			if guard.global_position.distance_to(blade_center) <= 19.0:
 				swing_hit_guards[guard.get_instance_id()] = true
-				guard.struck_by_sword(global_position)
+				guard.struck_by_sword(global_position, dmg)
 	for target in get_tree().get_nodes_in_group(&"sword_targets"):
 		if target is Node2D and not swing_hit_guards.has(target.get_instance_id()):
 			var reach: float = target.get("sword_reach") if target.get("sword_reach") != null else 19.0
 			if target.global_position.distance_to(blade_center) <= reach:
 				swing_hit_guards[target.get_instance_id()] = true
-				target.struck_by_sword(global_position)
+				if target.has_method("struck_by_sword"):
+					target.struck_by_sword(global_position)
 
 
 func use_item() -> void:
