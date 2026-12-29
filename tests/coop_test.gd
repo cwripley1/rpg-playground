@@ -205,6 +205,7 @@ func join_shared_world() -> void:
 	# Stand next to a guard. The host's guard strikes, and the joiner loses the heart.
 	var growls_before: int = guard.growls
 	player.position = guard.position + Vector2(-14, 0)
+	player.facing = 1               # back turned to the guard so the front shield doesn't block
 	check(await until(func(): return guard.growls > growls_before, 5.0), "the joiner hears the host's guard growl")
 	check(await until(func(): return player.health == 2, 3.0), "the host's guard takes one of the joiner's hearts")
 	check(guard.hits > 0, "the joiner sees the strike land on its hero")

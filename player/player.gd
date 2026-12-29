@@ -3,6 +3,7 @@ extends CharacterBody2D
 
 signal health_changed(health: int)
 signal items_changed            # something was picked up, or the active item changed
+signal shield_blocked(from_pos: Vector2)  # front shield blocked an incoming hit
 
 const FACING_VECTORS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
 const BOMB := preload("res://items/bomb.tscn")
@@ -16,6 +17,9 @@ const SWING_FPS := 18.0
 const WALK_FPS := 15.0          # walk frames a second, matched to the speed so feet don't slide
 const FALL_TIME := 0.6          # seconds to fall out of sight into a hole
 const FALL_REACH := 6.0         # the hero falls once its middle is this close to a hole's middle
+const SHIELD_SWING_DROP := 1.0  # seconds the shield drops each time a sword swing starts
+const SHIELD_KNOCKBACK_DISABLE := 2.0  # seconds a knockback hit disables the shield
+const SHIELD_FRONT_COS := 0.5   # cos(60 deg): covers a 120-degree arc in front of the hero
 
 @export var speed := 100.0      # pixels per second
 ## Hearts at the start. Each Spirit Gem found adds one more, so 7 with all four.
@@ -42,6 +46,9 @@ var coins: int:                    # gold coins collected, backed by Progress
 var jump_time := -1.0           # seconds into a jump, or -1 when on the ground
 var swing_time := -1.0          # seconds into a sword swing, or -1
 var swing_hit_guards := {}      # guard/target instance id -> true (hit at most once per swing)
+var shield_down_time := 0.0     # seconds until the shield comes back up (0 = active)
+var shield_knocked_down := false  # true while disabled by a knockback hit (for visuals)
+var shields_blocked := 0        # counted for tests
 var fall_time := -1.0           # seconds into a fall down a hole, or -1
 var fall_into := Vector2.ZERO   # the middle of the hole we're falling into
 var held := false               # true while a story box is open in co-op: the hero waits
@@ -106,6 +113,10 @@ func collect_coin(amount := 1) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if shield_down_time > 0.0:
+		shield_down_time = maxf(0.0, shield_down_time - delta)
+		if shield_down_time == 0.0:
+			shield_knocked_down = false
 	if is_falling():
 		move_input = Vector2.ZERO
 		update_fall(delta)
@@ -183,6 +194,7 @@ func swing_sword() -> void:
 		return
 	swing_time = 0.0
 	swing_hit_guards.clear()
+	drop_shield(SHIELD_SWING_DROP, false)
 	var forward: Vector2 = FACING_VECTORS[facing]
 	# The slash sheet has the hero swinging the sword in each direction, so swap
 	# the walking picture for it until the swing ends.
@@ -388,10 +400,41 @@ func pick_view(direction: Vector2) -> int:
 	return slant
 
 
-## A guard's strike landed, or we fell down a hole: one heart less.
-func hurt(always := false) -> void:
+## True when the hero's front shield is raised and ready to block.
+func is_shield_up() -> bool:
+	return health > 0 and shield_down_time <= 0.0 and not is_falling()
+
+
+## Drops the shield for `duration` seconds without shortening an already longer disable.
+func drop_shield(duration: float, from_knockback := false) -> void:
+	if duration <= 0.0:
+		return
+	shield_down_time = maxf(shield_down_time, duration)
+	if from_knockback:
+		shield_knocked_down = true
+
+
+## True when an attack originating at `from_pos` arrives within the front shield arc.
+func is_hit_in_front(from_pos: Vector2) -> bool:
+	if from_pos == Vector2.INF:
+		return false
+	var to_attacker := global_position.direction_to(from_pos)
+	if to_attacker == Vector2.ZERO:
+		return false
+	return FACING_VECTORS[facing].dot(to_attacker) >= SHIELD_FRONT_COS
+
+
+## A guard's strike landed, or we fell down a hole: one heart less unless blocked by the shield.
+## A knockback hit disables the shield for SHIELD_KNOCKBACK_DISABLE seconds.
+func hurt(always := false, from_pos := Vector2.INF, knockback := false) -> void:
 	if (not safe_timer.is_stopped() and not always) or health <= 0:
 		return                  # hit a moment ago, so we are safe for now
+	if not always and is_shield_up() and is_hit_in_front(from_pos):
+		shields_blocked += 1
+		shield_blocked.emit(from_pos)
+		return
+	if not always and knockback:
+		drop_shield(SHIELD_KNOCKBACK_DISABLE, true)
 	health -= 1
 	health_changed.emit(health)
 	safe_timer.start()

@@ -143,7 +143,7 @@ func land_strike() -> void:
 	var on_friend: bool = victim.name == "Friend"   # the other phone's hero, in co-op
 	show_strike(victim)
 	if not on_friend:
-		victim.hurt()
+		victim.hurt(false, global_position)
 	Coop.enemy_hit(self, on_friend)
 
 

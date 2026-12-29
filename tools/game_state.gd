@@ -95,6 +95,8 @@ static func _player_state(player: Node2D, progress: Node) -> Dictionary:
 		"is_swinging": player.is_swinging() if player.has_method("is_swinging") else false,
 		"is_jumping": player.is_jumping() if player.has_method("is_jumping") else false,
 		"is_falling": player.is_falling() if player.has_method("is_falling") else false,
+		"shield_up": player.is_shield_up() if player.has_method("is_shield_up") else false,
+		"shield_down_time": snappedf(float(player.get("shield_down_time")), 0.01) if player.get("shield_down_time") != null else 0.0,
 		"items": _str_array(progress.get("items")) if progress else [],
 		"active_item": String(progress.get("active_item")) if progress else "",
 		"gems": _str_array(progress.get("gems")) if progress else [],

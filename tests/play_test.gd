@@ -474,12 +474,15 @@ func test_guards_attack() -> void:
 	check(await until(func(): return guard.growls >= 1, 1.5) and guard.get_node("Growl").playing,
 			"a guard with the hero in reach growls")
 	check(player.health == 3 and guard.hits == 0, "the growl comes before the hit")
-	check(await until(func(): return player.health == 2, 1.0), "the strike takes one heart")
+	check(await until(func(): return player.shields_blocked == 1, 1.0) and player.health == 3,
+			"facing the guard automatically blocks its strike with the shield")
+	Input.action_release("move_right")
+	player.facing = 1               # turn back to the guard so its strikes land
+	check(await until(func(): return player.health == 2, 1.5), "the strike from behind takes one heart")
 	var first_hit := Time.get_ticks_msec()
 	var bursts := root.get_tree().get_nodes_in_group(&"hit_bursts")
-	check(bursts.size() == 1 and bursts[0].get_node("Hit").playing, "the hit shows a small burst and plays the hit sound")
+	check(bursts.size() >= 1 and bursts[-1].get_node("Hit").playing, "the hit shows a small burst and plays the hit sound")
 	await frames(20)
-	Input.action_release("move_right")
 	check(player.position.x < guard.position.x - 8, "the hero bumps into a guard instead of walking through it")
 	check(await until(func(): return player.health == 1, 1.5), "the guard strikes again")
 	var gap := (Time.get_ticks_msec() - first_hit) / 1000.0
@@ -487,7 +490,7 @@ func test_guards_attack() -> void:
 	check(await until(func(): return paused, 1.5) and current_scene.get_node("HUD/Message").visible,
 			"three hits end the game")
 	check(current_scene.get_node("HUD/Message/Box/Label").text == "The guards caught you!", "the end message says so")
-	check(guard.hits == 3, "each heart lost was one strike")
+	check(guard.hits == 4, "one blocked strike plus three hits that landed")
 
 	var button := screen_center(current_scene.get_node("HUD/Message/Box/PlayAgain"))
 	touch(button, true)

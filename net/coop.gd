@@ -438,7 +438,7 @@ func _enemy_hit(path: String, on_you: bool) -> void:
 	if is_instance_valid(hero):
 		enemy.show_strike(hero)
 	if on_you:
-		level.player.hurt()
+		level.player.hurt(false, enemy.global_position)
 
 
 ## The joiner's sword reached a guard: the host decides the hit.
