@@ -51,6 +51,10 @@ func _ready() -> void:
 	var story := Story.new()    # the statue, Kit, Corvin and the story's moments (story/)
 	story.setup(self)
 	add_child(story)
+	if has_node("GemStands"):
+		var caravan := CaravanMerchant.new()
+		caravan.setup(self)
+		add_child(caravan)
 	_apply_spawn_target()
 	Coop.start_level(self)      # shares the heroes when two phones play together
 	if View3DV2.enabled():

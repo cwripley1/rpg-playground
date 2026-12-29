@@ -181,6 +181,10 @@ func _ready() -> void:
 	story_3d.level = level
 	story_3d.view = self
 	add_child(story_3d)             # Maren's statue, Kit and Corvin (story/story.gd)
+	var caravan_3d: Node3D = preload("res://view3d_v2/caravan_3d_v2.gd").new()
+	caravan_3d.level = level
+	caravan_3d.view = self
+	add_child(caravan_3d)           # goblin merchant caravan cart (world/caravan_merchant.gd)
 
 	camera = Camera3D.new()
 	camera.fov = 39.0
