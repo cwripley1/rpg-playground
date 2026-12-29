@@ -31,6 +31,7 @@ var active_item: StringName = &""      # the wheel item the item button uses
 var story: Array[StringName] = []      # story moments already shown, like "opening" (story/story.gd)
 var dungeon: Array[StringName] = []    # dungeon state flags, like "rsh_mossgate_open"
 var dungeon_visited: Array[StringName] = []  # dungeon room ids already seen, for the dungeon map
+var coins := 0                  # gold coins collected from defeated guards
 var spawn_at: StringName = &""         # transient spawn point when changing between overworld and dungeon
 
 
@@ -104,7 +105,7 @@ func to_data() -> Dictionary:
 		"version": SAVE_VERSION,
 		"items": items, "gems": gems, "opened": opened, "books": books, "cleared": cleared,
 		"active_item": active_item, "story": story, "dungeon": dungeon,
-		"dungeon_visited": dungeon_visited,
+		"dungeon_visited": dungeon_visited, "coins": coins,
 	}
 
 
@@ -209,6 +210,13 @@ func has_visited_dungeon_room(room_id: StringName) -> bool:
 	return room_id in dungeon_visited
 
 
+func add_coins(amount := 1) -> void:
+	if amount <= 0:
+		return
+	coins += amount
+	_changed()
+
+
 ## Forgets everything, as for a new game, and saves that.
 func reset() -> void:
 	_clear()
@@ -256,6 +264,7 @@ func _apply(data: Dictionary) -> void:
 		story = _names(data.get("story"))
 		dungeon = _names(data.get("dungeon"))
 		dungeon_visited = _names(data.get("dungeon_visited"))
+		coins = maxi(0, int(data.get("coins", 0)))
 		# A game saved before the story was told has already begun: skip the opening.
 		if not data.has("story") and not (items.is_empty() and gems.is_empty() and books.is_empty()):
 			story.append(&"opening")
@@ -271,6 +280,7 @@ func _clear() -> void:
 	story.clear()
 	dungeon.clear()
 	dungeon_visited.clear()
+	coins = 0
 	active_item = &""
 	spawn_at = &""
 

@@ -20,6 +20,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	HeartPickup.drop_chance = 0.0       # guards leave no hearts unless a test asks for one
+	CoinPickup.drop_chance = 0.0        # guards leave no coins unless a test asks for one
 	Progress = root.get_node("Progress")
 	Progress.save_path = "user://dungeon_test_save.json"
 	Progress.reset()
@@ -513,6 +514,28 @@ func test_heart_drop_heals(d: Node) -> void:
 	check(absf(HeartPickup.DROP_CHANCE - 0.25) < 0.001, "guards drop a heart about one time in four")
 
 
+## A defeated guard can leave a gold coin; walking over it increments the coin counter.
+func test_coin_drop_counts(d: Node) -> void:
+	var coins := get_nodes_in_group_under(d.room_root, &"coin_pickups")
+	check(coins.size() == 1, "a defeated guard left a gold coin (drop chance set to 1 for the test)")
+	if coins.is_empty():
+		return
+	var coin: Node2D = coins[0]
+	var before: int = d.player.coins
+	# Wait out the brief pop-out delay so the coin can be collected on arrival.
+	await walk_room_to(d, coin.position)
+	var waited := 0
+	while is_instance_valid(coin) and waited < 45:
+		await frames(1)
+		waited += 1
+	var hud_label: Label = d.get_node_or_null("HUD/CoinCount")
+	check(d.player.coins == before + 1 and Progress.coins == before + 1 and not is_instance_valid(coin),
+			"walking over the gold coin adds 1 to the hero's coin count and removes it")
+	check(hud_label != null and hud_label.text == str(before + 1),
+			"HUD CoinCount updates to show %d" % (before + 1))
+	check(absf(CoinPickup.DROP_CHANCE - 0.5) < 0.001, "guards drop a gold coin 50% of the time")
+
+
 func get_nodes_in_group_under(parent: Node, group: StringName) -> Array:
 	return get_nodes_in_group(group).filter(func(n): return parent.is_ancestor_of(n))
 
@@ -530,11 +553,14 @@ func test_room6_guard_gallery() -> void:
 		d.player.heal_full()
 		if i == 0:
 			HeartPickup.drop_chance = 1.0
+			CoinPickup.drop_chance = 1.0
 		check(await fight_guard_real(d, g), "GalleryGuard%d defeated with real combat" % (i + 1))
 		await frames(4)
 		if i == 0:
 			HeartPickup.drop_chance = 0.0
+			CoinPickup.drop_chance = 0.0
 			await test_heart_drop_heals(d)
+			await test_coin_drop_counts(d)
 		if i < 2:
 			check(d.room_root.has_node("GalleryGuard%d" % (i + 2)), "Guard %d steps out after Guard %d falls" % [i + 2, i + 1])
 	check(north.is_open and south.is_open and Progress.has_dungeon(&"rsh_room6_cleared"),
