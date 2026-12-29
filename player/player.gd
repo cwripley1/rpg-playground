@@ -20,6 +20,10 @@ const FALL_REACH := 6.0         # the hero falls once its middle is this close t
 const SHIELD_SWING_DROP := 1.0  # seconds the shield drops each time a sword swing starts
 const SHIELD_KNOCKBACK_DISABLE := 2.0  # seconds a knockback hit disables the shield
 const SHIELD_FRONT_COS := 0.5   # cos(60 deg): covers a 120-degree arc in front of the hero
+const SHIELD_TEX := preload("res://art/shield.png")
+const SHIELD_CLANG_SFX := preload("res://art/sfx/clang.wav")
+const SHIELD_OFFSETS := [Vector2(0, -10), Vector2(-9, -3), Vector2(8, -2), Vector2(9, -3)]
+const SHIELD_SCALES := [Vector2(0.85, 0.85), Vector2(0.76, 0.96), Vector2(1.0, 1.0), Vector2(0.76, 0.96)]
 
 @export var speed := 100.0      # pixels per second
 ## Hearts at the start. Each Spirit Gem found adds one more, so 7 with all four.
@@ -58,6 +62,10 @@ var move_input := Vector2.ZERO  # intended movement direction before wall collis
 ## edge of the hole on the side we walked in from.
 var safe_place := Vector2.ZERO
 
+var shield_sprite: Sprite2D
+var shield_clang: AudioStreamPlayer2D
+var _shield_flash := 0.0
+
 @onready var sprite: Sprite2D = $Sprite
 @onready var safe_timer: Timer = $SafeTimer
 @onready var slash: Sprite2D = $Slash
@@ -72,6 +80,8 @@ func _ready() -> void:
 	_gems_seen = Progress.gems.size()
 	Progress.changed.connect(items_changed.emit)
 	Progress.changed.connect(_on_progress_changed)
+	_setup_shield_visual()
+	shield_blocked.connect(_on_shield_blocked)
 	for id in start_items:
 		give_item(id)
 
@@ -155,6 +165,7 @@ func _physics_process(delta: float) -> void:
 			target.try_open()
 	update_jump(delta)
 	update_swing(delta)
+	_update_shield_visual(delta)
 
 
 ## Chests call this. The first wheel item picked up becomes the active one.
@@ -412,6 +423,7 @@ func drop_shield(duration: float, from_knockback := false) -> void:
 	shield_down_time = maxf(shield_down_time, duration)
 	if from_knockback:
 		shield_knocked_down = true
+	_update_shield_visual(0.0)
 
 
 ## True when an attack originating at `from_pos` arrives within the front shield arc.
@@ -443,3 +455,63 @@ func hurt(always := false, from_pos := Vector2.INF, knockback := false) -> void:
 
 func _on_safe_timer_timeout() -> void:
 	modulate.a = 1.0
+
+
+func _setup_shield_visual() -> void:
+	shield_sprite = Sprite2D.new()
+	shield_sprite.name = "Shield"
+	shield_sprite.texture = SHIELD_TEX
+	shield_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(shield_sprite)
+	shield_clang = AudioStreamPlayer2D.new()
+	shield_clang.name = "ShieldClang"
+	shield_clang.stream = SHIELD_CLANG_SFX
+	add_child(shield_clang)
+	_update_shield_visual(0.0)
+
+
+func _update_shield_visual(delta: float) -> void:
+	if shield_sprite == null:
+		return
+	if _shield_flash > 0.0:
+		_shield_flash = maxf(0.0, _shield_flash - delta * 6.0)
+	var up := is_shield_up()
+	var knocked := shield_knocked_down and shield_down_time > 0.0
+	shield_sprite.visible = up or knocked
+	if not shield_sprite.visible:
+		return
+	var offset: Vector2 = SHIELD_OFFSETS[facing]
+	var jump_dy := sprite.position.y - sprite_y
+	var lower := 2.5 if knocked else 0.0
+	var recoil: Vector2 = -FACING_VECTORS[facing] * (_shield_flash * 2.5)
+	shield_sprite.position = offset + Vector2(0, jump_dy + lower) + recoil
+	var base_scale: Vector2 = SHIELD_SCALES[facing]
+	shield_sprite.scale = base_scale * (1.0 + _shield_flash * 0.25)
+	shield_sprite.z_index = -1 if facing == 0 else 1
+	var flash_col := Color(1.0 + _shield_flash * 2.5, 1.0 + _shield_flash * 2.5, 1.0 + _shield_flash * 2.0)
+	flash_col.a = 0.28 if knocked else 1.0
+	shield_sprite.modulate = flash_col
+
+
+func _on_shield_blocked(_from_pos: Vector2) -> void:
+	_shield_flash = 1.0
+	if shield_clang:
+		shield_clang.pitch_scale = randf_range(0.95, 1.12)
+		shield_clang.play()
+	if shield_sprite:
+		var sparks := CPUParticles2D.new()
+		sparks.one_shot = true
+		sparks.explosiveness = 0.95
+		sparks.amount = 10
+		sparks.lifetime = 0.28
+		sparks.global_position = shield_sprite.global_position
+		sparks.spread = 160.0
+		sparks.initial_velocity_min = 24.0
+		sparks.initial_velocity_max = 58.0
+		sparks.scale_amount_min = 1.5
+		sparks.scale_amount_max = 2.6
+		sparks.color = Color(1.0, 0.92, 0.45, 1.0)
+		var fx_parent: Node = get_tree().current_scene if get_tree().current_scene != null else get_parent()
+		fx_parent.add_child(sparks)
+		sparks.emitting = true
+		get_tree().create_timer(0.4).timeout.connect(sparks.queue_free)
