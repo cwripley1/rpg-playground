@@ -217,6 +217,15 @@ func add_coins(amount := 1) -> void:
 	_changed()
 
 
+## Spends `amount` gold coins if the hero has enough. Returns true when paid.
+func spend_coins(amount: int) -> bool:
+	if amount <= 0 or coins < amount:
+		return false
+	coins -= amount
+	_changed()
+	return true
+
+
 ## Forgets everything, as for a new game, and saves that.
 func reset() -> void:
 	_clear()

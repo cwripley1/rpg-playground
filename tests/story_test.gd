@@ -44,6 +44,7 @@ func run() -> void:
 	if "--view3d-v2" in OS.get_cmdline_user_args():
 		await test_view3d_v2()
 	test_life_tree_leaves()
+	await test_caravan_merchant()
 	print("%d failed" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -227,6 +228,29 @@ func test_corvin() -> void:
 	await tap_through()
 	check(dialogue().history[-1] == StoryLines.CORVIN_WAITING[-1], "and Kit answers him")
 	check(not stands.is_lit, "without all four gems the shrine stays dark")
+
+
+func test_caravan_merchant() -> void:
+	var caravan: Node2D = current_scene.get_node_or_null("CaravanMerchant")
+	check(caravan != null, "the goblin merchant caravan stands in the starting glade")
+	if caravan == null:
+		return
+	var player: Node2D = current_scene.get_node("Player")
+	check(caravan.can_open_from(caravan.global_position + Vector2(0, 14)), "hero can interact from in front of the cart")
+	# Full hearts: merchant won't charge.
+	Progress.coins = 5
+	player.heal_full()
+	check(not caravan.try_open() and Progress.coins == 5, "won't sell a heart when hearts are already full")
+	# Hurt, but fewer than 2 coins: refused.
+	player.health = player.max_health - 1
+	Progress.coins = 1
+	check(not caravan.try_open() and Progress.coins == 1 and player.health == player.max_health - 1,
+			"won't sell a heart for fewer than 2 coins")
+	# Hurt, with 2+ coins: buys 1 heart for 2 coins.
+	Progress.coins = 4
+	check(caravan.try_open() and Progress.coins == 2 and player.health == player.max_health,
+			"sells 1 heart for 2 coins and heals the hero")
+	Progress.coins = 0
 
 
 func test_old_saves_skip_the_opening() -> void:
