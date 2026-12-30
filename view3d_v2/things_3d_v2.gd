@@ -27,6 +27,8 @@ func _ready() -> void:
 		book.tree_exiting.connect(_on_book_leaving.bind(book), CONNECT_ONE_SHOT)
 	for blocker in level.get_node("Blockers").get_children():
 		add_blocker(blocker)
+	if level.has_node("GroveWell"):
+		add_well(level.get_node("GroveWell"))
 	var gate := level.get_node_or_null("Mossgate")
 	if gate:
 		add_mossgate(gate)
@@ -1101,6 +1103,93 @@ func add_blocker(blocker: Node2D) -> void:
 
 	blockers[blocker] = root
 	blocker.tree_exiting.connect(_on_blocker_leaving.bind(blocker, kind), CONNECT_ONE_SHOT)
+
+
+func add_well(well: Node2D) -> void:
+	var root := Node3D.new()
+	root.name = "GroveWell3D"
+	root.position = view.to_3d(well.global_position)
+	add_child(root)
+
+	var stone := _tex_mat("rock_tex.png", Color(0.68, 0.72, 0.64), 0.92)
+	var wood := _tex_mat("wood_planks.png", Color(0.76, 0.56, 0.34), 0.85)
+	var roof_mat := _mat(Color(0.32, 0.44, 0.28), 0.92)
+
+	# Cylindrical stone rim base
+	var rim := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.78
+	cyl.bottom_radius = 0.82
+	cyl.height = 0.68
+	cyl.radial_segments = 12
+	rim.mesh = cyl
+	rim.material_override = stone
+	rim.position.y = 0.34
+	root.add_child(rim)
+
+	# Dark inner shaft
+	var shaft := MeshInstance3D.new()
+	var scyl := CylinderMesh.new()
+	scyl.top_radius = 0.56
+	scyl.bottom_radius = 0.56
+	scyl.height = 0.70
+	scyl.radial_segments = 12
+	shaft.mesh = scyl
+	shaft.material_override = _mat(Color(0.04, 0.06, 0.09), 0.4)
+	shaft.position.y = 0.35
+	root.add_child(shaft)
+
+	# Wooden side posts & windlass roller
+	for sx in [-0.74, 0.74]:
+		var post := MeshInstance3D.new()
+		var pb := BoxMesh.new()
+		pb.size = Vector3(0.14, 1.48, 0.14)
+		post.mesh = pb
+		post.material_override = wood
+		post.position = Vector3(sx, 1.06, 0.0)
+		root.add_child(post)
+
+	var roller := MeshInstance3D.new()
+	var rc := CylinderMesh.new()
+	rc.top_radius = 0.08
+	rc.bottom_radius = 0.08
+	rc.height = 1.44
+	roller.mesh = rc
+	roller.material_override = wood
+	roller.rotation.z = PI * 0.5
+	roller.position = Vector3(0.0, 1.38, 0.0)
+	root.add_child(roller)
+
+	# Rope dropping into the well
+	var rope := MeshInstance3D.new()
+	var rpc := CylinderMesh.new()
+	rpc.top_radius = 0.03
+	rpc.bottom_radius = 0.03
+	rpc.height = 0.96
+	rope.mesh = rpc
+	rope.material_override = _mat(Color(0.76, 0.64, 0.40), 0.9)
+	rope.position = Vector3(0.0, 0.92, 0.0)
+	root.add_child(rope)
+
+	# Slanted little mossy roof
+	for side in [-1, 1]:
+		var eave := MeshInstance3D.new()
+		var eb := BoxMesh.new()
+		eb.size = Vector3(1.86, 0.12, 0.88)
+		eave.mesh = eb
+		eave.material_override = roof_mat
+		eave.position = Vector3(0.0, 1.88, side * 0.34)
+		eave.rotation.x = side * 0.42
+		root.add_child(eave)
+
+	# Subtle warm golden beacon inside the well while StoneGrove/WellBook hasn't been collected
+	if not Progress.has_book(&"StoneGrove/WellBook"):
+		var glow := OmniLight3D.new()
+		glow.light_color = Color(1.0, 0.82, 0.36)
+		glow.light_energy = 1.35
+		glow.omni_range = 3.2
+		glow.position = Vector3(0.0, 1.05, 0.0)
+		root.add_child(glow)
 
 
 func _on_blocker_leaving(blocker: Node2D, kind: int) -> void:

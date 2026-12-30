@@ -11,7 +11,7 @@ const GEM_NAMES := {&"stone": "Stone gem", &"gale": "Gale gem", &"tide": "Tide g
 const SLOT_COUNT := 3
 const SLOT_PATH := "user://save_%d.json"   # save file 1, 2 or 3
 const OLD_SAVE_PATH := "user://save.json"  # the one save file before there were three
-const BOOKS_IN_GAME := 20       # five in each area, for the start screen's count
+const BOOKS_IN_GAME := 8        # two in each area, for the start screen's count
 const BASE_HEARTS := 3          # as Player.base_hearts, for the start screen's count
 ## Bump this when old saves no longer fit the game. A save from an older version is
 ## read as a new game. Version 2: early builds handed out the sword and boots at the

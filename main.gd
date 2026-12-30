@@ -10,8 +10,10 @@ const BEEP := preload("res://art/sfx/book_beep.wav")
 const AREA_MUSIC := {"Shrine": preload("res://art/music/castle_theme.ogg")}
 const FIELD_MUSIC := preload("res://art/theme_plain.ogg")
 const MUSIC_FADE := 0.8         # seconds to fade one tune out and the next one in
+const BOOKS_TO_UNLOCK := 2      # 2 Merlin books unlock each area (1 in Stone Grove + 1 down its well)
+const GROVE_WELL_POS := Vector2(216, 224)
 
-var books_in := {}              # area name -> how many books it has
+var books_in := {}              # area name -> how many books it takes to unlock
 var shown_area := "-"           # the area whose book count the HUD shows
 var beep: AudioStreamPlayer
 var rewards_playing := 0        # reward tunes playing now; the music waits for all of them
@@ -25,9 +27,10 @@ func _ready() -> void:
 	beep.name = "BookBeep"
 	beep.stream = BEEP
 	add_child(beep)
-	# Every book under Books/<Area> is counted, so you can add more in the editor.
+	# Every book under Books/<Area> is wired up; each area requires BOOKS_TO_UNLOCK (2) pages.
+	# Stone Grove's second page is hidden down the Stone Grove Well.
 	for group in $Books.get_children():
-		books_in[group.name] = group.get_child_count()
+		books_in[group.name] = BOOKS_TO_UNLOCK
 		for book in group.get_children():
 			book.collected.connect(_on_book_collected.bind(group.name))
 		if Progress.books_found_in(group.name) >= books_in[group.name]:
@@ -39,6 +42,11 @@ func _ready() -> void:
 		$Mossgate.needs_pages.connect($HUD.show_note)
 		if Progress.has_dungeon(&"rsh_mossgate_open"):
 			$Mossgate.set_open(true, false)
+	if has_node("Areas/StoneGrove"):
+		var well: Node2D = load("res://world/well_entrance.gd").new()
+		well.name = "GroveWell"
+		well.position = GROVE_WELL_POS
+		add_child(well)
 	for chest in $Chests.get_children():
 		chest.opened_now.connect($HUD.show_note)
 		chest.opened_now.connect(_on_reward.bind(chest).unbind(1))
@@ -82,6 +90,10 @@ func _apply_spawn_target() -> void:
 	Progress.spawn_at = &""
 	if target == &"mossgate" and has_node("Mossgate"):
 		$Player.position = $Mossgate.position + Vector2(0, 22)
+		$Player.facing = 2
+		$Player.safe_place = $Player.position
+	elif target == &"grove_well" and has_node("GroveWell"):
+		$Player.position = $GroveWell.position + Vector2(0, 22)
 		$Player.facing = 2
 		$Player.safe_place = $Player.position
 	elif target == &"glade_statue" and has_node("Story") and $Story.keeper:

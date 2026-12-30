@@ -197,31 +197,10 @@ position = Vector2(488, 72)
 [node name="Book2" parent="Books/GaleCliffs" unique_id=1884966908 instance=ExtResource("3_ycdy4")]
 position = Vector2(344, 104)
 
-[node name="Book3" parent="Books/GaleCliffs" unique_id=1609348101 instance=ExtResource("3_ycdy4")]
-position = Vector2(392, 120)
-
-[node name="Book4" parent="Books/GaleCliffs" unique_id=1612853337 instance=ExtResource("3_ycdy4")]
-position = Vector2(584, 120)
-
-[node name="Book5" parent="Books/GaleCliffs" unique_id=2038244615 instance=ExtResource("3_ycdy4")]
-position = Vector2(648, 120)
-
 [node name="StoneGrove" type="Node2D" parent="Books" unique_id=2010997278]
 
 [node name="Book1" parent="Books/StoneGrove" unique_id=125411000 instance=ExtResource("3_ycdy4")]
 position = Vector2(72, 184)
-
-[node name="Book2" parent="Books/StoneGrove" unique_id=1620840504 instance=ExtResource("3_ycdy4")]
-position = Vector2(248, 216)
-
-[node name="Book3" parent="Books/StoneGrove" unique_id=1419279320 instance=ExtResource("3_ycdy4")]
-position = Vector2(152, 312)
-
-[node name="Book4" parent="Books/StoneGrove" unique_id=996878138 instance=ExtResource("3_ycdy4")]
-position = Vector2(232, 408)
-
-[node name="Book5" parent="Books/StoneGrove" unique_id=1639683401 instance=ExtResource("3_ycdy4")]
-position = Vector2(104, 456)
 
 [node name="TideLake" type="Node2D" parent="Books" unique_id=1585645484]
 
@@ -231,15 +210,6 @@ position = Vector2(728, 184)
 [node name="Book2" parent="Books/TideLake" unique_id=2113680473 instance=ExtResource("3_ycdy4")]
 position = Vector2(904, 184)
 
-[node name="Book3" parent="Books/TideLake" unique_id=283821726 instance=ExtResource("3_ycdy4")]
-position = Vector2(840, 392)
-
-[node name="Book4" parent="Books/TideLake" unique_id=856052301 instance=ExtResource("3_ycdy4")]
-position = Vector2(728, 456)
-
-[node name="Book5" parent="Books/TideLake" unique_id=1306190479 instance=ExtResource("3_ycdy4")]
-position = Vector2(856, 456)
-
 [node name="EmberCaves" type="Node2D" parent="Books" unique_id=469592472]
 
 [node name="Book1" parent="Books/EmberCaves" unique_id=1603123628 instance=ExtResource("3_ycdy4")]
@@ -247,15 +217,6 @@ position = Vector2(392, 520)
 
 [node name="Book2" parent="Books/EmberCaves" unique_id=2085015356 instance=ExtResource("3_ycdy4")]
 position = Vector2(312, 536)
-
-[node name="Book3" parent="Books/EmberCaves" unique_id=590817159 instance=ExtResource("3_ycdy4")]
-position = Vector2(648, 536)
-
-[node name="Book4" parent="Books/EmberCaves" unique_id=962087195 instance=ExtResource("3_ycdy4")]
-position = Vector2(488, 568)
-
-[node name="Book5" parent="Books/EmberCaves" unique_id=659368453 instance=ExtResource("3_ycdy4")]
-position = Vector2(568, 600)
 
 [node name="Enemies" type="Node2D" parent="." unique_id=391290480]
 

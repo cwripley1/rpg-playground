@@ -28,7 +28,7 @@ const OPENING := [
 
 ## The first journal page found in each area. Kit says this before reading it.
 const AREA_FIRST := {
-	&"StoneGrove": [KIT, "One of Maren's journal pages. Five in each place, she always said. Stone Grove's five should wake the Mossgate."],
+	&"StoneGrove": [KIT, "One of Maren's journal pages. Two in each place, she always said. Stone Grove's two should wake the Mossgate—check the old well!"],
 	&"GaleCliffs": [KIT, "More of her pages, up here in the wind. Hold on to it."],
 	&"TideLake": [KIT, "This one's damp. Maren never could keep a page dry."],
 	&"EmberCaves": [KIT, "Warm in here. Her last pages should be close."],
@@ -143,7 +143,7 @@ static func hint(items: Array, gems: Array, area: String, pages_left: int) -> St
 	if not &"sword" in items:
 		if area == "StoneGrove" and pages_left == 0:
 			return "The Mossgate at the back of Stone Grove is open now. Step inside."
-		return "Stone Grove is west of the glade. Find Maren's five pages there."
+		return "Stone Grove is west of the glade. Find Maren's two pages there—one is down the old well."
 	if not &"stone" in gems and area == "StoneGrove":
 		return "The Stone gem is still down inside Rootstone Hollow. Head back through the Mossgate."
 	if not &"boots" in items:

@@ -58,7 +58,7 @@ func try_open() -> void:
 		enter_dungeon()
 	else:
 		var found := Progress.books_found_in(&"StoneGrove")
-		needs_pages.emit("Sealed by roots. Find Stone Grove's 5 pages (%d of 5)." % found)
+		needs_pages.emit("Sealed by roots. Find Stone Grove's 2 pages (%d of 2)." % found)
 
 
 func _on_body_entered(body: Node2D) -> void:
@@ -70,7 +70,7 @@ func _on_body_entered(body: Node2D) -> void:
 		enter_dungeon()
 	else:
 		var found := Progress.books_found_in(&"StoneGrove")
-		needs_pages.emit("Sealed by roots. Find Stone Grove's 5 pages (%d of 5)." % found)
+		needs_pages.emit("Sealed by roots. Find Stone Grove's 2 pages (%d of 2)." % found)
 
 
 func enter_dungeon() -> void:

@@ -962,8 +962,9 @@ func test_every_book_can_be_reached() -> void:
 		for book: Node2D in group.get_children():
 			if not grid.get_id_path(ground.local_to_map(player.position), ground.local_to_map(book.position)).is_empty():
 				reachable += 1
-		check(reachable == group.get_child_count() and reachable == 5,
-				"all 5 books in %s can be reached" % group.name)
+		var expected := 1 if group.name == "StoneGrove" else 2
+		check(reachable == group.get_child_count() and reachable == expected,
+				"all %d overworld books in %s can be reached" % [expected, group.name])
 
 
 func walk_to(player: Node2D, goal: Vector2) -> void:
@@ -1046,7 +1047,7 @@ func test_start_screen() -> void:
 	var slots: Node = current_scene.get_node("Box/Slots")
 	check(slots.get_child_count() == 3, "it shows three save files")
 	var one: Node = slots.get_node("Slot1")
-	check(one.get_node("Play/Inside/Counts/Books/Count").text == "2/20" and one.get_node("Play/Inside/Items").text == "2 of 4 items",
+	check(one.get_node("Play/Inside/Counts/Books/Count").text == "2/8" and one.get_node("Play/Inside/Items").text == "2 of 4 items",
 			"save file 1 shows its books and items")
 	check(one.get_node("Play/Inside/Counts/Hearts/Count").text == "4", "and its hearts: three, and one for its gem")
 	check(one.get_node("Play/Inside/Gems/stone").texture.resource_path.ends_with("gem_stone.png")

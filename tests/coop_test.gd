@@ -155,8 +155,8 @@ func host_shared_world() -> void:
 	check(await until(func(): return not current_scene.has_node("Books/StoneGrove/Book1"), 15.0),
 			"a book the joiner picked up is gone on the host's screen")
 	check(progress.books.size() == 1, "and it counts once on the host")
-	await touch_book("Books/StoneGrove/Book2")
-	check(not current_scene.has_node("Books/StoneGrove/Book2") and progress.books.size() == 2, "the host picks up a book")
+	await touch_book("Books/GaleCliffs/Book1")
+	check(not current_scene.has_node("Books/GaleCliffs/Book1") and progress.books.size() == 2, "the host picks up a book")
 	# The joiner's sword hits a guard: the host decides, and its guard is hurt.
 	check(await until(func(): return guard.health == guard.max_health - 1, 20.0), "the joiner's sword hurts the host's guard")
 	# The joiner walks up to a guard. The host's guard decides to strike the friend's hero.
@@ -184,7 +184,7 @@ func join_shared_world() -> void:
 	await touch_book("Books/StoneGrove/Book1")
 	check(await until(func(): return not current_scene.has_node("Books/StoneGrove/Book1"), 5.0), "a book the joiner touches is picked up once the host agrees")
 	check(progress.books.size() == 1, "and it counts once on the joiner")
-	check(await until(func(): return not current_scene.has_node("Books/StoneGrove/Book2"), 15.0), "a book the host picked up is gone on the joiner's screen")
+	check(await until(func(): return not current_scene.has_node("Books/GaleCliffs/Book1"), 15.0), "a book the host picked up is gone on the joiner's screen")
 	check(progress.books.size() == 2, "both phones count the same books")
 	var hud = current_scene.get_node("HUD")
 	hud.open_wheel()
