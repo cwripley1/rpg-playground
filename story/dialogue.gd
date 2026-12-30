@@ -15,16 +15,10 @@ const PORTRAITS := {
 	StoryLines.CORVIN: preload("res://art/story/corvin_portrait.png"),
 	StoryLines.PAGE: preload("res://art/story/page_portrait.png"),
 }
-## N64-style character voice syllables (generated with Piper TTS by tools/make_story_sounds.py).
+const WISP_LISTEN := preload("res://art/sfx/kit_listen.wav")
+const WISP_MUSIC := preload("res://art/music/wisp_theme.wav")
 const VOICES := {
-	StoryLines.KIT: [
-		preload("res://art/sfx/kit_talk_1.wav"),
-		preload("res://art/sfx/kit_talk_2.wav"),
-		preload("res://art/sfx/kit_talk_3.wav"),
-		preload("res://art/sfx/kit_talk_4.wav"),
-		preload("res://art/sfx/kit_talk_5.wav"),
-		preload("res://art/sfx/kit_talk_6.wav"),
-	],
+	StoryLines.KIT: [WISP_LISTEN],
 	StoryLines.CORVIN: [
 		preload("res://art/sfx/corvin_talk_1.wav"),
 		preload("res://art/sfx/corvin_talk_2.wav"),
@@ -37,7 +31,6 @@ const VOICES := {
 	],
 }
 const VOICE_SETTINGS := {
-	StoryLines.KIT: {"step": 0.078, "pitch_min": 0.95, "pitch_max": 1.11, "db": -2.0},
 	StoryLines.CORVIN: {"step": 0.108, "pitch_min": 0.94, "pitch_max": 1.04, "db": -2.0},
 	StoryLines.PAGE: {"step": 0.068, "pitch_min": 0.92, "pitch_max": 1.12, "db": -8.0},
 }
@@ -61,6 +54,10 @@ var shown := 0.0                # how many characters are showing
 var history: Array = []         # every line shown, for tests: [speaker, text]
 var voice_blips := 0            # how many voice syllables have played, for tests
 var voice_player: AudioStreamPlayer  # last player triggered, for tests
+var wisp_music: AudioStreamPlayer    # serene Night Elf melody while Kit speaks
+var _music_was_paused := false
+var _paused_level_music := false
+var _kit_greeted := false
 var _voice_players: Array[AudioStreamPlayer] = []
 var _voice_slot := 0
 var _voice_cooldown := 0.0
@@ -95,6 +92,16 @@ func _build_voices() -> void:
 		add_child(p)
 		_voice_players.append(p)
 	voice_player = _voice_players[0]
+	wisp_music = AudioStreamPlayer.new()
+	wisp_music.name = "WispMusic"
+	wisp_music.process_mode = Node.PROCESS_MODE_ALWAYS
+	var theme_stream: AudioStream = WISP_MUSIC.duplicate()
+	if theme_stream is AudioStreamWAV:
+		theme_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		theme_stream.loop_end = int(12.0 * theme_stream.mix_rate)
+	wisp_music.stream = theme_stream
+	wisp_music.volume_db = -8.0
+	add_child(wisp_music)
 
 
 func _build() -> void:
@@ -248,6 +255,14 @@ func _next() -> void:
 	accent_rule.color = Color(col, 0.35)
 	portrait.texture = PORTRAITS.get(speaker)
 	history.append([speaker, text])
+	if speaker == StoryLines.KIT:
+		if not _kit_greeted:
+			_kit_greeted = true
+			_play_kit_listen()
+		_set_wisp_music(true)
+	else:
+		_kit_greeted = false
+		_set_wisp_music(false)
 	_show_text()
 	line_shown.emit(speaker, text)
 
@@ -299,6 +314,8 @@ func _is_speech_char(ch: String) -> bool:
 
 
 func _play_voice_blip(ch: String, idx: int) -> void:
+	if speaker == StoryLines.KIT:
+		return                  # Kit only says "Listen!" once + plays gentle Night Elf music
 	var clips: Array = VOICES.get(speaker, [])
 	if clips.is_empty() or _voice_players.is_empty():
 		return
@@ -329,10 +346,46 @@ func _play_voice_blip(ch: String, idx: int) -> void:
 	_voice_cooldown = cfg.step
 
 
+func _play_kit_listen() -> void:
+	if _voice_players.is_empty():
+		return
+	var p := _voice_players[0]
+	p.stream = WISP_LISTEN
+	p.pitch_scale = randf_range(0.98, 1.06)
+	p.volume_db = -3.0
+	p.play()
+	voice_player = p
+	voice_blips += 1
+
+
+func _set_wisp_music(active: bool) -> void:
+	if wisp_music == null:
+		return
+	var level_music: AudioStreamPlayer = null
+	if get_parent() and get_parent().get("main"):
+		level_music = get_parent().main.get_node_or_null("Music") as AudioStreamPlayer
+	if active:
+		if not wisp_music.playing:
+			if level_music and not _paused_level_music:
+				_music_was_paused = level_music.stream_paused
+				level_music.stream_paused = true
+				_paused_level_music = true
+			wisp_music.play()
+	else:
+		if wisp_music.playing:
+			wisp_music.stop()
+		if _paused_level_music:
+			if level_music:
+				level_music.stream_paused = _music_was_paused
+			_paused_level_music = false
+
+
 func _stop_voices() -> void:
 	for p in _voice_players:
 		if is_instance_valid(p):
 			p.stop()
+	_kit_greeted = false
+	_set_wisp_music(false)
 
 
 func _open_box() -> void:

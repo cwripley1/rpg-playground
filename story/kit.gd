@@ -6,6 +6,9 @@ extends Node2D
 ## (view3d_v2/story_3d_v2.gd); without the view it is a small picture.
 
 const SMALL := preload("res://art/story/kit_small.png")
+const AMBIENT_SFX := preload("res://art/sfx/wisp_ambient.wav")
+const AMBIENT_MIN := 14.0
+const AMBIENT_MAX := 24.0
 const SIDE := Vector2(11, -7)   # beside the shoulder, in level pixels
 const GLIDE := 6.0              # how fast it catches up
 const SNAP := 64.0              # farther off than this, it jumps straight there
@@ -13,6 +16,8 @@ const SNAP := 64.0              # farther off than this, it jumps straight there
 var hero: Node2D
 var side := 1.0                 # 1 on the hero's right, -1 on the left
 var bob := 0.0
+var _ambient_player: AudioStreamPlayer2D
+var _ambient_wait := 9.0
 
 
 func _ready() -> void:
@@ -22,6 +27,14 @@ func _ready() -> void:
 	picture.name = "KitPicture"
 	picture.texture = SMALL
 	add_child(picture)
+	# Only the player's own Kit chimes periodically so co-op doesn't double up.
+	if name == "Kit":
+		_ambient_player = AudioStreamPlayer2D.new()
+		_ambient_player.name = "WispAmbient"
+		_ambient_player.stream = AMBIENT_SFX
+		_ambient_player.volume_db = -12.0
+		add_child(_ambient_player)
+		_ambient_wait = randf_range(8.0, 14.0)
 	if hero:
 		position = target()
 
@@ -48,3 +61,9 @@ func _process(delta: float) -> void:
 	bob += delta
 	$KitPicture.position.y = sin(bob * 2.4) * 1.5
 	visible = hero.visible
+	if _ambient_player and visible and not get_tree().paused:
+		_ambient_wait -= delta
+		if _ambient_wait <= 0.0:
+			_ambient_player.pitch_scale = randf_range(0.93, 1.08)
+			_ambient_player.play()
+			_ambient_wait = randf_range(AMBIENT_MIN, AMBIENT_MAX)

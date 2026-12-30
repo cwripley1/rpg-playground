@@ -92,8 +92,9 @@ func test_box_taps_and_keys() -> void:
 	box.say([[StoryLines.KIT, "A long line that takes a little while to type out in full."], [StoryLines.CORVIN, "Second line."], [StoryLines.PAGE, "Journal note."]])
 	await create_timer(0.22).timeout
 	check(box.text_label.visible_characters < box.text.length(), "the line types out")
-	check(box.voice_blips > blips_before + 1, "Kit makes N64-style talking noises as the line types out (%d blips)" % (box.voice_blips - blips_before))
-	check(box.voice_player.stream in Dialogue.VOICES[StoryLines.KIT], "Kit speaks with Kit's wisp voice clips")
+	check(box.voice_blips == blips_before + 1, "Kit says Listen! once instead of repeating talking blips (%d)" % (box.voice_blips - blips_before))
+	check(box.voice_player.stream == Dialogue.WISP_LISTEN, "Kit uses the Listen! voice clip")
+	check(box.wisp_music != null and box.wisp_music.playing, "Night Elf wisp music plays while Kit talks")
 	check(not hud.get_node("Joystick").visible and not hud.get_node("ActionButtons").visible, "touch controls hide while the dialogue box is open")
 	var touch := InputEventScreenTouch.new()
 	touch.pressed = true
