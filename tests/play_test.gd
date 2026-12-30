@@ -841,16 +841,21 @@ func test_books_bring_out_chests() -> void:
 		await frames(2)
 		if current_scene.beep.playing:
 			beeps += 1
-		if i == books.size() - 2:
-			check(not mossgate.is_open and Progress.books_found_in(&"StoneGrove") == 4,
-					"four books don't open the Mossgate yet")
-			check(hud.get_node("BookCount").text == "4 / 5", "the count shows Stone Grove's books")
-	check(beeps == 5, "every book pickup plays the reward beep")
-	check(mossgate.is_open and Progress.has_dungeon(&"rsh_mossgate_open"), "the fifth Stone Grove book wakes the Mossgate")
+	check(not mossgate.is_open and Progress.books_found_in(&"StoneGrove") == 1,
+			"one book doesn't open the Mossgate yet")
+	check(hud.get_node("BookCount").text == "1 / 2", "the count shows Stone Grove's books")
+	# Second Stone Grove page is down the Stone Grove Well
+	Progress.collect_book(&"StoneGrove/WellBook")
+	current_scene._on_book_collected("StoneGrove")
+	await frames(2)
+	if current_scene.beep.playing:
+		beeps += 1
+	check(beeps == 2, "every book pickup plays the reward beep")
+	check(mossgate.is_open and Progress.has_dungeon(&"rsh_mossgate_open"), "the second Stone Grove book wakes the Mossgate")
 	check(hud.get_node("Note").visible and hud.get_node("Note").text == "The Mossgate opened!",
 			"a note says the Mossgate opened")
 
-	# Gale Cliffs' five books still bring out its two chests (boots & Gale gem).
+	# Gale Cliffs' two books still bring out its two chests (boots & Gale gem).
 	Progress.give_item(&"sword")
 	for blocker in current_scene.get_node("Blockers").get_children():
 		blocker.queue_free()
@@ -864,7 +869,7 @@ func test_books_bring_out_chests() -> void:
 		var book: Node2D = gale_books[i]
 		await walk_path(player, grid, book.position)
 		await frames(2)
-	check(item_chest.visible and gem_chest.visible, "the fifth Gale Cliffs book brings out both chests")
+	check(item_chest.visible and gem_chest.visible, "the second Gale Cliffs book brings out both chests")
 	check(hud.get_node("Note").visible and hud.get_node("Note").text == "Two chests appeared!",
 			"a note says the chests appeared")
 
