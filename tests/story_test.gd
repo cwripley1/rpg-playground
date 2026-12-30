@@ -177,17 +177,17 @@ func test_hints() -> void:
 
 
 func test_journal_pages() -> void:
-	var books := current_scene.get_node("Books/StoneGrove").get_children()
+	var books := current_scene.get_node("Books/GaleCliffs").get_children()
 	books[0].collect()
 	await frames(1)
 	check(dialogue().is_open(), "picking up a book opens the box")
-	check(dialogue().history[-1] == StoryLines.AREA_FIRST[&"StoneGrove"], "Kit says the first page in an area is Maren's")
+	check(dialogue().history[-1] == StoryLines.AREA_FIRST[&"GaleCliffs"], "Kit says the first page in an area is Maren's")
 	await tap_through()
-	check(dialogue().history[-1] == [StoryLines.PAGE, StoryLines.PAGES[&"StoneGrove"][0]], "then reads her first page")
+	check(dialogue().history[-1] == [StoryLines.PAGE, StoryLines.PAGES[&"GaleCliffs"][0]], "then reads her first page")
 	var before: int = dialogue().history.size()
 	books[1].collect()
 	await frames(1)
-	check(dialogue().history.size() == before + 1 and dialogue().history[-1] == [StoryLines.PAGE, StoryLines.PAGES[&"StoneGrove"][1]],
+	check(dialogue().history.size() == before + 1 and dialogue().history[-1] == [StoryLines.PAGE, StoryLines.PAGES[&"GaleCliffs"][1]],
 			"the next book is the next page, without Kit's remark again")
 	await tap_through()
 	var pages := 0

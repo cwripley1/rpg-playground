@@ -273,13 +273,19 @@ func test_mossgate_sealed_and_unlock() -> void:
 	await frames(2)
 	await press_key(KEY_E)
 	await frames(2)
-	check("Sealed by roots" in main.get_node("HUD/Note").text, "interacting with sealed Mossgate explains the 5 pages")
-	# Collect Stone Grove's 5 books to unlock Mossgate
+	check("Sealed by roots" in main.get_node("HUD/Note").text, "interacting with sealed Mossgate explains the 2 pages")
+	# Collect Stone Grove's 1 overworld book + 1 well book to unlock Mossgate
 	for book in main.get_node("Books/StoneGrove").get_children():
 		book.collect()
 		await frames(1)
+	check(not gate.is_open and Progress.books_found_in(&"StoneGrove") == 1, "one page does not open the Mossgate yet")
+	# Simulate climbing into the Stone Grove Well and grabbing WellBook
+	var well: Node2D = main.get_node("GroveWell")
+	check(well != null and well.is_in_group(&"interactables"), "Stone Grove Well is interactable")
+	Progress.collect_book(&"StoneGrove/WellBook")
+	main._on_book_collected("StoneGrove")
 	await frames(3)
-	check(gate.is_open and Progress.has_dungeon(&"rsh_mossgate_open"), "all 5 Stone Grove pages open the Mossgate")
+	check(gate.is_open and Progress.has_dungeon(&"rsh_mossgate_open"), "both Stone Grove pages (overworld + well) open the Mossgate")
 	# Actually walk up into the open Mossgate using real movement input
 	await frames(25)  # let entry grace expire
 	await hold_dir(Vector2.UP, 24)
