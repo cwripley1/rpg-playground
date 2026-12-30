@@ -293,6 +293,10 @@ patrol = Vector2(48, 0)
 position = Vector2(536, 568)
 patrol = Vector2(48, 0)
 
+[node name="SpearGuard5" parent="Enemies" instance=ExtResource("spear_guard")]
+position = Vector2(392, 392)
+patrol = Vector2(0, -32)
+
 [node name="Player" parent="." unique_id=1915779788 instance=ExtResource("7_yaehf")]
 position = Vector2(472, 376)
 

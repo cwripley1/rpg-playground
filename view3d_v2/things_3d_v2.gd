@@ -519,17 +519,16 @@ func add_guard(guard: Node) -> void:
 	var body_pivot := Node3D.new()
 	root.add_child(body_pivot)
 
-	var tunic_mat := _mat(Color(0.24, 0.48, 0.24), 0.05, 0.78)
+	var is_spear := guard.is_in_group(&"spear_guards")
+	var tunic_mat := _mat(Color(0.68, 0.16, 0.18) if is_spear else Color(0.24, 0.48, 0.24), 0.05, 0.78)
 	tunic_mat.emission_enabled = true
 	tunic_mat.emission = Color.WHITE
 	tunic_mat.emission_energy_multiplier = 0.0
-
-	var armor_mat := _mat(Color(0.36, 0.62, 0.28), 0.12, 0.68)
+	var armor_mat := _mat(Color(0.84, 0.24, 0.24) if is_spear else Color(0.36, 0.62, 0.28), 0.12, 0.68)
 	armor_mat.emission_enabled = true
 	armor_mat.emission = Color.WHITE
 	armor_mat.emission_energy_multiplier = 0.0
-
-	var hat_mat := _mat(Color(0.84, 0.72, 0.44), 0.0, 0.85)
+	var hat_mat := _mat(Color(0.76, 0.82, 0.90) if is_spear else Color(0.84, 0.72, 0.44), 0.72 if is_spear else 0.0, 0.32 if is_spear else 0.85)
 	hat_mat.emission_enabled = true
 	hat_mat.emission = Color.WHITE
 	hat_mat.emission_energy_multiplier = 0.0
