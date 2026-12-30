@@ -158,6 +158,8 @@ func test_diagonal_walking() -> void:
 
 func test_sword_and_item_buttons() -> void:
 	var player := current_scene.get_node("Player")
+	player.position = Vector2(472, 376)
+	await frames(2)
 	await tap_button(current_scene.get_node("HUD/ActionButtons/Sword"))
 	check(player.is_swinging() and player.slash.visible and not player.sprite.visible,
 			"the sword button plays the slash")
@@ -871,8 +873,8 @@ func test_books_bring_out_chests() -> void:
 	await hold(Vector2(map_cell(item_chest.position) - map_cell(player.position)), 20)
 	check(player.position.distance_to(item_chest.position) >= 11, "a chest is solid: the hero stops at it")
 	check(not item_chest.is_open(), "walking into a chest doesn't open it")
-	check(hud.get_node("ActionButtons/Open/Icon").modulate.a > 0.9, "the action button lights up next to a chest")
-	await tap_button(hud.get_node("ActionButtons/Open"))
+	check(hud.get_node("ActionButtons/Sword").action == &"interact" and hud.get_node("ActionButtons/Open/Icon").modulate.a > 0.9, "the action button lights up next to a chest")
+	await tap_button(hud.get_node("ActionButtons/Sword"))
 	check(player.has_item(&"boots") and item_chest.is_open(), "the action button opens the chest, which gives the jump boots")
 	check(item_chest.has_node("Reward") and item_chest.fanfare.playing, "the item rises out of the chest with a fanfare")
 	var music: AudioStreamPlayer = current_scene.get_node("Music")
@@ -886,6 +888,7 @@ func test_books_bring_out_chests() -> void:
 	check(not music.stream_paused, "the music carries on once the reward tune ends")
 	check(hud.get_node("Note").text == "You found the jump boots!", "a note says what was found")
 	# Open the gem chest with E.
+	player.heal_full()
 	player.position = gem_chest.position + Vector2(16, 0)   # the open sand beside it, not the boulder below
 	await frames(3)
 	await press_key(KEY_E)
