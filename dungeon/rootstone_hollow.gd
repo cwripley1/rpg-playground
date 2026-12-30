@@ -62,6 +62,11 @@ var _fade: ColorRect
 
 
 func _ready() -> void:
+	if music.stream is AudioStreamWAV:
+		var wav := music.stream as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = int(wav.get_length() * wav.mix_rate)
 	hud.player = player
 	hud.show_health(player.health, player.max_health)
 	hud.show_books(-1, -1)
