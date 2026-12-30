@@ -15,6 +15,7 @@ var bombs := {}         # bomb Node2D -> {root, spark, body_mat, born}
 var guards := {}        # guard CharacterBody2D -> {root, body, feet, weapon, flash_mats, last_pos, facing, was_flashing}
 var books := {}         # book Area2D -> {root, tome, aura, phase}
 var mossgate_3d := {}   # {node, roots, portal, keystone_mat, light}
+var well_3d := {}       # {node, prompt}
 var _mist_tex: Texture2D
 
 
@@ -278,6 +279,14 @@ func _process(delta: float) -> void:
 			prompt.position.y = 1.30 + sin(t_now * 4.2) * 0.08
 			if view.camera != null:
 				prompt.look_at(view.camera.global_position, Vector3.UP)
+		if not well_3d.is_empty() and is_instance_valid(well_3d.node):
+			var w_in_reach: bool = hero_node != null and well_3d.node.can_open_from(hero_node.global_position)
+			var w_prompt: Node3D = well_3d.prompt
+			w_prompt.visible = w_in_reach
+			if w_in_reach:
+				w_prompt.position.y = 2.48 + sin(t_now * 4.2) * 0.08
+				if view.camera != null:
+					w_prompt.global_rotation = view.camera.global_rotation
 		var reward = chest.get("reward")
 		var glowing: bool = is_instance_valid(reward) and reward.is_inside_tree()
 		c.light.light_energy = lerpf(c.light.light_energy, 2.0 if glowing else 0.0, 0.16)
@@ -1190,6 +1199,47 @@ func add_well(well: Node2D) -> void:
 		glow.omni_range = 3.2
 		glow.position = Vector3(0.0, 1.05, 0.0)
 		root.add_child(glow)
+
+	# Floating green "A" button badge + "Climb down" label when hero stands beside the well
+	var prompt := Node3D.new()
+	prompt.name = "WellPrompt"
+	prompt.visible = false
+	var badge := MeshInstance3D.new()
+	var bc := CylinderMesh.new()
+	bc.top_radius = 0.24
+	bc.bottom_radius = 0.24
+	bc.height = 0.05
+	bc.radial_segments = 16
+	badge.mesh = bc
+	badge.rotation.x = PI * 0.5
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Color(0.16, 0.62, 0.34)
+	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	badge.material_override = bm
+	badge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	badge.position = Vector3(-0.88, 0.0, 0.0)
+	prompt.add_child(badge)
+	var a_txt := Label3D.new()
+	a_txt.text = "A"
+	a_txt.font_size = 56
+	a_txt.pixel_size = 0.0065
+	a_txt.modulate = Color.WHITE
+	a_txt.outline_size = 8
+	a_txt.outline_modulate = Color(0.08, 0.24, 0.12)
+	a_txt.position = Vector3(-0.88, 0.0, 0.04)
+	prompt.add_child(a_txt)
+	var desc := Label3D.new()
+	desc.text = "Climb down"
+	desc.font_size = 42
+	desc.pixel_size = 0.0065
+	desc.modulate = Color.WHITE
+	desc.outline_size = 8
+	desc.outline_modulate = Color(0.08, 0.12, 0.10)
+	desc.position = Vector3(0.38, 0.0, 0.04)
+	prompt.add_child(desc)
+	prompt.position = Vector3(0.0, 2.38, 0.55)
+	root.add_child(prompt)
+	well_3d = {node = well, prompt = prompt}
 
 
 func _on_blocker_leaving(blocker: Node2D, kind: int) -> void:

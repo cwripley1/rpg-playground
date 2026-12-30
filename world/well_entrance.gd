@@ -5,7 +5,7 @@ extends Node2D
 ## journal pages is guarded by an enemy.
 
 const WELL_SCENE := "res://dungeon/stone_grove_well.tscn"
-const INTERACT_RANGE := 28.0
+const INTERACT_RANGE := 32.0
 const BODY_RADIUS := 10.0
 
 var _entering := false
@@ -49,6 +49,10 @@ func _draw() -> void:
 
 func can_open_from(at: Vector2) -> bool:
 	return not _entering and global_position.distance_to(at) <= INTERACT_RANGE
+
+
+func try_open() -> void:
+	interact()
 
 
 func interact() -> void:
