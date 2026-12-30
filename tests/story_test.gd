@@ -237,27 +237,31 @@ func test_caravan_merchant() -> void:
 		return
 	var player: Node2D = current_scene.get_node("Player")
 	check(caravan.can_open_from(caravan.global_position + Vector2(0, 14)), "hero can interact from in front of the cart")
+	check(caravan.try_open() and caravan.is_shop_open(), "pressing interact opens the goblin shop menu")
 	# Full hearts + base sword: upgrades sword to Lv1 (2 coins), then Lv2 (4 coins), then refuses.
 	Progress.sword_level = 0
 	Progress.coins = 7
 	player.heal_full()
-	check(caravan.try_open() and Progress.sword_level == 1 and Progress.coins == 5
+	check(not caravan.buy_heart() and Progress.coins == 7, "won't sell a heart when hearts are already full")
+	check(caravan.buy_sword_upgrade() and Progress.sword_level == 1 and Progress.coins == 5
 			and Items.sword_damage(Progress.sword_level) == 2,
 			"upgrades sword to Lv1 (2 dmg) for 2 coins")
-	check(caravan.try_open() and Progress.sword_level == 2 and Progress.coins == 1
+	check(caravan.buy_sword_upgrade() and Progress.sword_level == 2 and Progress.coins == 1
 			and Items.sword_damage(Progress.sword_level) == 3,
 			"upgrades sword to Lv2 (3 dmg) for 4 coins")
-	check(not caravan.try_open() and Progress.coins == 1,
-			"won't charge when hearts are full and sword is already max level")
+	check(not caravan.buy_sword_upgrade() and Progress.coins == 1,
+			"won't upgrade sword past max level")
 	# Hurt, but fewer than 2 coins: refused.
 	player.health = player.max_health - 1
 	Progress.coins = 1
-	check(not caravan.try_open() and Progress.coins == 1 and player.health == player.max_health - 1,
+	check(not caravan.buy_heart() and Progress.coins == 1 and player.health == player.max_health - 1,
 			"won't sell a heart for fewer than 2 coins")
 	# Hurt, with 2+ coins: buys 1 heart for 2 coins.
 	Progress.coins = 4
-	check(caravan.try_open() and Progress.coins == 2 and player.health == player.max_health,
+	check(caravan.buy_heart() and Progress.coins == 2 and player.health == player.max_health,
 			"sells 1 heart for 2 coins and heals the hero")
+	caravan.close_shop()
+	check(not caravan.is_shop_open(), "closing the shop hides the menu and resumes play")
 	Progress.coins = 0
 	Progress.sword_level = 0
 
