@@ -22,5 +22,9 @@ func can_open_from(at: Vector2) -> bool:
 	return global_position.distance_to(at) <= INTERACT_RANGE
 
 
+func try_open() -> void:
+	interact()
+
+
 func interact() -> void:
 	climbed.emit()

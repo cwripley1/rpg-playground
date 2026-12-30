@@ -279,14 +279,36 @@ func test_mossgate_sealed_and_unlock() -> void:
 		book.collect()
 		await frames(1)
 	check(not gate.is_open and Progress.books_found_in(&"StoneGrove") == 1, "one page does not open the Mossgate yet")
-	# Simulate climbing into the Stone Grove Well and grabbing WellBook
+	# Verify pressing interact (E / green A button) actually climbs down into Stone Grove Well and back up
 	var well: Node2D = main.get_node("GroveWell")
 	check(well != null and well.is_in_group(&"interactables"), "Stone Grove Well is interactable")
-	Progress.collect_book(&"StoneGrove/WellBook")
-	main._on_book_collected("StoneGrove")
-	await frames(3)
+	player.position = well.position + Vector2(0, 22)
+	await frames(2)
+	await press_key(KEY_E)
+	await frames(10)
+	check(current_scene.name == "StoneGroveWell", "pressing interact beside the well climbs down into StoneGroveWell")
+	if current_scene.name == "StoneGroveWell":
+		var well_scene := current_scene
+		var well_book: Node2D = well_scene.get_node("StoneGrove/WellBook")
+		well_book.collect()
+		await frames(3)
+		check(Progress.has_book(&"StoneGrove/WellBook"), "collecting WellBook saves StoneGrove/WellBook")
+		var w_player: Node2D = well_scene.get_node("Player")
+		var ladder: Node2D = well_scene.get_node("WellLadder")
+		w_player.position = ladder.position + Vector2(0, 12)
+		await frames(2)
+		await press_key(KEY_E)
+		await frames(12)
+		check(current_scene.name == "Main", "pressing interact beside the ladder climbs back up to Stone Grove")
+		main = current_scene
+		player = main.get_node("Player")
+		gate = main.get_node("Mossgate")
+		for g in main.get_node("Enemies").get_children():
+			g.queue_free()
+		await frames(3)
 	check(gate.is_open and Progress.has_dungeon(&"rsh_mossgate_open"), "both Stone Grove pages (overworld + well) open the Mossgate")
 	# Actually walk up into the open Mossgate using real movement input
+	player.position = gate.position + Vector2(0, 20)
 	await frames(25)  # let entry grace expire
 	await hold_dir(Vector2.UP, 24)
 	await frames(10)
