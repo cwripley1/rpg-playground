@@ -285,6 +285,7 @@ func _add_guard_3d(guard: Node2D) -> void:
 	var r := Node3D.new()
 	r.position = to_3d(guard.global_position)
 	room_3d.add_child(r)
+	var is_spear := guard.is_in_group(&"spear_guards")
 	var body := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 0.24
@@ -292,7 +293,8 @@ func _add_guard_3d(guard: Node2D) -> void:
 	cyl.height = 0.56
 	cyl.radial_segments = 8
 	body.mesh = faceted(cyl)
-	var bmat := _mat(Color(0.26, 0.52, 0.26), 0.1, 0.72)
+	var base_col := Color(0.72, 0.16, 0.18) if is_spear else Color(0.26, 0.52, 0.26)
+	var bmat := _mat(base_col, 0.1, 0.72)
 	bmat.emission_enabled = true
 	bmat.emission = Color.WHITE
 	bmat.emission_energy_multiplier = 0.0
@@ -300,15 +302,51 @@ func _add_guard_3d(guard: Node2D) -> void:
 	body.position.y = 0.34
 	r.add_child(body)
 	var hat := MeshInstance3D.new()
-	var hc := CylinderMesh.new()
-	hc.top_radius = 0.04
-	hc.bottom_radius = 0.40
-	hc.height = 0.28
-	hc.radial_segments = 10
-	hat.mesh = faceted(hc)
-	hat.material_override = _mat(Color(0.84, 0.72, 0.44), 0.0, 0.85)
-	hat.position.y = 0.82
-	r.add_child(hat)
+	if is_spear:
+		# Steel helmet dome + long gleaming spear so SpearGuards stand out immediately.
+		var hm := SphereMesh.new()
+		hm.radius = 0.26
+		hm.height = 0.38
+		hm.radial_segments = 10
+		hm.rings = 6
+		hat.mesh = hm
+		hat.material_override = _mat(Color(0.74, 0.80, 0.88), 0.72, 0.35)
+		hat.position.y = 0.76
+		r.add_child(hat)
+		var spear := Node3D.new()
+		spear.position = Vector3(0.30, 0.42, 0.05)
+		r.add_child(spear)
+		var shaft := MeshInstance3D.new()
+		var sc := CylinderMesh.new()
+		sc.top_radius = 0.032
+		sc.bottom_radius = 0.032
+		sc.height = 1.05
+		sc.radial_segments = 6
+		shaft.mesh = sc
+		shaft.material_override = _mat(Color(0.50, 0.32, 0.16), 0.05, 0.82)
+		shaft.rotation.x = PI * 0.5
+		spear.add_child(shaft)
+		var tip := MeshInstance3D.new()
+		var tc := CylinderMesh.new()
+		tc.top_radius = 0.01
+		tc.bottom_radius = 0.08
+		tc.height = 0.24
+		tc.radial_segments = 6
+		tip.mesh = tc
+		tip.material_override = _mat(Color(0.86, 0.92, 0.98), 0.85, 0.25)
+		tip.rotation.x = PI * 0.5
+		tip.position.z = 0.60
+		spear.add_child(tip)
+	else:
+		var hc := CylinderMesh.new()
+		hc.top_radius = 0.04
+		hc.bottom_radius = 0.40
+		hc.height = 0.28
+		hc.radial_segments = 10
+		hat.mesh = faceted(hc)
+		hat.material_override = _mat(Color(0.84, 0.72, 0.44), 0.0, 0.85)
+		hat.position.y = 0.82
+		r.add_child(hat)
 	_dynamic_entries.append({kind = &"guard", node = guard, root = r, mat = bmat})
 
 
