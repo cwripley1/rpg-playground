@@ -800,8 +800,8 @@ func _add_blocker_3d(blocker: Node2D) -> void:
 	var r := Node3D.new()
 	r.position = to_3d(blocker.position)
 	room_3d.add_child(r)
-	var m := MeshInstance3D.new()
 	if blocker.get("kind") == 0:
+		var m := MeshInstance3D.new()
 		var sp := SphereMesh.new()
 		sp.radius = 0.42
 		sp.height = 0.76
@@ -810,11 +810,59 @@ func _add_blocker_3d(blocker: Node2D) -> void:
 		m.mesh = faceted(sp)
 		m.material_override = tex_mat("dark_grass_tile.png", Vector3.ONE, 0.92, 0.0, Color(0.32, 0.66, 0.30))
 		m.position.y = 0.34
+		r.add_child(m)
 	else:
-		m.mesh = box(Vector3(0.92, 0.92, 0.92))
-		m.material_override = tex_mat("rock_tex.png", Vector3.ONE, 0.92, 0.0, Color(0.56, 0.48, 0.40))
-		m.position.y = 0.46
-	r.add_child(m)
+		# Split chiseled stone monolith with glowing ember-orange zigzag cracks & rubble pebbles
+		# so bombable cracked rocks stand out unmistakably from plain dungeon walls.
+		var stone := tex_mat("rock_tex.png", Vector3.ONE, 0.90, 0.0, Color(0.76, 0.70, 0.62))
+		var crack_mat := StandardMaterial3D.new()
+		crack_mat.albedo_color = Color(0.16, 0.09, 0.05)
+		crack_mat.emission_enabled = true
+		crack_mat.emission = Color(1.0, 0.50, 0.16)
+		crack_mat.emission_energy_multiplier = 1.9
+		for side in [-1, 1]:
+			var slab := MeshInstance3D.new()
+			slab.mesh = box(Vector3(0.42, 0.96, 0.80))
+			slab.material_override = stone
+			slab.position = Vector3(side * 0.24, 0.48, 0.0)
+			slab.rotation = Vector3(0.0, side * 0.06, side * 0.04)
+			r.add_child(slab)
+		# Jagged glowing crack seam visible on front, back, and top faces
+		for k in 3:
+			var f := MeshInstance3D.new()
+			f.mesh = box(Vector3(0.16, 0.34, 0.86))
+			f.material_override = crack_mat
+			f.position = Vector3((k - 1) * 0.04, 0.26 + k * 0.28, 0.0)
+			f.rotation.z = 0.28 if k % 2 == 0 else -0.28
+			r.add_child(f)
+		# Prominent top/west cross-fissure so the rock reads clearly above foreground alcove walls
+		var cross := MeshInstance3D.new()
+		cross.mesh = box(Vector3(0.96, 0.14, 0.16))
+		cross.material_override = crack_mat
+		cross.position = Vector3(0.0, 0.68, 0.0)
+		cross.rotation.x = 0.24
+		r.add_child(cross)
+		var top_crack := MeshInstance3D.new()
+		top_crack.mesh = box(Vector3(0.16, 0.08, 0.84))
+		top_crack.material_override = crack_mat
+		top_crack.position = Vector3(0.0, 0.98, 0.0)
+		top_crack.rotation.y = 0.18
+		r.add_child(top_crack)
+		# Grounded rubble pebbles around the base
+		for rpos in [Vector3(-0.34, 0.07, 0.40), Vector3(0.30, 0.06, 0.42), Vector3(-0.42, 0.06, -0.22)]:
+			var peb := MeshInstance3D.new()
+			peb.mesh = box(Vector3(0.16, 0.12, 0.14))
+			peb.material_override = stone
+			peb.position = rpos
+			peb.rotation.y = rpos.x * 4.0
+			r.add_child(peb)
+		# Warm subtle glow so the fissure reads even in shadowed dungeon corners
+		var glow := OmniLight3D.new()
+		glow.light_color = Color(1.0, 0.58, 0.24)
+		glow.light_energy = 1.25
+		glow.omni_range = 3.0
+		glow.position = Vector3(-0.2, 0.95, 0.25)
+		r.add_child(glow)
 	_dynamic_entries.append({kind = &"follow", node = blocker, root = r})
 
 
@@ -822,11 +870,29 @@ func _add_simple_chest_3d(chest: Node2D) -> void:
 	var r := Node3D.new()
 	r.position = to_3d(chest.position)
 	room_3d.add_child(r)
-	var m := MeshInstance3D.new()
-	m.mesh = box(Vector3(0.76, 0.48, 0.56))
-	m.material_override = tex_mat("wood_planks.png", Vector3.ONE, 0.8, 0.0, Color(0.86, 0.68, 0.48))
-	m.position.y = 0.24
-	r.add_child(m)
+	var wood := tex_mat("wood_planks.png", Vector3.ONE, 0.78, 0.0, Color(0.86, 0.62, 0.36))
+	var brass := _mat(Color(0.92, 0.76, 0.30), 0.7, 0.32, 0.15)
+	var body := MeshInstance3D.new()
+	body.mesh = box(Vector3(0.76, 0.44, 0.56))
+	body.material_override = wood
+	body.position.y = 0.22
+	r.add_child(body)
+	var lid := MeshInstance3D.new()
+	lid.mesh = box(Vector3(0.80, 0.22, 0.60))
+	lid.material_override = wood
+	lid.position.y = 0.53
+	r.add_child(lid)
+	for sx in [-0.26, 0.26]:
+		var strap := MeshInstance3D.new()
+		strap.mesh = box(Vector3(0.08, 0.68, 0.62))
+		strap.material_override = brass
+		strap.position = Vector3(sx, 0.34, 0.0)
+		r.add_child(strap)
+	var latch := MeshInstance3D.new()
+	latch.mesh = box(Vector3(0.16, 0.18, 0.08))
+	latch.material_override = brass
+	latch.position = Vector3(0.0, 0.40, 0.31)
+	r.add_child(latch)
 	_dynamic_entries.append({kind = &"follow", node = chest, root = r})
 
 
