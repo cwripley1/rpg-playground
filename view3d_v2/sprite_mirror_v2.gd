@@ -106,13 +106,20 @@ func add_twin(s: Variant) -> void:
 
 	var body := ground_node(s)
 	if not t.get_meta("flat") and DisplayServer.get_name() != "headless":
-		if body.is_in_group("heroes") and s.name != "Slash":
+		if (body.is_in_group("heroes") or body.is_in_group("heart_pickups")) and s.name != "Slash":
 			var sh := MeshInstance3D.new()
 			sh.mesh = _disc_mesh
 			sh.material_override = _shadow_mat
 			sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(sh)
 			shadows[s] = sh
+		if body.is_in_group("heart_pickups"):
+			var au := MeshInstance3D.new()
+			au.mesh = _disc_mesh
+			au.material_override = _aura_mat
+			au.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(au)
+			book_auras[s] = au
 		if body.is_in_group("heroes") and s.name != "Slash":
 			var rp := MeshInstance3D.new()
 			rp.mesh = _disc_mesh
@@ -233,24 +240,26 @@ func copy(s: Sprite2D, t: Sprite3D) -> void:
 	var t_now := Time.get_ticks_msec() / 1000.0
 	var tilt_z := -s.global_rotation
 	var turn_y := 0.0
-	if is_book(body):
-		# Books always face the camera cleanly — lively bob & gentle rock, never edge-on!
+	if is_book(body) or body.is_in_group("heart_pickups"):
 		var phase := t_now + base.x * 0.19 + base.y * 0.11
-		up += 0.24 + sin(phase * 2.4) * 0.08
-		turn_y = sin(phase * 1.4) * 0.18
-		tilt_z += sin(phase * 1.8) * 0.10
-		var pulse := 1.18 + sin(phase * 3.0) * 0.12
-		t.modulate = colour * Color(pulse, pulse * 0.96, pulse * 0.90)
+		if is_book(body):
+			# Books always face the camera cleanly — lively bob & gentle rock, never edge-on!
+			up += 0.24 + sin(phase * 2.4) * 0.08
+			turn_y = sin(phase * 1.4) * 0.18
+			tilt_z += sin(phase * 1.8) * 0.10
+			var pulse := 1.18 + sin(phase * 3.0) * 0.12
+			t.modulate = colour * Color(pulse, pulse * 0.96, pulse * 0.90)
 		if au:
 			au.visible = true
 			au.position = Vector3(base.x / 16.0, 0.045, base.y / 16.0)
-			var asize := 1.05 + sin(phase * 2.6) * 0.16
+			var base_sz := 1.05 if is_book(body) else 0.72
+			var asize := base_sz + sin(phase * 2.6) * 0.12
 			au.scale = Vector3(asize, 1.0, asize)
 
 	if sh:
 		sh.visible = not falling and not swimming
 		sh.position = Vector3(base.x / 16.0, 0.04 if view != null and view.floor_of(floori(base.x / 16.0), floori(base.y / 16.0)) == "stone" else 0.025, base.y / 16.0)
-		var sh_scale := 0.62 if is_book(body) else (0.78 if body.is_in_group("enemies") else 0.96)
+		var sh_scale := 0.62 if is_book(body) else (0.52 if body.is_in_group("heart_pickups") else (0.78 if body.is_in_group("enemies") else 0.96))
 		sh.scale = Vector3(sh_scale, 1.0, sh_scale * 0.78)
 
 	if rp:
