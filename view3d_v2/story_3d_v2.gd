@@ -303,11 +303,11 @@ func build_kit() -> Dictionary:
 	root.name = "KitWisp"
 	add_child(root)
 
-	# Soft ethereal pale-emerald glow halo behind Kit's smoke body
+	# Soft emerald glow halo around the orb
 	var halo := Sprite3D.new()
 	halo.name = "Aura"
 	halo.texture = view.tex("glow_halo.png")
-	halo.pixel_size = 0.015
+	halo.pixel_size = 0.013
 	halo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	halo.shaded = false
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -317,82 +317,76 @@ func build_kit() -> Dictionary:
 	hmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	hmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	hmat.albedo_texture = view.tex("glow_halo.png")
-	hmat.albedo_color = Color(0.56, 1.0, 0.64, 0.55)
+	hmat.albedo_color = Color(0.28, 0.98, 0.44, 0.52)
 	halo.material_override = hmat
 	root.add_child(halo)
 
-	# Layered undulating smoke puffs: bright cream-mint core wrapped in soft translucent plumes
+	# Crisp glowing green orb: bright inner core + translucent emerald outer shell
 	var puffs: Array[MeshInstance3D] = []
-	var shades := [
-		Color(0.92, 1.0, 0.88, 0.94),
-		Color(0.74, 0.98, 0.72, 0.78),
-		Color(0.54, 0.90, 0.60, 0.62),
-	]
-	for i in 7:
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color = shades[0 if i == 0 else (1 + (i % 2))]
-		mat.emission_enabled = true
-		mat.emission = Color(0.70, 1.0, 0.70)
-		mat.emission_energy_multiplier = 0.45 if i == 0 else 0.25
-		var p := MeshInstance3D.new()
-		p.mesh = _sphere(0.18 if i == 0 else 0.115 + (i % 3) * 0.02)
-		p.material_override = mat
-		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(p)
-		puffs.append(p)
+	var core_mat := StandardMaterial3D.new()
+	core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	core_mat.albedo_color = Color(0.76, 1.0, 0.72, 1.0)
+	core_mat.emission_enabled = true
+	core_mat.emission = Color(0.40, 1.0, 0.46)
+	core_mat.emission_energy_multiplier = 1.6
+	var core := MeshInstance3D.new()
+	core.name = "OrbCore"
+	core.mesh = _sphere(0.13)
+	core.material_override = core_mat
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(core)
+	puffs.append(core)
 
-	# Graceful trailing wisp tail that curls behind Kit as it glides
-	var tail: Array[MeshInstance3D] = []
-	for i in 5:
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color = Color(0.60, 0.94, 0.64, 0.56 - i * 0.10)
-		var p := MeshInstance3D.new()
-		p.mesh = _sphere(0.10 - i * 0.016)
-		p.material_override = mat
-		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		p.top_level = true      # lags smoothly behind Kit's motion
-		root.add_child(p)
-		tail.append(p)
+	var shell_mat := StandardMaterial3D.new()
+	shell_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shell_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shell_mat.albedo_color = Color(0.22, 0.92, 0.38, 0.46)
+	shell_mat.emission_enabled = true
+	shell_mat.emission = Color(0.18, 0.85, 0.34)
+	shell_mat.emission_energy_multiplier = 0.7
+	var shell := MeshInstance3D.new()
+	shell.name = "OrbShell"
+	shell.mesh = _sphere(0.185)
+	shell.material_override = shell_mat
+	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(shell)
+	puffs.append(shell)
 
-	# Crisp luminous eyes on the front of the glowing wisp core
-	var eyes := Sprite3D.new()
-	eyes.name = "Eyes"
-	eyes.texture = EYES
-	eyes.pixel_size = 0.022
-	eyes.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	eyes.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	eyes.shaded = false
-	eyes.no_depth_test = false
-	eyes.render_priority = 3
-	eyes.position = Vector3(0, 0.02, 0.20)
-	root.add_child(eyes)
+	# Only a tiny amount of delicate mist orbiting right beside the orb (no ghost tail or face)
+	for i in 2:
+		var mist_mat := StandardMaterial3D.new()
+		mist_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mist_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mist_mat.albedo_color = Color(0.44, 0.98, 0.56, 0.32)
+		var mote := MeshInstance3D.new()
+		mote.mesh = _sphere(0.048 - i * 0.01)
+		mote.material_override = mist_mat
+		mote.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mote)
+		puffs.append(mote)
 
 	# Soft emerald lantern light around Kit
 	var light := OmniLight3D.new()
-	light.light_color = Color(0.68, 1.0, 0.64)
-	light.light_energy = 0.85
-	light.omni_range = 2.4
+	light.light_color = Color(0.42, 1.0, 0.48)
+	light.light_energy = 0.95
+	light.omni_range = 2.6
 	root.add_child(light)
 
-	# Tiny gentle emerald wisp sparkles (stopped automatically in Lighter graphics)
+	# Just a few tiny gentle emerald sparkles (stopped automatically in Lighter graphics)
 	if DisplayServer.get_name() != "headless":
-		var sparks: CPUParticles3D = view.sparkle_particles(Color(0.76, 1.0, 0.70), 8)
+		var sparks: CPUParticles3D = view.sparkle_particles(Color(0.56, 1.0, 0.58), 4)
 		sparks.name = "KitSparks"
-		sparks.lifetime = 1.6
+		sparks.lifetime = 1.2
 		sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-		sparks.emission_sphere_radius = 0.22
+		sparks.emission_sphere_radius = 0.16
 		sparks.direction = Vector3(0.0, 1.0, 0.0)
 		sparks.spread = 80.0
-		sparks.initial_velocity_min = 0.06
-		sparks.initial_velocity_max = 0.16
-		sparks.gravity = Vector3(0.0, 0.05, 0.0)
+		sparks.initial_velocity_min = 0.04
+		sparks.initial_velocity_max = 0.12
+		sparks.gravity = Vector3(0.0, 0.04, 0.0)
 		root.add_child(sparks)
 
-	return {"root": root, "puffs": puffs, "tail": tail, "eyes": eyes, "light": light, "halo": halo, "phase": _rng.randf() * TAU}
+	return {"root": root, "puffs": puffs, "light": light, "halo": halo, "phase": _rng.randf() * TAU}
 
 
 func _update_kit(kit: Node2D, m: Dictionary, t: float) -> void:
@@ -404,28 +398,26 @@ func _update_kit(kit: Node2D, m: Dictionary, t: float) -> void:
 	root.position = at
 	root.visible = kit.visible and (hero == null or hero.is_visible_in_tree())
 	var light: OmniLight3D = m.light
-	light.light_energy = 0.82 + sin(t * 3.1 + phase) * 0.12
+	light.light_energy = 0.92 + sin(t * 3.1 + phase) * 0.12
 	var halo: Sprite3D = m.halo
-	var hs := 0.94 + sin(t * 2.8 + phase) * 0.08
+	var hs := 0.92 + sin(t * 2.8 + phase) * 0.07
 	halo.scale = Vector3(hs, hs, hs)
 	var puffs: Array = m.puffs
 	for i in puffs.size():
 		var p: MeshInstance3D = puffs[i]
 		if i == 0:
 			p.position = Vector3.ZERO
-			continue
-		var a := t * (0.95 + i * 0.14) + i * 1.65 + phase
-		p.position = Vector3(cos(a) * 0.12, sin(a * 1.25) * 0.08 + 0.04, sin(a) * 0.08)
-		var s := 0.86 + 0.18 * sin(t * 3.2 + i)
-		p.scale = Vector3(s, s, s)
-	var tail: Array = m.tail
-	var lead := root.global_position + Vector3(0, -0.07, 0.02)
-	for i in tail.size():
-		var p: MeshInstance3D = tail[i]
-		var goal := lead + Vector3(sin(t * 2.4 + i * 0.9) * 0.035, -0.055, 0.01)
-		p.global_position = p.global_position.lerp(goal, 0.24) if p.global_position.distance_to(goal) < 2.0 else goal
-		lead = p.global_position
-		p.visible = root.visible
+			var cs := 0.96 + 0.06 * sin(t * 3.4 + phase)
+			p.scale = Vector3(cs, cs, cs)
+		elif i == 1:
+			p.position = Vector3.ZERO
+			var ss := 1.0 + 0.05 * sin(t * 2.4 + phase + 1.1)
+			p.scale = Vector3(ss, ss, ss)
+		else:
+			var a := t * (1.2 + i * 0.35) + i * PI + phase
+			p.position = Vector3(cos(a) * 0.22, sin(a * 1.15) * 0.09, sin(a) * 0.16)
+			var ms := 0.8 + 0.22 * sin(t * 3.0 + i)
+			p.scale = Vector3(ms, ms, ms)
 
 
 # --- Corvin, Maren's first apprentice -----------------------------------------------------
