@@ -14,6 +14,11 @@ var player: Node                # set by main.gd
 var slots := {}
 var _note_tween: Tween                 # item id -> its button in the wheel
 var _coins_shown := 0
+var _sword_plate_style: StyleBoxFlat
+var _open_plate_style: StyleBoxFlat
+var _sword_a_label: Label
+var _sword_plate: Panel
+var _last_can_open := false
 
 @onready var hearts: Array = $Hearts.get_children()
 @onready var heart_template: Sprite2D = $Hearts/Heart1
@@ -159,21 +164,37 @@ func _restyle() -> void:
 		sheen.position = Vector2(3, 2)
 		sheen.size = Vector2(sz.x - 6, sz.y * 0.42)
 		disc.add_child(sheen)
-	# Crisp green "A" interaction button label (keep hidden chest Icon node for test assertion).
+	# Simplify touch buttons: hide separate Open button and turn Sword into a green "A"
+	# button whenever an interactable object is nearby.
 	$ActionButtons/Open/Icon.visible = false
-	var a_label := Label.new()
-	a_label.name = "ALabel"
-	a_label.text = "A"
-	a_label.size = Vector2(24, 24)
-	a_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	a_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	a_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	a_label.add_theme_font_override("font", UiStyle.FONT)
-	a_label.add_theme_font_size_override("font_size", 14)
-	a_label.add_theme_color_override("font_color", Color.WHITE)
-	a_label.add_theme_color_override("font_outline_color", Color(0.06, 0.24, 0.12))
-	a_label.add_theme_constant_override("outline_size", 3)
-	$ActionButtons/Open.add_child(a_label)
+	$ActionButtons/Open.visible = false
+	_sword_plate = $ActionButtons/Sword.get_node_or_null("Plate") as Panel
+	_sword_plate_style = UiStyle.medallion(14)
+	_open_plate_style = StyleBoxFlat.new()
+	_open_plate_style.bg_color = Color(0.11, 0.56, 0.28, 0.94)
+	_open_plate_style.border_width_left = 1
+	_open_plate_style.border_width_top = 2
+	_open_plate_style.border_width_right = 1
+	_open_plate_style.border_width_bottom = 2
+	_open_plate_style.border_color = Color(0.55, 0.98, 0.65, 0.95)
+	_open_plate_style.set_corner_radius_all(14)
+	_open_plate_style.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
+	_open_plate_style.shadow_size = 3
+	_open_plate_style.shadow_offset = Vector2(0, 2)
+	_sword_a_label = Label.new()
+	_sword_a_label.name = "ALabel"
+	_sword_a_label.text = "A"
+	_sword_a_label.size = Vector2(28, 28)
+	_sword_a_label.visible = false
+	_sword_a_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sword_a_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_sword_a_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sword_a_label.add_theme_font_override("font", UiStyle.FONT)
+	_sword_a_label.add_theme_font_size_override("font_size", 16)
+	_sword_a_label.add_theme_color_override("font_color", Color.WHITE)
+	_sword_a_label.add_theme_color_override("font_outline_color", Color(0.06, 0.24, 0.12))
+	_sword_a_label.add_theme_constant_override("outline_size", 3)
+	$ActionButtons/Sword.add_child(_sword_a_label)
 
 
 ## Fades the hearts, book count, gems and cog out (or back in) without changing what
@@ -208,17 +229,21 @@ func _fit_coin_bar() -> void:
 
 
 func _process(_delta: float) -> void:
-	# The green A action button lights up when there's a chest or dungeon interactable in reach.
+	# The main Sword button turns into a green A action button when an interactable is nearby.
 	var can_open: bool = is_instance_valid(player) and player.interactable_in_reach() != null
 	var open_icon: Sprite2D = $ActionButtons/Open/Icon
 	open_icon.modulate.a = 1.0 if can_open else 0.3
-	var open_btn: Node2D = $ActionButtons/Open
-	var a_lbl := open_btn.get_node_or_null("ALabel") as CanvasItem
-	if a_lbl:
-		a_lbl.modulate.a = 1.0 if can_open else 0.45
-	var a_plate := open_btn.get_node_or_null("Plate") as CanvasItem
-	if a_plate:
-		a_plate.modulate = Color(1.18, 1.18, 1.18, 1.0) if can_open else Color(0.62, 0.72, 0.65, 0.72)
+	if can_open != _last_can_open:
+		var sword_btn: TouchScreenButton = $ActionButtons/Sword
+		if sword_btn.is_pressed():
+			Input.action_release(sword_btn.action)
+		_last_can_open = can_open
+		sword_btn.action = &"interact" if can_open else &"attack"
+		$ActionButtons/Sword/Icon.visible = not can_open
+		if _sword_a_label:
+			_sword_a_label.visible = can_open
+		if _sword_plate:
+			_sword_plate.add_theme_stylebox_override("panel", _open_plate_style if can_open else _sword_plate_style)
 	if Input.is_action_just_pressed("item_wheel") and not $Settings.visible and not $MapScreen.visible:
 		if wheel.visible:
 			close_wheel()
