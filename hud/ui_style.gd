@@ -6,7 +6,7 @@ extends RefCounted
 ## as well as over the 2D one. Buttons are raised and press in, and the one in focus gets a
 ## gold edge. Change a color here and every screen follows.
 
-const FONT := preload("res://art/font_normal.ttf")
+const FONT := preload("res://art/font_ui.ttf")
 
 const INK := Color(0.08, 0.11, 0.11)            # outlines and the darkest shade
 const PANEL := Color(0.12, 0.17, 0.17, 0.94)
@@ -108,10 +108,10 @@ static func button(state: String) -> StyleBox:
 	return box
 
 
-## The small text theme of the menus: 8-pixel font, buttons, labels and panels.
+## The small text theme of the menus: crisp 9-pixel sans-serif buttons, labels and panels.
 static func small_theme() -> Theme:
 	if _small == null:
-		_small = _make_theme(8)
+		_small = _make_theme(9)
 	return _small
 
 
@@ -123,11 +123,8 @@ static func big_theme() -> Theme:
 
 
 static func _make_theme(font_size: int) -> Theme:
-	var spaced := FontVariation.new()
-	spaced.base_font = FONT
-	spaced.spacing_space = 2
 	var theme := Theme.new()
-	theme.default_font = spaced
+	theme.default_font = FONT
 	theme.default_font_size = font_size
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 		theme.set_stylebox(state, "Button", button(state))
