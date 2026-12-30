@@ -408,14 +408,6 @@ func _root_piece(at: Vector3, dir: Vector2, radius: float, length: float, mat: M
 ## It runs unbroken behind the tree, with one gap for the north path on the east side.
 func build_north_backdrop(a: Vector2i) -> void:
 	var oak_mesh: ArrayMesh = view.build_tree_cluster_mesh(2.4, 2.15)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = view.tex("leaf_cluster.png")
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	mat.alpha_scissor_threshold = 0.45
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.92
 	var spots := []
 	var tints := []
 	for row in 2:
@@ -428,7 +420,7 @@ func build_north_backdrop(a: Vector2i) -> void:
 			var yaw := _rng.randf_range(-0.35, 0.35)
 			spots.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s, s)), Vector3(bx, 1.45 * s + float(row) * 0.35, bz)))
 			tints.append(view.jitter(Color(0.58, 0.78, 0.56) if row == 1 else Color(0.68, 0.86, 0.64), 0.08))
-	view.multimesh(oak_mesh, spots, tints, mat, false)
+	view.multimesh(oak_mesh, spots, tints, view.foliage_mat, false)
 
 
 ## Ferns, mushrooms and mossy accents around the edge of the glade, where the hub's open

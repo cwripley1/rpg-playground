@@ -6,7 +6,7 @@ render_mode cull_disabled, specular_disabled;
 
 uniform sampler2D leaf_tex : source_color, filter_nearest, repeat_disable;
 uniform vec3 hero_pos = vec3(0.0);
-uniform float clear_radius = 1.65;
+uniform float clear_radius = 2.45;
 uniform float sway_strength = 0.06;
 
 varying vec3 world_pos;
@@ -26,24 +26,27 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 cam = CAMERA_POSITION_WORLD;
-	vec3 target = hero_pos + vec3(0.0, 0.85, 0.0);
+	vec3 cam = INV_VIEW_MATRIX[3].xyz;
+	vec3 target = hero_pos + vec3(0.0, 0.75, 0.0);
 	vec3 seg = target - cam;
 	float seg_len_sq = max(dot(seg, seg), 0.0001);
 	float t = clamp(dot(world_pos - cam, seg) / seg_len_sq, 0.0, 1.0);
 	float dist = length(world_pos - (cam + seg * t));
-	float fade = (1.0 - smoothstep(clear_radius * 0.55, clear_radius, dist)) * step(t, 0.96);
+	// Any foliage pixel sitting south (closer to camera) of the hero inside the sight cone fades away
+	float south_of_hero = step(hero_pos.z + 0.05, world_pos.z);
+	float ray_fade = (1.0 - smoothstep(clear_radius * 0.40, clear_radius, dist)) * step(t, 0.99);
+	float near_fade = (1.0 - smoothstep(1.2, 2.35, length(world_pos.xz - hero_pos.xz))) * south_of_hero;
+	float fade = max(ray_fade * south_of_hero, near_fade);
 
 	vec4 tex = texture(leaf_tex, UV);
 	if (tex.a < 0.45) {
 		discard;
 	}
 	// Smooth 4x4 Bayer dither fade when obstructing the hero
-	if (fade > 0.01) {
-		ivec2 fp = ivec2(FRAGCOORD.xy) % 4;
-		int idx = fp.x + fp.y * 4;
-		float bayer = float((idx * 7 + (fp.x ^ fp.y) * 3) % 16) / 16.0;
-		if (fade * 0.88 > bayer) {
+	if (fade > 0.05) {
+		vec2 p = floor(FRAGCOORD.xy);
+		float bayer = fract(dot(p, vec2(0.5, 0.25)) + fract(dot(p * 0.5, vec2(0.5, 0.25))) * 0.25);
+		if (fade > bayer) {
 			discard;
 		}
 	}
