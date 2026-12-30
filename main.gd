@@ -5,11 +5,19 @@ extends Node2D
 ## The map itself is drawn from world/map_layout.txt by tools/build_map.gd.
 
 const BEEP := preload("res://art/sfx/book_beep.wav")
+## Each area can have its own music; the rest play the field theme. On a path between
+## areas the music carries on from the last area. tools/make_music.py makes the shrine's.
+const AREA_MUSIC := {"Shrine": preload("res://art/music/castle_theme.ogg")}
+const FIELD_MUSIC := preload("res://art/theme_plain.ogg")
+const MUSIC_FADE := 0.8         # seconds to fade one tune out and the next one in
 
 var books_in := {}              # area name -> how many books it has
 var shown_area := "-"           # the area whose book count the HUD shows
 var beep: AudioStreamPlayer
 var rewards_playing := 0        # reward tunes playing now; the music waits for all of them
+var music_target: AudioStream   # the tune playing, or fading in
+var music_db := 0.0             # the music's volume when it isn't fading
+var music_tween: Tween
 
 
 func _ready() -> void:
@@ -56,6 +64,8 @@ func _ready() -> void:
 		caravan.setup(self)
 		add_child(caravan)
 	_apply_spawn_target()
+	music_db = $Music.volume_db
+	set_music(music_for(area_at($Player.position)), false)
 	Coop.start_level(self)      # shares the heroes when two phones play together
 	if View3DV2.enabled():
 		add_child(View3DV2.new())  # the upgraded HD-2D renderer (view3d_v2/view_3d_v2.gd)
@@ -89,11 +99,51 @@ func current_area() -> String:
 	return ""
 
 
+## The area a spot is in, from the areas' shapes, so it works before the first physics step.
+func area_at(spot: Vector2) -> String:
+	for zone: Area2D in $Areas.get_children():
+		var shape: CollisionShape2D = zone.get_node("Shape")
+		var size: Vector2 = shape.shape.size
+		if Rect2(zone.position + shape.position - size / 2, size).has_point(spot):
+			return zone.name
+	return ""
+
+
 func _physics_process(_delta: float) -> void:
 	var area := current_area()
 	if area != shown_area:
 		shown_area = area
 		update_book_count()
+		if area != "":
+			set_music(music_for(area))
+
+
+func music_for(area: String) -> AudioStream:
+	return AREA_MUSIC.get(area, FIELD_MUSIC)
+
+
+## Plays a tune, fading out the one before it. A reward tune that is playing still
+## keeps the new music paused until it ends.
+func set_music(stream: AudioStream, fade := true) -> void:
+	if stream == music_target:
+		return
+	music_target = stream
+	if music_tween:
+		music_tween.kill()
+	if not fade or not $Music.playing:
+		_start_music(stream)
+		return
+	music_tween = create_tween()
+	music_tween.tween_property($Music, "volume_db", -40.0, MUSIC_FADE / 2)
+	music_tween.tween_callback(_start_music.bind(stream))
+	music_tween.tween_property($Music, "volume_db", music_db, MUSIC_FADE / 2).from(-40.0)
+
+
+func _start_music(stream: AudioStream) -> void:
+	$Music.stream = stream
+	$Music.volume_db = music_db
+	$Music.play()
+	$Music.stream_paused = rewards_playing > 0
 
 
 ## The HUD shows the books of the area the hero is in, and nothing between areas.

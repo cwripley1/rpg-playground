@@ -75,7 +75,10 @@ press Back (or Escape) for the whole map. Tap outside the areas (or M) to go bac
 - `world/map_layout.txt`: the map as a text picture, one character per tile. `tools/build_map.gd` turns it into the map in `main.tscn` (the key is at the top of that script). The shrine is in the middle, Stone Grove to the west, Gale Cliffs to the north, Tide Lake to the east and Ember Caves to the south, as in `game design/LORE.md`
 - `art/`: images, font, music and sounds, with credits. `art/ui/` is drawn by `tools/make_ui_art.py`,
   the sword sounds in `art/sfx/` are made by `tools/make_sounds.py`, and the hero's walk and
-  slash sheets are built from LPC parts by `tools/build_hero.py`
+  slash sheets are built from LPC parts by `tools/build_hero.py`. The shrine, where a new game
+  starts, has its own music, `art/music/castle_theme.ogg`, an original minuet made by
+  `tools/make_music.py` (change `BPM` or `LEAD_DUTY` there and run it again); the other areas
+  play `art/theme_plain.ogg`, and `main.gd` fades between them as the hero walks in
 
 ## Three easy first changes
 1. Click `Player` in `main.tscn` and change Speed in the Inspector.

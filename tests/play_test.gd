@@ -922,13 +922,23 @@ func test_every_area_can_be_reached() -> void:
 	var grid := walk_grid()
 	var shrine: Vector2 = player.position
 	check(current_scene.current_area() == "Shrine", "the hero starts at the shrine")
+	var music: AudioStreamPlayer = current_scene.get_node("Music")
+	var castle: AudioStream = load("res://art/music/castle_theme.ogg")
+	var field: AudioStream = load("res://art/theme_plain.ogg")
+	check(music.stream == castle and music.playing, "the shrine's castle tune plays at the start")
+	check(castle.get_length() >= 30.0 and castle.loop, "the castle tune is a long loop")
 	var mossgate: Node2D = current_scene.get_node("Mossgate")
 	var grove_goal := mossgate.position + Vector2(0, 16)
 	var reached_grove: bool = await walk_path(player, grid, grove_goal)
 	check(reached_grove and player.position.distance_to(grove_goal) <= 3,
 			"the Mossgate entrance in StoneGrove can be reached")
 	check(current_scene.current_area() == "StoneGrove", "the hero is in StoneGrove there")
+	await create_timer(current_scene.MUSIC_FADE + 0.3).timeout
+	check(music.stream == field and music.playing and is_equal_approx(music.volume_db, current_scene.music_db),
+			"the field theme fades in in StoneGrove")
 	await walk_path(player, grid, shrine)
+	await create_timer(current_scene.MUSIC_FADE + 0.3).timeout
+	check(music.stream == castle and music.playing, "the castle tune comes back at the shrine")
 	for spot: Node2D in current_scene.get_node("Chests").get_children():
 		if not spot.name.ends_with("Item"):
 			continue

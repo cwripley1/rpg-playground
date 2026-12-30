@@ -1,9 +1,12 @@
 All art, the font and the music in this folder (and icon.png), except
-hero_green_cloak.png, hero_slash.png and the ui/, sfx/ and fx/ folders, come from the Ninja Adventure asset pack by Pixel-Boy and AAA.
+hero_green_cloak.png, hero_slash.png and the ui/, sfx/, fx/ and music/ folders, come from the Ninja Adventure asset pack by Pixel-Boy and AAA.
 https://pixel-boy.itch.io/ninja-adventure-asset-pack
 Licence: Creative Commons Zero (CC0). Credit is appreciated, not required.
 The files were copied from the author's own Godot project:
 https://github.com/pixel-boy/NinjaAdventure
+
+music/castle_theme.ogg (the shrine's tune) is an original piece made from scratch by
+tools/make_music.py, so it needs no credit line.
 
 
 hero_green_cloak.png
