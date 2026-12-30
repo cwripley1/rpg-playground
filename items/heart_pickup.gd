@@ -4,7 +4,7 @@ extends Area2D
 ## over it gives a hero one heart back, up to their full hearts. It bobs gently, blinks near the end, and is
 ## gone after LIFETIME seconds if nobody takes it.
 
-const DROP_CHANCE := 0.25
+const DROP_CHANCE := 0.40
 ## The chance in use; tests set it to 0 or 1 to know what a defeat leaves.
 static var drop_chance := DROP_CHANCE
 const LIFETIME := 9.0

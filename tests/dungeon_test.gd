@@ -511,7 +511,7 @@ func test_heart_drop_heals(d: Node) -> void:
 	await frames(4)
 	check(d.player.health == d.player.max_health and not is_instance_valid(heart),
 			"walking over the heart gives one heart back and it's gone")
-	check(absf(HeartPickup.DROP_CHANCE - 0.25) < 0.001, "guards drop a heart about one time in four")
+	check(absf(HeartPickup.DROP_CHANCE - 0.40) < 0.001, "guards drop a heart 40% of the time")
 
 
 ## A defeated guard can leave a gold coin; walking over it increments the coin counter.
